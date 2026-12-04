@@ -68,7 +68,7 @@ async function boot() {
   applyTheme();
   $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>';
   try { const d = await api('/api/config'); S.cfg = d.config; }
-  catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
+  catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services, rewards: DEFAULTS.rewards, pass: DEFAULTS.pass, bundles: DEFAULTS.bundles })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
   route();
   if (S.mine.length) cLoadMy(true).then(renderHeader);
 }

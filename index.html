@@ -286,6 +286,54 @@ body.m-owner #toasts { bottom: 78px; }
 .hdr-in .tabs + .hdr-r { margin-left: auto; }
 .chart .gt, .chart .xt { font-size: 15px; }
 
+/* ---------- wizard stepper ---------- */
+.stepper { list-style: none; display: flex; margin: 0 0 14px; padding: 0; }
+.stepper li { flex: 1; display: grid; justify-items: center; gap: 5px; position: relative; font-size: 12px; font-weight: 700; color: var(--ink-3); text-align: center; }
+.stepper li::before { content: ""; position: absolute; top: 13px; left: -50%; width: 100%; height: 2px; background: var(--line-2); }
+.stepper li:first-child::before { display: none; }
+.stepper li i { width: 28px; height: 28px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-2); display: grid; place-items: center; font-style: normal; font-size: 12.5px; font-weight: 800; z-index: 1; }
+.stepper li.done { color: var(--ink-2); cursor: pointer; } .stepper li.done i { background: var(--good); border-color: var(--good); color: #fff; } .stepper li.done::before, .stepper li.cur::before { background: var(--good); }
+.stepper li.cur { color: var(--ink); } .stepper li.cur i { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.step-b { display: grid; gap: 14px; }
+.bar-back { flex: none; padding: 12px 14px; min-width: 0 !important; }
+
+/* ---------- rewards: coins · bundles · pass ---------- */
+.rw { display: flex; gap: 12px; align-items: center; background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: var(--brand-ink); border-radius: var(--r); padding: 14px 16px; box-shadow: var(--shadow); }
+.rw-ic { flex: none; width: 46px; height: 46px; border-radius: 14px; background: rgba(255,255,255,.16); display: grid; place-items: center; }
+.rw-t b { display: block; font-size: 16px; } .rw-t small { display: block; opacity: .9; margin-top: 2px; line-height: 1.4; } .rw-t small b { display: inline; font-size: inherit; }
+.sec-lbl { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; color: var(--ink); margin: 2px 0 -4px; } .sec-lbl .ic { color: var(--accent); }
+.bundles { display: flex; gap: 10px; margin: 0 -16px; padding: 4px 16px 8px; }
+.bundle { flex: none; width: 238px; background: var(--surface); border: 1.5px solid var(--line-2); border-radius: var(--r); padding: 14px; display: grid; gap: 6px; position: relative; box-shadow: var(--shadow); }
+.bundle.on { border-color: var(--good); background: var(--good-bg); }
+.bundle .save { position: absolute; top: -9px; right: 12px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+.bundle b { font-family: var(--serif); font-size: 18px; } .bundle small { color: var(--ink-2); line-height: 1.35; min-height: 32px; }
+.bundle .bp { display: flex; align-items: baseline; gap: 8px; } .bundle .bp s { color: var(--ink-3); } .bundle .bp strong { font-size: 20px; }
+.passc { display: flex; gap: 12px; align-items: center; background: var(--accent-soft); border: 1.5px dashed var(--accent); border-radius: var(--r); padding: 14px; }
+.passc.on, .passc.active { background: var(--good-bg); border: 1.5px solid var(--good); }
+.passc .pi { flex: none; width: 42px; height: 42px; border-radius: 13px; background: var(--accent); color: #fff; display: grid; place-items: center; } .passc.on .pi, .passc.active .pi { background: var(--good); }
+.passc .pt, .passc > div:not(.pi) { flex: 1; min-width: 0; } .passc b { display: block; } .passc small { display: block; color: var(--ink-2); line-height: 1.4; margin-top: 2px; }
+.sumbox { border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; background: var(--surface-2); margin-top: 14px; }
+.ln { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; } .ln:last-child { border-bottom: 0; }
+.ln.save { color: var(--good); } .ln.tot { font-size: 17px; } .ln.tot b { font-size: 20px; }
+.coinbox { margin-top: 12px; border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 14px; padding: 12px 14px; }
+.cb-h b { display: flex; align-items: center; gap: 6px; } .cb-h small { display: block; color: var(--ink-2); margin-top: 2px; }
+.coinbox input[type=range] { width: 100%; margin: 12px 0 6px; accent-color: var(--brand); height: 28px; padding: 0; border: 0; background: none; }
+.cb-f { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+.earn { color: var(--good); font-size: 13.5px; margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+.wallet { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: var(--brand-ink); border-radius: var(--r); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.w-main { display: flex; align-items: center; gap: 14px; } .w-ic { width: 52px; height: 52px; border-radius: 16px; background: rgba(255,255,255,.16); display: grid; place-items: center; flex: none; }
+.w-main small { display: block; opacity: .8; } .w-main b { display: block; font-family: var(--serif); font-size: 32px; line-height: 1.1; } .w-main span { opacity: .9; font-size: 13.5px; }
+.w-sub { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.16); color: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 10px; border-radius: 999px; } .tag.ok { background: var(--good-bg); color: var(--good); }
+.bk-save { color: var(--good); font-size: 13px; margin: 6px 0 0; display: flex; align-items: center; gap: 6px; }
+.rq-perk { color: var(--good); font-size: 13px; margin: 4px 0 0; display: flex; align-items: center; gap: 6px; }
+.brow { padding: 12px 0; border-bottom: 1px solid var(--line); } .brow.off { opacity: .6; }
+.brow-h { display: grid; grid-template-columns: minmax(0, 1fr) 90px 76px 40px; gap: 8px; align-items: end; }
+.b-sum { display: block; margin: 6px 0 0; color: var(--ink-2); } .b-pick { margin-top: 8px; } .b-pick summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--brand); }
+.chips.wrap { margin-top: 8px; max-height: 190px; overflow: auto; }
+@media (max-width: 640px) { .brow-h { grid-template-columns: 1fr 1fr; } .brow-h .sn { grid-column: 1 / -1; } .stepper li { font-size: 11px; } .bundle { width: 220px; } }
+.rw-t small, .w-main small, .w-main span { color: inherit; }
+
 </style>
 </head>
 <body>
@@ -351,6 +399,39 @@ const DEFAULTS = {
   ]
 };
 
+/* ---------- rewards: coins, bundles and the Look Revived Pass (all owner-editable in Settings) ---------- */
+DEFAULTS.rewards = { earnPer100: 5, coinValue: 1, maxPct: 50, minRedeem: 10 };      // ₹100 spent = 5 coins; 1 coin = ₹1 off; coins can cover up to 50% of a bill
+DEFAULTS.pass = { on: true, name: 'Look Revived Pass', price: 999, days: 90, pct: 10 };   // 10% off every service for 90 days
+DEFAULTS.bundles = [
+  { id: 'b_glow', name: 'Glow Up', items: ['w_cut', 'w_gold'], price: 1999, on: true },
+  { id: 'b_hands', name: 'Hands & Feet Spa', items: ['u_mani_spa', 'u_pedi_spa'], price: 1799, on: true },
+  { id: 'b_men', name: 'Men’s Grooming', items: ['m_combo', 'm_facial'], price: 1299, on: true }
+];
+
+/* =====================================================================
+   PRICING · one function shared by the app (live preview) and the server
+   (the authoritative price). Order: bundle saving → pass % → coins.
+   ===================================================================== */
+function quote(cfg, ids, o) {
+  o = o || {};
+  const byId = {}; cfg.services.forEach(s => { byId[s.id] = s; });
+  const list = ids.map(id => byId[id]).filter(Boolean);
+  const subtotal = list.reduce((a, s) => a + s.price, 0), mins = list.reduce((a, s) => a + s.mins, 0);
+  const rest = new Set(list.map(s => s.id)); let bundleDisc = 0; const applied = [];
+  (cfg.bundles || []).filter(b => b.on && b.items.length > 1 && b.items.every(i => byId[i])).map(b => ({ b, save: b.items.reduce((a, i) => a + byId[i].price, 0) - b.price }))
+    .filter(x => x.save > 0).sort((a, b) => b.save - a.save).forEach(x => {
+      if (x.b.items.every(i => rest.has(i))) { x.b.items.forEach(i => rest.delete(i)); bundleDisc += x.save; applied.push(x.b.id); }
+    });
+  const afterB = subtotal - bundleDisc, pass = cfg.pass || {}, r = cfg.rewards || {}, cv = r.coinValue || 1;
+  const passDisc = o.passActive && pass.on ? Math.round(afterB * (pass.pct || 0) / 100) : 0;
+  const afterP = afterB - passDisc;
+  const maxCoins = Math.max(0, Math.min(Math.floor(o.balance || 0), Math.floor(afterP * (r.maxPct || 0) / 100 / cv)));
+  let coins = Math.min(Math.max(0, Math.floor(o.coins || 0)), maxCoins); if (coins < (r.minRedeem || 0)) coins = 0;
+  const passBuy = o.buyPass && pass.on && !o.passActive ? 1 : 0, passPrice = passBuy ? pass.price : 0;
+  const total = afterP - coins * cv + passPrice;
+  return { list, mins, subtotal, bundleDisc, applied, passDisc, maxCoins, coins, coinDisc: coins * cv, passBuy, passPrice, total, earn: Math.floor((total - passPrice) / 100) * (r.earnPer100 || 0) };
+}
+
 /* =====================================================================
    CORE · helpers, shared state, API client
    ===================================================================== */
@@ -385,6 +466,7 @@ function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */
 
 /* ---------- shared state ---------- */
 const S = {
+  wallet: { coins: 0, passUntil: null, phone: '' },   // coins + pass for the phone number on this device
   cfg: null,            // public config (customer) or full config (owner)
   net: 'ok',            // ok | down
   mine: (lsGet('lr.mine') || '').split(',').filter(Boolean),   // booking ids made on this device
@@ -430,7 +512,7 @@ const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>', moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
   coffee: '<path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9Z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/>',
   eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
-  back: '<path d="M15 5l-7 7 7 7"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', repeat: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'
+  back: '<path d="M15 5l-7 7 7 7"/>', gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V20h14v-7.5M12 8.5V20M12 8.5C10 8.5 8 7.8 8 6.2 8 4.9 9 4 10.2 4 11.5 4 12 6 12 8.5Zm0 0c2 0 4-.7 4-2.3C16 4.9 15 4 13.8 4 12.5 4 12 6 12 8.5Z"/>', star: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.7 1-5.9L3.5 9.7l5.9-.8L12 3.5Z"/>', coin: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M9.5 10c0-1 1-1.6 2.5-1.6s2.5.6 2.5 1.6-1 1.4-2.5 1.6-2.5.6-2.5 1.6 1 1.6 2.5 1.6 2.5-.6 2.5-1.6"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', repeat: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'
 };
 const ic = (n, s) => '<svg class="ic" width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
 
@@ -452,26 +534,40 @@ function waDeclineText(b, salon) {
   return 'Hi ' + b.name.split(' ')[0] + ', sorry — ' + salon + ' can’t take your ' + longDay(b.date) + ' ' + fmtTime(b.start) + ' request. Please pick another time in the app or reply here and we’ll fit you in.';
 }
 
+/* ---------- wallet (coins + pass) ---------- */
+const validPhone = p => /^[6-9]\d{9}$/.test(p || '');
+async function loadWallet(phone) {
+  if (!validPhone(phone)) { S.wallet = { coins: 0, passUntil: null, phone: '' }; return S.wallet; }
+  try { const d = await api('/api/wallet?phone=' + phone); S.wallet = { coins: d.coins, passUntil: d.passUntil, phone }; } catch (e) { /* keep previous */ }
+  return S.wallet;
+}
+const fmtUntil = d => d ? dNum(d) + ' ' + mName(d) + ' ' + d.slice(0, 4) : '';
+
 /* =====================================================================
-   CUSTOMER · one-page booking + "My bookings"
+   CUSTOMER · 4-step booking (Services → Time → Extras → Confirm) + "My bookings"
+   Coins, bundles and the Look Revived Pass are shown up-front in step 1.
    ===================================================================== */
 const DRINKS = ['Tea', 'Coffee', 'Cold drink', 'Water'];
+const STEPS = ['Services', 'Date & time', 'Extras', 'Confirm'];
 const C = {
-  g: lsGet('lr.g') || 'w', cat: 'all', sel: new Set(), date: null, time: null, pref: '',
-  name: lsGet('lr.name') || '', phone: lsGet('lr.phone') || '', drinks: new Set(), note: '',
+  step: 1, g: lsGet('lr.g') || 'w', cat: 'all', sel: new Set(), date: null, time: null, pref: '',
+  name: lsGet('lr.name') || '', phone: lsGet('lr.phone') || '', drinks: new Set(), note: '', buyPass: false, coins: 0,
   busy: {}, busyAt: 0, sending: false, err: '',
   my: [], myAt: 0, just: null, cancelArm: null
 };
 
 /* ---------- derived ---------- */
-function cSvcs() { return (S.cfg ? S.cfg.services : []).filter(s => C.g === 'all' || s.g === 'u' || s.g === C.g); }
-function cPicked() { return (S.cfg ? S.cfg.services : []).filter(s => C.sel.has(s.id)); }
-function cTotals() { const p = cPicked(); return { n: p.length, mins: p.reduce((a, s) => a + s.mins, 0), price: p.reduce((a, s) => a + s.price, 0) }; }
+const cSvcs = () => (S.cfg ? S.cfg.services : []).filter(s => C.g === 'all' || s.g === 'u' || s.g === C.g);
+function cQuote(coins) {
+  return quote(S.cfg, Array.from(C.sel), { passActive: !!S.wallet.passUntil, balance: S.wallet.coins, coins: coins == null ? C.coins : coins, buyPass: C.buyPass });
+}
 function cDays() { const t = nowIST().date; return Array.from({ length: 8 }, (_, i) => addDays(t, i)); }
+const cDetailsOk = () => C.name.trim().length >= 2 && validPhone(C.phone);
+function cValid(step) { return step === 1 ? C.sel.size > 0 : step === 2 ? !!C.date && C.time != null : step === 3 ? true : cDetailsOk(); }
 
 /* slots for a day given the total time; each slot is {t, ok, freeAt} */
 function cSlots(date) {
-  const { mins } = cTotals(), cfg = S.cfg.salon, need = mins || 30, now = nowIST(), cap = S.cfg.staff.length;
+  const mins = cQuote(0).mins, cfg = S.cfg.salon, need = mins || 30, now = nowIST(), cap = S.cfg.staff.length;
   const busy = C.busy[date] || [], out = [];
   for (let t = cfg.open; t + need <= cfg.close; t += cfg.step) {
     if (date === now.date && t < now.min + 15) continue;
@@ -483,179 +579,216 @@ function cSlots(date) {
   return out;
 }
 const cDayFull = date => { const s = cSlots(date); return s.length > 0 && !s.some(x => x.ok); };
-function cStep() {
-  const t = cTotals();
-  if (!t.n) return 1; if (!C.date || C.time == null) return 2;
-  if (C.name.trim().length < 2 || !/^[6-9]\d{9}$/.test(C.phone)) return 3; return 4;
-}
 
 /* ---------- data ---------- */
 async function cLoadBusy(force) {
   if (!force && Date.now() - C.busyAt < 8000) return;
   try { const d = await api('/api/busy?from=' + nowIST().date); C.busy = d.days || {}; C.busyAt = Date.now(); } catch (e) { /* keep old */ }
 }
+async function cWallet() { const before = S.wallet.coins + '|' + S.wallet.passUntil; await loadWallet(C.phone); if (before !== S.wallet.coins + '|' + S.wallet.passUntil) cRefreshLive(); }
+function cRefreshLive() {
+  if (UI.view === 'book') { if (C.step === 1) { const r = $('#rw-host'); if (r) r.innerHTML = rewardsHTML(); } if (C.step === 4) { const s = $('#sum'); if (s) s.innerHTML = sumHTML(); } refreshBar(); }
+  else if (UI.view === 'my') { const w = $('#wal-host'); if (w) w.innerHTML = walletCardHTML(); }
+}
 
-/* ---------- render: book ---------- */
+/* ---------- step 1 pieces ---------- */
+function rewardsHTML() {
+  const r = S.cfg.rewards, w = S.wallet, known = validPhone(C.phone);
+  return '<div class="rw"><div class="rw-ic">' + ic('coin', 26) + '</div><div class="rw-t"><b>Earn ' + r.earnPer100 + ' coins on every ₹100</b>' +
+    '<small>' + (known && w.phone === C.phone ? (w.coins > 0 ? 'You have <b>' + w.coins + ' coins</b> = ₹' + w.coins * r.coinValue + ' off — use them at checkout.' : 'Your coins will show here after your first visit.') : '1 coin = ₹' + r.coinValue + ' off · use up to ' + r.maxPct + '% of any bill · we’ll find yours when you enter your mobile.') + '</small></div></div>';
+}
+function bundlesHTML() {
+  const bs = S.cfg.bundles || []; if (!bs.length) return '';
+  const byId = {}; S.cfg.services.forEach(s => { byId[s.id] = s; });
+  return '<div class="sec-lbl">' + ic('gift', 16) + ' Bundles — save when you combine</div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
+    const sum = b.items.reduce((a, i) => a + byId[i].price, 0), on = b.items.every(i => C.sel.has(i)), save = sum - b.price;
+    return '<div class="bundle' + (on ? ' on' : '') + '"><span class="save">Save ' + inr(save) + '</span><b>' + esc(b.name) + '</b><small>' + b.items.map(i => esc(byId[i].name)).join(' + ') + '</small>' +
+      '<div class="bp"><s>' + inr(sum) + '</s> <strong>' + inr(b.price) + '</strong></div><button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="bundle" data-arg="' + esc(b.id) + '">' + (on ? ic('check', 14) + ' Added' : 'Add bundle') + '</button></div>';
+  }).join('') + '</div>';
+}
+function passHTML() {
+  const p = S.cfg.pass; if (!p || !p.on) return '';
+  if (S.wallet.passUntil) return '<div class="passc active"><div class="pi">' + ic('star', 22) + '</div><div><b>' + esc(p.name) + ' · active</b><small>You get ' + p.pct + '% off every service until ' + fmtUntil(S.wallet.passUntil) + '.</small></div></div>';
+  return '<div class="passc' + (C.buyPass ? ' on' : '') + '"><div class="pi">' + ic('star', 22) + '</div><div class="pt"><b>' + esc(p.name) + '</b><small>' + p.pct + '% off every service for ' + p.days + ' days · just ' + inr(p.price) + ', paid at the salon. Discount applies from your next booking.</small></div>' +
+    '<button class="btn ' + (C.buyPass ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="pass">' + (C.buyPass ? ic('check', 14) + ' Added' : 'Add pass') + '</button></div>';
+}
+
+/* ---------- step 4 summary ---------- */
+function sumHTML() {
+  const q = cQuote(), r = S.cfg.rewards, w = S.wallet, ok = validPhone(C.phone) && w.phone === C.phone;
+  const line = (l, v, cls) => '<div class="ln ' + (cls || '') + '"><span>' + l + '</span><b>' + v + '</b></div>';
+  let h = '<div class="sumbox">' + q.list.map(s => line(esc(s.name), inr(s.price))).join('');
+  if (q.bundleDisc) h += line('Bundle saving', '−' + inr(q.bundleDisc), 'save');
+  if (q.passDisc) h += line(esc(S.cfg.pass.name) + ' · ' + S.cfg.pass.pct + '% off', '−' + inr(q.passDisc), 'save');
+  if (q.coins) h += line('Coins used (' + q.coins + ')', '−' + inr(q.coinDisc), 'save');
+  if (q.passBuy) h += line(esc(S.cfg.pass.name) + ' (new)', inr(q.passPrice));
+  h += '<div class="ln tot"><span>To pay at the salon</span><b>' + inr(q.total) + '</b></div></div>';
+  if (ok && w.coins > 0 && q.maxCoins >= r.minRedeem) {
+    h += '<div class="coinbox"><div class="cb-h"><b>' + ic('coin', 18) + ' Use your coins</b><small>You have ' + w.coins + ' · up to ' + q.maxCoins + ' on this bill</small></div>' +
+      '<input id="coin-range" type="range" min="0" max="' + q.maxCoins + '" step="1" value="' + q.coins + '" aria-label="Coins to use"><div class="cb-f"><span>' + q.coins + ' coins = <b>−' + inr(q.coinDisc) + '</b></span><button class="btn btn-ghost btn-xs" data-act="coin-max">Use max</button></div></div>';
+  } else if (ok && w.coins === 0) h += '<p class="hint">' + ic('coin', 14) + ' No coins yet — you’ll earn <b>' + q.earn + '</b> on this visit.</p>';
+  else if (!validPhone(C.phone)) h += '<p class="hint">' + ic('coin', 14) + ' Enter your mobile number above to see and use your coins.</p>';
+  if (q.earn && (ok || validPhone(C.phone))) h += '<p class="earn">' + ic('star', 14) + ' You’ll earn <b>' + q.earn + ' coins</b> after this visit.</p>';
+  return h;
+}
+
+/* ---------- render: booking wizard ---------- */
+function stepperHTML() {
+  return '<ol class="stepper" aria-label="Booking steps">' + STEPS.map((s, i) => { const n = i + 1, st = n < C.step ? 'done' : n === C.step ? 'cur' : '';
+    return '<li class="' + st + '"' + (n < C.step ? ' data-act="goto" data-arg="' + n + '" role="button" tabindex="0"' : '') + '><i>' + (n < C.step ? ic('check', 13) : n) + '</i><span>' + s + '</span></li>'; }).join('') + '</ol>';
+}
+function stepBody() {
+  if (C.step === 1) {
+    const svcs = cSvcs(), cats = Array.from(new Set(svcs.map(s => s.cat)));
+    if (C.cat !== 'all' && !cats.includes(C.cat)) C.cat = 'all';
+    const list = svcs.filter(s => C.cat === 'all' || s.cat === C.cat);
+    return '<div id="rw-host">' + rewardsHTML() + '</div>' + bundlesHTML() + passHTML() +
+      '<section class="card"><div class="card-h"><h2>Choose your services</h2></div><div class="seg" role="tablist">' + [['w', 'Women'], ['m', 'Men'], ['all', 'All']].map(a => '<button role="tab" aria-selected="' + (C.g === a[0]) + '" class="' + (C.g === a[0] ? 'on' : '') + '" data-act="g" data-arg="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' +
+      '<div class="chips scroll">' + ['all'].concat(cats).map(c => '<button class="chip-b' + (C.cat === c ? ' on' : '') + '" data-act="cat" data-arg="' + c + '">' + (c === 'all' ? 'All' : esc(CATS[c] || c)) + '</button>').join('') + '</div>' +
+      '<div class="svc-list">' + (list.length ? list.map(s => '<label class="svc' + (C.sel.has(s.id) ? ' on' : '') + '"><input type="checkbox" data-act="svc" data-arg="' + esc(s.id) + '" ' + (C.sel.has(s.id) ? 'checked' : '') + '><span class="box">' + ic('check', 14) + '</span><span class="svc-t"><b>' + esc(s.name) + '</b><small>' + dur(s.mins) + '</small></span><span class="svc-p">' + inr(s.price) + '</span></label>').join('') : '<p class="muted pad">No services here yet.</p>') + '</div></section>';
+  }
+  if (C.step === 2) {
+    const slots = cSlots(C.date), t = cQuote(0), part = (a, b) => slots.filter(s => s.t >= a && s.t < b);
+    const grid = (title, arr) => arr.length ? '<div class="sl-h">' + title + '</div><div class="slots">' + arr.map(s => '<button class="slot' + (s.ok ? '' : ' full') + (C.time === s.t ? ' on' : '') + '" data-act="slot" data-arg="' + s.t + '" ' + (s.ok ? '' : 'data-free="' + s.freeAt + '"') + '>' + fmtTime(s.t) + '</button>').join('') + '</div>' : '';
+    const nextOpen = cDays().find(d => d > C.date && !cDayFull(d) && cSlots(d).length);
+    return '<section class="card"><div class="card-h"><h2>Pick a day &amp; time</h2></div><div class="days scroll">' + cDays().map(d => '<button class="day' + (C.date === d ? ' on' : '') + (cDayFull(d) ? ' full' : '') + '" data-act="day" data-arg="' + d + '"><small>' + (d === nowIST().date ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><small>' + mName(d) + '</small></button>').join('') + '</div>' +
+      '<p class="hint">' + ic('clock', 14) + ' Slots fit your ' + dur(t.mins) + ' of services.</p>' +
+      (slots.length ? grid('Morning', part(0, 720)) + grid('Afternoon', part(720, 960)) + grid('Evening', part(960, 1440)) + (slots.some(s => !s.ok) ? '<p class="hint dim">Crossed-out slots are full — tap one to see when a chair frees up.</p>' : '') :
+        '<div class="empty-s"><b>No more slots ' + (C.date === nowIST().date ? 'today' : 'this day') + '</b>' + (nextOpen ? '<button class="btn btn-ghost" data-act="day" data-arg="' + nextOpen + '">Try ' + relDay(nextOpen) + '</button>' : '') + '</div>') +
+      (slots.length && !slots.some(s => s.ok) ? '<div class="empty-s"><b>Fully booked</b>' + (nextOpen ? '<button class="btn btn-ghost" data-act="day" data-arg="' + nextOpen + '">Next day with space: ' + relDay(nextOpen) + '</button>' : '') + '</div>' : '') + '</section>';
+  }
+  if (C.step === 3) {
+    return '<section class="card"><div class="card-h"><h2>Stylist &amp; extras</h2></div>' +
+      '<div class="fld first"><span>Preferred stylist <em>(optional)</em></span><div class="chips">' + [['', 'Any stylist']].concat(S.cfg.staff.map(s => [s.id, s.name])).map(s => '<button class="chip-b' + (C.pref === s[0] ? ' on' : '') + '" data-act="pref" data-arg="' + esc(s[0]) + '">' + esc(s[1]) + '</button>').join('') + '</div></div>' +
+      '<div class="fld"><span>' + ic('coffee', 14) + ' A drink when you arrive <em>(optional)</em></span><div class="chips">' + DRINKS.map(d => '<button class="chip-b' + (C.drinks.has(d) ? ' on' : '') + '" data-act="drink" data-arg="' + d + '">' + d + '</button>').join('') + '</div></div>' +
+      '<label class="fld"><span>Note for the salon <em>(optional)</em></span><input id="f-note" placeholder="Anything we should know?" value="' + esc(C.note) + '" maxlength="140"></label></section>';
+  }
+  const stylist = C.pref ? (S.cfg.staff.find(s => s.id === C.pref) || {}).name : 'Any stylist';
+  return '<section class="card"><div class="card-h"><h2>Confirm your booking</h2></div>' +
+    '<div class="when"><div>' + ic('cal', 18) + '<b>' + longDay(C.date) + '</b></div><div>' + ic('clock', 18) + '<b>' + fmtTime(C.time) + '</b> <small>· ' + dur(cQuote(0).mins) + '</small></div><div>' + ic('user', 18) + '<b>' + esc(stylist) + '</b>' + (C.drinks.size ? ' <small>· ' + esc(Array.from(C.drinks).join(', ')) + '</small>' : '') + '</div></div>' +
+    '<label class="fld"><span>Your name</span><input id="f-name" autocomplete="name" placeholder="Full name" value="' + esc(C.name) + '" maxlength="40"></label>' +
+    '<label class="fld"><span>Mobile number</span><div class="phone"><i>+91</i><input id="f-phone" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></label>' +
+    '<div id="sum">' + sumHTML() + '</div>' + (C.err ? '<div class="alert bad" role="alert">' + esc(C.err) + '</div>' : '') +
+    '<p class="fine">No payment is taken in the app — you pay at the salon after your service.</p></section>';
+}
 function renderBook() {
   if (!S.cfg) { $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>'; return; }
-  if (!C.date) { C.date = nowIST().date; }
-  const svcs = cSvcs(), cats = Array.from(new Set(svcs.map(s => s.cat)));
-  if (C.cat !== 'all' && !cats.includes(C.cat)) C.cat = 'all';
-  const list = svcs.filter(s => C.cat === 'all' || s.cat === C.cat);
-  const slots = cSlots(C.date), t = cTotals();
-  const part = (a, b) => slots.filter(s => s.t >= a && s.t < b);
-  const slotGrid = (title, arr) => arr.length ? '<div class="sl-h">' + title + '</div><div class="slots">' + arr.map(s =>
-    '<button class="slot' + (s.ok ? '' : ' full') + (C.time === s.t && C.date ? ' on' : '') + '" data-act="slot" data-arg="' + s.t + '" ' + (s.ok ? '' : 'data-free="' + s.freeAt + '"') + '>' + fmtTime(s.t) + '</button>').join('') + '</div>' : '';
-  const nextOpen = cDays().find(d => d > C.date && !cDayFull(d) && cSlots(d).length);
-  const step = cStep();
-
-  $('#view').innerHTML = '<div class="shell c-shell">' +
-    '<section class="hero"><h1>Book your visit</h1><p>Pick services, choose a time — the salon confirms on WhatsApp. Pay at the salon.</p></section>' +
-
-    /* 1 services */
-    '<section class="card" id="sec1"><div class="card-h"><span class="num' + (t.n ? ' ok' : '') + '">' + (t.n ? ic('check', 14) : '1') + '</span><h2>Choose services</h2></div>' +
-    '<div class="seg" role="tablist">' + [['w', 'Women'], ['m', 'Men'], ['all', 'All']].map(a => '<button role="tab" aria-selected="' + (C.g === a[0]) + '" class="' + (C.g === a[0] ? 'on' : '') + '" data-act="g" data-arg="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' +
-    '<div class="chips scroll">' + ['all'].concat(cats).map(c => '<button class="chip-b' + (C.cat === c ? ' on' : '') + '" data-act="cat" data-arg="' + c + '">' + (c === 'all' ? 'All' : esc(CATS[c] || c)) + '</button>').join('') + '</div>' +
-    '<div class="svc-list">' + (list.length ? list.map(s => '<label class="svc' + (C.sel.has(s.id) ? ' on' : '') + '"><input type="checkbox" data-act="svc" data-arg="' + esc(s.id) + '" ' + (C.sel.has(s.id) ? 'checked' : '') + '>' +
-      '<span class="box">' + ic('check', 14) + '</span><span class="svc-t"><b>' + esc(s.name) + '</b><small>' + dur(s.mins) + '</small></span><span class="svc-p">' + inr(s.price) + '</span></label>').join('') : '<p class="muted pad">No services here yet.</p>') + '</div></section>' +
-
-    /* 2 time */
-    '<section class="card" id="sec2"><div class="card-h"><span class="num' + (C.time != null ? ' ok' : '') + '">' + (C.time != null ? ic('check', 14) : '2') + '</span><h2>Pick a day &amp; time</h2></div>' +
-    '<div class="days scroll">' + cDays().map(d => '<button class="day' + (C.date === d ? ' on' : '') + (cDayFull(d) ? ' full' : '') + '" data-act="day" data-arg="' + d + '"><small>' + (d === nowIST().date ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><small>' + mName(d) + '</small></button>').join('') + '</div>' +
-    (t.n ? '<p class="hint">' + ic('clock', 14) + ' Slots fit your ' + dur(t.mins) + ' of services.</p>' : '<p class="hint">Showing 30-minute slots — choose services to see exact fits.</p>') +
-    (slots.length ? slotGrid('Morning', part(0, 720)) + slotGrid('Afternoon', part(720, 960)) + slotGrid('Evening', part(960, 1440)) +
-      (slots.some(s => !s.ok) ? '<p class="hint dim">Greyed-out slots are full — tap one to see when a chair frees up.</p>' : '') :
-      '<div class="empty-s"><b>No more slots ' + (C.date === nowIST().date ? 'today' : 'this day') + '</b>' + (nextOpen ? '<button class="btn btn-ghost" data-act="day" data-arg="' + nextOpen + '">Try ' + relDay(nextOpen) + '</button>' : '') + '</div>') +
-    (slots.length && !slots.some(s => s.ok) ? '<div class="empty-s"><b>Fully booked</b>' + (nextOpen ? '<button class="btn btn-ghost" data-act="day" data-arg="' + nextOpen + '">Next day with space: ' + relDay(nextOpen) + '</button>' : '') + '</div>' : '') +
-    '</section>' +
-
-    /* 3 details */
-    '<section class="card" id="sec3"><div class="card-h"><span class="num' + (step > 3 ? ' ok' : '') + '">' + (step > 3 ? ic('check', 14) : '3') + '</span><h2>Your details</h2></div>' +
-    '<label class="fld"><span>Name</span><input id="f-name" autocomplete="name" placeholder="Your full name" value="' + esc(C.name) + '" maxlength="40"></label>' +
-    '<label class="fld"><span>Mobile number</span><div class="phone"><i>+91</i><input id="f-phone" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></label>' +
-    '<div class="fld"><span>Stylist <em>(optional)</em></span><div class="chips">' + [['', 'Any stylist']].concat(S.cfg.staff.map(s => [s.id, s.name])).map(s => '<button class="chip-b' + (C.pref === s[0] ? ' on' : '') + '" data-act="pref" data-arg="' + esc(s[0]) + '">' + esc(s[1]) + '</button>').join('') + '</div></div>' +
-    '<div class="fld"><span>' + ic('coffee', 14) + ' A drink when you arrive <em>(optional)</em></span><div class="chips">' + DRINKS.map(d => '<button class="chip-b' + (C.drinks.has(d) ? ' on' : '') + '" data-act="drink" data-arg="' + d + '">' + d + '</button>').join('') + '</div></div>' +
-    '<label class="fld"><span>Note for the salon <em>(optional)</em></span><input id="f-note" placeholder="Anything we should know?" value="' + esc(C.note) + '" maxlength="140"></label>' +
-    (C.err ? '<div class="alert bad" role="alert">' + esc(C.err) + '</div>' : '') +
-    '<p class="fine">No payment is taken in the app — you pay at the salon after your service.</p></section>' +
-    '</div>' + barHTML();
+  if (!C.date) C.date = nowIST().date;
+  $('#view').innerHTML = '<div class="shell c-shell">' + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
 }
-
 function barHTML() {
-  const t = cTotals(), step = cStep();
-  const label = C.sending ? 'Sending…' : step === 1 ? 'Choose a service' : step === 2 ? 'Pick a time' : step === 3 ? 'Add your details' : 'Request booking';
-  return '<div class="bar" id="bar"><div class="bar-in"><div class="bar-s">' + (t.n ? '<b>' + inr(t.price) + '</b><small>' + t.n + ' service' + (t.n > 1 ? 's' : '') + ' · ' + dur(t.mins) + (C.time != null ? ' · ' + relDay(C.date) + ' ' + fmtTime(C.time) : '') + '</small>' : '<b>Nothing selected</b><small>Tap services above</small>') + '</div>' +
-    '<button class="btn btn-primary btn-lg" id="cta" data-act="cta" ' + (C.sending ? 'disabled' : '') + '>' + label + '</button></div></div>';
+  const q = cQuote(), v = cValid(C.step), last = C.step === 4;
+  const label = C.sending ? 'Sending…' : !v ? (C.step === 1 ? 'Choose a service' : C.step === 2 ? 'Pick a time' : 'Add your details') : last ? 'Confirm booking' : 'Continue';
+  return '<div class="bar" id="bar"><div class="bar-in">' + (C.step > 1 ? '<button class="btn btn-ghost bar-back" data-act="back" aria-label="Back">' + ic('back', 18) + '</button>' : '') +
+    '<div class="bar-s">' + (q.list.length ? '<b>' + inr(q.total) + '</b><small>' + q.list.length + ' service' + (q.list.length > 1 ? 's' : '') + ' · ' + dur(q.mins) + (q.bundleDisc ? ' · saving ' + inr(q.bundleDisc + q.passDisc + q.coinDisc) : '') + '</small>' : '<b>Nothing selected</b><small>Step ' + C.step + ' of 4</small>') + '</div>' +
+    '<button class="btn btn-primary btn-lg" id="cta" data-act="cta" ' + (!v || C.sending ? 'disabled' : '') + '>' + label + '</button></div></div>';
 }
 function refreshBar() { const b = $('#bar'); if (b) b.outerHTML = barHTML(); }
+function goStep(n) { C.step = Math.max(1, Math.min(4, n)); C.err = ''; renderBook(); window.scrollTo(0, 0); if (n === 2) cLoadBusy(true).then(() => { if (UI.view === 'book' && C.step === 2) renderBook(); }); if (n === 4) cWallet(); }
 
 /* ---------- render: my bookings ---------- */
 function isPast(b) { const n = nowIST(); return !['new', 'confirmed'].includes(b.status) || b.date < n.date || (b.date === n.date && b.start + b.dur < n.min - 30 && b.status !== 'new'); }
 function tracker(b) {
-  const idx = b.status === 'new' ? 0 : b.status === 'confirmed' ? 1 : b.status === 'done' ? 2 : -1;
-  if (idx < 0) return '';
-  const steps = ['Request sent', 'Confirmed', 'Completed'];
-  return '<ol class="track">' + steps.map((s, i) => '<li class="' + (i < idx ? 'done' : i === idx ? 'cur' : '') + '"><i>' + (i < idx ? ic('check', 12) : i + 1) + '</i><span>' + s + '</span></li>').join('') + '</ol>';
+  const idx = b.status === 'new' ? 0 : b.status === 'confirmed' ? 1 : b.status === 'done' ? 2 : -1; if (idx < 0) return '';
+  return '<ol class="track">' + ['Request sent', 'Confirmed', 'Completed'].map((s, i) => '<li class="' + (i < idx ? 'done' : i === idx ? 'cur' : '') + '"><i>' + (i < idx ? ic('check', 12) : i + 1) + '</i><span>' + s + '</span></li>').join('') + '</ol>';
+}
+function savedLine(b) {
+  const parts = []; if (b.bundle_disc) parts.push('bundle −' + inr(b.bundle_disc)); if (b.pass_disc) parts.push('pass −' + inr(b.pass_disc)); if (b.coins_used) parts.push(b.coins_used + ' coins −' + inr(b.coins_used * (S.cfg.rewards.coinValue || 1)));
+  return (parts.length ? '<p class="bk-save">' + ic('gift', 14) + ' You saved ' + parts.join(' · ') + '</p>' : '') + (b.pass_buy ? '<p class="bk-save">' + ic('star', 14) + ' ' + esc(S.cfg.pass.name) + ' added — activates once your visit is complete.</p>' : '');
 }
 function myCard(b, hero) {
   const past = isPast(b), canCancel = ['new', 'confirmed'].includes(b.status) && !past;
-  const msg = b.status === 'new' ? 'The salon has your request and will confirm shortly. This page updates by itself.' :
-    b.status === 'confirmed' ? (b.staffName ? 'You’re booked with ' + esc(b.staffName) + '. Pay at the salon.' : 'You’re all set. Pay at the salon.') :
-    b.status === 'declined' ? 'Sorry, the salon couldn’t take this time. Please book another slot.' : '';
-  return '<article class="bk' + (hero ? ' hero-bk' : '') + (past ? ' past' : '') + '">' +
-    '<div class="bk-top"><div><b class="bk-when">' + relDay(b.date) + ' · ' + fmtTime(b.start) + '</b><small>' + longDay(b.date) + ' · ' + dur(b.dur) + '</small></div>' + chip(b.status) + '</div>' +
-    '<p class="bk-items">' + esc(itemsText(b)) + '</p>' +
-    (hero || b.status === 'new' || b.status === 'confirmed' ? tracker(b) : '') +
-    (msg ? '<p class="bk-msg">' + msg + '</p>' : '') +
+  const msg = b.status === 'new' ? 'The salon has your request and will confirm shortly. This page updates by itself.' : b.status === 'confirmed' ? (b.staffName ? 'You’re booked with ' + esc(b.staffName) + '. Pay at the salon.' : 'You’re all set. Pay at the salon.') :
+    b.status === 'declined' ? 'Sorry, the salon couldn’t take this time. Please book another slot.' : b.status === 'done' && b.earned ? 'You earned ' + b.earned + ' coins from this visit 🎉' : '';
+  return '<article class="bk' + (hero ? ' hero-bk' : '') + (past ? ' past' : '') + '"><div class="bk-top"><div><b class="bk-when">' + relDay(b.date) + ' · ' + fmtTime(b.start) + '</b><small>' + longDay(b.date) + ' · ' + dur(b.dur) + '</small></div>' + chip(b.status) + '</div>' +
+    '<p class="bk-items">' + esc(itemsText(b)) + '</p>' + (hero || b.status === 'new' || b.status === 'confirmed' ? tracker(b) : '') + (msg ? '<p class="bk-msg">' + msg + '</p>' : '') + savedLine(b) +
     '<div class="bk-foot"><span>Total <b>' + inr(b.total) + '</b> <em>· ' + (b.status === 'done' ? 'paid at salon' : 'pay at salon') + '</em></span><span class="bk-id">' + esc(b.id) + '</span></div>' +
-    '<div class="bk-act">' +
-    (canCancel ? '<button class="btn btn-ghost btn-sm' + (C.cancelArm === b.id ? ' danger' : '') + '" data-act="cancel" data-arg="' + esc(b.id) + '">' + (C.cancelArm === b.id ? 'Tap again to cancel' : 'Cancel') + '</button>' : '') +
+    '<div class="bk-act">' + (canCancel ? '<button class="btn btn-ghost btn-sm' + (C.cancelArm === b.id ? ' danger' : '') + '" data-act="cancel" data-arg="' + esc(b.id) + '">' + (C.cancelArm === b.id ? 'Tap again to cancel' : 'Cancel') + '</button>' : '') +
     '<button class="btn btn-ghost btn-sm" data-act="again" data-arg="' + esc(b.id) + '">' + ic('repeat', 14) + ' Book again</button></div></article>';
+}
+function walletCardHTML() {
+  const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, hasPhone = validPhone(C.phone) && w.phone === C.phone;
+  return '<div class="wallet"><div class="w-main"><div class="w-ic">' + ic('coin', 28) + '</div><div><small>Your coins</small><b>' + (hasPhone ? w.coins : '—') + '</b><span>' + (hasPhone ? '= ₹' + w.coins * r.coinValue + ' off your next visit' : 'Book once to start earning') + '</span></div></div>' +
+    '<div class="w-sub">' + (w.passUntil ? '<span class="tag ok">' + ic('star', 14) + ' ' + esc(p.name) + ' active · until ' + fmtUntil(w.passUntil) + '</span>' : p && p.on ? '<span class="tag">' + ic('star', 14) + ' Get the ' + esc(p.name) + ': ' + p.pct + '% off for ' + p.days + ' days</span>' : '') + '<span class="tag">Earn ' + r.earnPer100 + ' coins per ₹100</span></div></div>';
 }
 function renderMy() {
   const mine = C.my.slice().sort((a, b) => (a.date + String(1000 + a.start)) < (b.date + String(1000 + b.start)) ? -1 : 1);
-  const up = mine.filter(b => !isPast(b)), past = mine.filter(isPast).reverse();
-  const jb = C.just && C.my.find(b => b.id === C.just);
+  const up = mine.filter(b => !isPast(b)), past = mine.filter(isPast).reverse(), jb = C.just && C.my.find(b => b.id === C.just);
   $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My bookings</h1><p>' + (jb ? 'Thanks, ' + esc(jb.name.split(' ')[0]) + '! Here is your request.' : 'Your upcoming and past visits.') + '</p></section>' +
-    (jb && !isPast(jb) ? '<div class="sent">' + ic('check', 18) + '<div><b>Request sent to Look Revived</b><small>You’ll see it turn “Confirmed” here as soon as the salon accepts.</small></div></div>' : '') +
+    '<div id="wal-host">' + walletCardHTML() + '</div>' +
+    (jb && !isPast(jb) ? '<div class="sent">' + ic('check', 18) + '<div><b>Request sent to ' + esc(S.cfg.salon.name) + '</b><small>You’ll see it turn “Confirmed” here as soon as the salon accepts.</small></div></div>' : '') +
     (!mine.length ? '<div class="empty"><div class="empty-ic">' + ic('cal', 28) + '</div><b>No bookings yet</b><p>Your appointments will appear here.</p><button class="btn btn-primary" data-act="go-book">Book an appointment</button></div>' :
       '<h3 class="sec-t">Upcoming <em>' + up.length + '</em></h3>' + (up.length ? up.map(b => myCard(b, b.id === C.just)).join('') : '<p class="muted pad">Nothing upcoming. <a href="#/book">Book a visit</a></p>') +
       '<h3 class="sec-t">Past <em>' + past.length + '</em></h3>' + (past.length ? past.map(b => myCard(b)).join('') : '<p class="muted pad">Your past visits will show here.</p>')) +
     (mine.length ? '<div class="center pad"><button class="btn btn-primary btn-lg" data-act="go-book">' + ic('plus', 18) + ' New booking</button></div>' : '') + '</div>';
 }
 async function cLoadMy(quiet) {
+  if (validPhone(C.phone)) cWallet();
   if (!S.mine.length) { C.my = []; if (!quiet) renderMy(); return; }
   try {
-    const d = await api('/api/my?ids=' + S.mine.join(','));
-    const before = Object.fromEntries(C.my.map(b => [b.id, b.status]));
-    d.bookings.forEach(b => {
-      if (before[b.id] && before[b.id] !== b.status) {
-        if (b.status === 'confirmed') toast('Confirmed! ' + relDay(b.date) + ' ' + fmtTime(b.start) + (b.staffName ? ' with ' + b.staffName : ''), 'good', 5000);
-        else if (b.status === 'declined') toast('The salon couldn’t take that time — please pick another.', 'bad', 5000);
-      }
-    });
-    const changed = JSON.stringify(d.bookings) !== JSON.stringify(C.my);
-    C.my = d.bookings; C.myAt = Date.now();
+    const d = await api('/api/my?ids=' + S.mine.join(',')), before = Object.fromEntries(C.my.map(b => [b.id, b.status]));
+    d.bookings.forEach(b => { if (before[b.id] && before[b.id] !== b.status) {
+      if (b.status === 'confirmed') toast('Confirmed! ' + relDay(b.date) + ' ' + fmtTime(b.start) + (b.staffName ? ' with ' + b.staffName : ''), 'good', 5000);
+      else if (b.status === 'declined') toast('The salon couldn’t take that time — please pick another.', 'bad', 5000);
+      else if (b.status === 'done' && b.earned) toast('You earned ' + b.earned + ' coins! 🎉', 'good', 5000); } });
+    const changed = JSON.stringify(d.bookings) !== JSON.stringify(C.my); C.my = d.bookings; C.myAt = Date.now();
     if (changed || !quiet) { if (UI.view === 'my') renderMy(); }
   } catch (e) { /* offline: keep what we have */ }
 }
 
 /* ---------- actions ---------- */
 async function cSubmit() {
-  C.err = '';
-  const t = cTotals();
-  C.sending = true; refreshBar();
+  C.err = ''; C.sending = true; refreshBar();
   try {
-    const d = await api('/api/book', { body: { name: C.name, phone: C.phone, items: Array.from(C.sel), date: C.date, start: C.time, staff: C.pref || undefined, drinks: Array.from(C.drinks), note: C.note } });
+    const d = await api('/api/book', { body: { name: C.name, phone: C.phone, items: Array.from(C.sel), date: C.date, start: C.time, staff: C.pref || undefined, drinks: Array.from(C.drinks), note: C.note, coins: cQuote().coins, buyPass: C.buyPass } });
     const b = d.booking; S.mine = [b.id].concat(S.mine.filter(x => x !== b.id)).slice(0, 30);
     lsSet('lr.mine', S.mine.join(',')); lsSet('lr.name', C.name); lsSet('lr.phone', C.phone);
-    C.just = b.id; C.sel = new Set(); C.time = null; C.drinks = new Set(); C.note = ''; C.sending = false;
-    C.my = [b].concat(C.my.filter(x => x.id !== b.id));
+    C.just = b.id; C.sel = new Set(); C.time = null; C.drinks = new Set(); C.note = ''; C.coins = 0; C.buyPass = false; C.sending = false; C.step = 1;
+    C.my = [b].concat(C.my.filter(x => x.id !== b.id)); loadWallet(C.phone).then(() => cRefreshLive());
     navigate('my');
   } catch (e) {
     C.sending = false; C.err = e.message; C.busyAt = 0; await cLoadBusy(true);
-    if (e.code === 'slot_full') C.time = null;
-    renderBook(); const a = $('#sec3'); if (a) a.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (e.code === 'slot_full') { C.time = null; C.step = 2; }
+    renderBook(); window.scrollTo(0, 0);
+    if (C.step === 2) toast(e.message, 'bad', 5000);
   }
 }
-
 function customerClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return false;
   const a = el.getAttribute('data-act'), arg = el.getAttribute('data-arg');
   if (a === 'g') { C.g = arg; lsSet('lr.g', arg); C.cat = 'all'; renderBook(); return true; }
   if (a === 'cat') { C.cat = arg; renderBook(); return true; }
-  if (a === 'svc') { return false; }                       // handled by change
+  if (a === 'svc') return false;
+  if (a === 'bundle') { const b = S.cfg.bundles.find(x => x.id === arg); if (b) { const on = b.items.every(i => C.sel.has(i)); b.items.forEach(i => on ? C.sel.delete(i) : C.sel.add(i)); C.time = null; C.coins = 0; renderBook(); } return true; }
+  if (a === 'pass') { C.buyPass = !C.buyPass; renderBook(); return true; }
   if (a === 'day') { C.date = arg; C.time = null; renderBook(); return true; }
   if (a === 'slot') {
-    if (el.classList.contains('full')) { const f = +el.getAttribute('data-free'); toast('Full at ' + fmtTime(+arg) + ' — a chair frees up around ' + fmtTime(f) + '.', 'info', 3600); return true; }
+    if (el.classList.contains('full')) { toast('Full at ' + fmtTime(+arg) + ' — a chair frees up around ' + fmtTime(+el.getAttribute('data-free')) + '.', 'info', 3600); return true; }
     C.time = +arg; C.err = ''; renderBook(); return true;
   }
   if (a === 'pref') { C.pref = arg; C.time = null; renderBook(); return true; }
   if (a === 'drink') { C.drinks.has(arg) ? C.drinks.delete(arg) : C.drinks.add(arg); renderBook(); return true; }
-  if (a === 'cta') {
-    const step = cStep();
-    if (step < 4) { const s = $('#sec' + step); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); if (step === 3) setTimeout(() => { const f = (C.name.trim().length < 2 ? $('#f-name') : $('#f-phone')); if (f) f.focus({ preventScroll: true }); }, 350); return true; }
-    cSubmit(); return true;
-  }
+  if (a === 'coin-max') { C.coins = cQuote(1e9).maxCoins; cRefreshLive(); return true; }
+  if (a === 'goto') { goStep(+arg); return true; }
+  if (a === 'back') { goStep(C.step - 1); return true; }
+  if (a === 'cta') { if (!cValid(C.step)) return true; if (C.step < 4) { if (C.step === 3 && C.time != null) { /* time stays */ } goStep(C.step + 1); } else cSubmit(); return true; }
   if (a === 'go-book') { navigate('book'); return true; }
-  if (a === 'again') { const b = C.my.find(x => x.id === arg); if (b) { C.sel = new Set(b.items.map(i => i.id)); C.time = null; C.date = nowIST().date; C.pref = b.pref || ''; toast('Services added — pick a new time.', 'info'); navigate('book'); } return true; }
+  if (a === 'again') { const b = C.my.find(x => x.id === arg); if (b) { C.sel = new Set(b.items.map(i => i.id).filter(id => S.cfg.services.some(s => s.id === id))); C.time = null; C.date = nowIST().date; C.pref = b.pref || ''; C.step = 2; toast('Services added — pick a new time.', 'info'); navigate('book'); cLoadBusy(true).then(() => { if (UI.view === 'book') renderBook(); }); } return true; }
   if (a === 'cancel') {
     if (C.cancelArm !== arg) { C.cancelArm = arg; renderMy(); setTimeout(() => { if (C.cancelArm === arg) { C.cancelArm = null; if (UI.view === 'my') renderMy(); } }, 3500); return true; }
-    C.cancelArm = null;
-    api('/api/cancel', { body: { id: arg } }).then(() => { toast('Booking cancelled.', 'info'); return cLoadMy(); }).catch(err => { toast(err.message, 'bad', 5000); renderMy(); });
+    C.cancelArm = null; api('/api/cancel', { body: { id: arg } }).then(() => { toast('Booking cancelled.', 'info'); return cLoadMy(); }).catch(err => { toast(err.message, 'bad', 5000); renderMy(); });
     return true;
   }
   return false;
 }
-function customerChange(e) {
-  const t = e.target;
-  if (t.matches('input[data-act="svc"]')) { const id = t.getAttribute('data-arg'); t.checked ? C.sel.add(id) : C.sel.delete(id); C.time = null; C.err = ''; renderBook(); }
-}
+function customerChange(e) { const t = e.target; if (t.matches('input[data-act="svc"]')) { const id = t.getAttribute('data-arg'); t.checked ? C.sel.add(id) : C.sel.delete(id); C.time = null; C.coins = 0; C.err = ''; renderBook(); } }
+let walT = null;
 function customerInput(e) {
   const t = e.target;
   if (t.id === 'f-name') { C.name = t.value; refreshBar(); }
-  else if (t.id === 'f-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; refreshBar(); }
-  else if (t.id === 'f-note') { C.note = t.value; }
+  else if (t.id === 'f-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; refreshBar(); clearTimeout(walT); if (validPhone(C.phone)) walT = setTimeout(cWallet, 250); else { S.wallet = { coins: 0, passUntil: null, phone: '' }; C.coins = 0; cRefreshLive(); } }
+  else if (t.id === 'f-note') C.note = t.value;
+  else if (t.id === 'coin-range') { C.coins = +t.value; const q = cQuote(); const s = $('#sum'); if (s) { const keep = $('#coin-range'); s.innerHTML = sumHTML(); const nr = $('#coin-range'); if (nr) nr.focus({ preventScroll: true }); } refreshBar(); }
 }
 
 /* =====================================================================
@@ -772,12 +905,16 @@ function renderOwner() {
 function kpi(label, val, sub, hot) { return '<div class="kpi' + (hot ? ' hot' : '') + '"><small>' + label + '</small><b>' + val + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
 function freeStaff(b) { const busy = oAll().filter(x => x.id !== b.id && x.status === 'confirmed' && x.date === b.date && x.start < b.start + b.dur && x.start + x.dur > b.start).map(x => x.staff); return oCfg().staff.filter(s => !busy.includes(s.id)); }
 function ago(ms) { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
+function perks(b) {
+  const p = []; if (b.bundle_disc) p.push('Bundle −' + inr(b.bundle_disc)); if (b.pass_disc) p.push('Pass −' + inr(b.pass_disc)); if (b.coins_used) p.push(b.coins_used + ' coins used'); if (b.pass_buy) p.push('Buying ' + esc(oCfg().pass ? oCfg().pass.name : 'Pass'));
+  return p.length ? '<p class="rq-perk">' + ic('gift', 14) + ' ' + p.join(' · ') + '</p>' : '';
+}
 function reqCard(b) {
   const free = freeStaff(b), sel = O.pick[b.id] !== undefined ? O.pick[b.id] : ((b.pref && free.some(s => s.id === b.pref)) ? b.pref : (free[0] || {}).id || '');
   const extras = [b.pref ? 'Prefers ' + esc(oStaff(b.pref)) : '', (b.drinks || []).length ? 'Drink: ' + esc(b.drinks.join(', ')) : '', b.note ? '“' + esc(b.note) + '”' : ''].filter(Boolean);
   return '<article class="rq" id="rq-' + esc(b.id) + '"><div class="rq-top"><b>' + esc(b.name) + '</b><span class="ago">' + ago(b.created) + '</span></div>' +
     '<div class="rq-when">' + ic('cal', 16) + ' <b>' + relDay(b.date) + ' · ' + fmtTime(b.start) + '</b><small>' + dur(b.dur) + ' · ' + inr(b.total) + '</small></div>' +
-    '<p class="rq-items">' + esc(itemsText(b)) + '</p>' + (extras.length ? '<p class="rq-x">' + extras.join(' · ') + '</p>' : '') +
+    '<p class="rq-items">' + esc(itemsText(b)) + '</p>' + perks(b) + (extras.length ? '<p class="rq-x">' + extras.join(' · ') + '</p>' : '') +
     '<div class="rq-contact"><a href="tel:+91' + esc(b.phone) + '">' + ic('phone', 15) + ' ' + esc(b.phone) + '</a></div>' +
     '<div class="rq-act"><label class="sel"><span>Stylist</span><select data-act="o-pick" data-arg="' + esc(b.id) + '">' + oCfg().staff.map(s => '<option value="' + esc(s.id) + '"' + (s.id === sel ? ' selected' : '') + (free.some(f => f.id === s.id) ? '' : ' disabled') + '>' + esc(s.name) + (free.some(f => f.id === s.id) ? '' : ' (busy)') + '</option>').join('') + '</select></label>' +
     '<button class="btn btn-primary" data-act="o-confirm" data-arg="' + esc(b.id) + '">' + ic('check', 16) + ' Confirm</button><button class="btn btn-ghost danger" data-act="o-decline" data-arg="' + esc(b.id) + '">Decline</button></div></article>';
@@ -785,7 +922,7 @@ function reqCard(b) {
 function schRow(b) {
   const done = b.status === 'done', conf = b.status === 'confirmed';
   return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
-    '<p>' + esc(itemsText(b)) + '</p><small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) : inr(b.total)) + '</small>' +
+    '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
     '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf || done ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
     '<a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div></div></article>';
@@ -861,7 +998,7 @@ function insightsHTML() {
 }
 
 /* ---------- Settings ---------- */
-function oDraft() { if (!O.draft) { const c = oCfg(); O.draft = JSON.parse(JSON.stringify({ salon: c.salon, staff: c.staff, services: c.services })); O.dirty = false; } return O.draft; }
+function oDraft() { if (!O.draft) { const c = oCfg(); O.draft = JSON.parse(JSON.stringify({ salon: c.salon, staff: c.staff, services: c.services, rewards: c.rewards || DEFAULTS.rewards, pass: c.pass || DEFAULTS.pass, bundles: c.bundles || DEFAULTS.bundles })); O.dirty = false; } return O.draft; }
 function timeOpts(sel, from, to) { let h = ''; for (let m = from; m <= to; m += 30) h += '<option value="' + m + '"' + (m === sel ? ' selected' : '') + '>' + fmtTime(m) + '</option>'; return h; }
 function settingsHTML() {
   if (O.sample) return '<div class="empty"><div class="empty-ic">' + ic('gear', 28) + '</div><b>Settings are live-only</b><p>Switch back to live data to edit your menu, team and targets.</p><button class="btn btn-primary" data-act="o-sample-off">Back to live</button></div>';
@@ -877,6 +1014,24 @@ function settingsHTML() {
     '<section class="card"><div class="card-h"><h2>Team</h2><small>' + d.staff.length + ' stylists · each can take one customer at a time</small></div>' +
     d.staff.map((s, i) => '<div class="trow"><input aria-label="Stylist name" data-set="staff.' + i + '.name" value="' + esc(s.name) + '" maxlength="24"><label class="mini"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (s.target || '') + '"></label><button class="icon-b" aria-label="Remove ' + esc(s.name) + '" data-act="o-rm-staff" data-arg="' + i + '">' + ic('trash', 18) + '</button></div>').join('') +
     '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 16) + ' Add stylist</button></section>' +
+    '<section class="card"><div class="card-h"><h2>' + ic('coin', 20) + ' Coins</h2><small>customers see this on the booking page</small></div>' +
+    '<div class="two"><label class="fld"><span>Coins per ₹100 spent</span><input inputmode="numeric" data-set="rewards.earnPer100" data-num="1" value="' + d.rewards.earnPer100 + '"></label><label class="fld"><span>1 coin = ₹</span><input inputmode="numeric" data-set="rewards.coinValue" data-num="1" value="' + d.rewards.coinValue + '"></label></div>' +
+    '<div class="two"><label class="fld"><span>Max % of bill payable in coins</span><input inputmode="numeric" data-set="rewards.maxPct" data-num="1" value="' + d.rewards.maxPct + '"></label><label class="fld"><span>Minimum coins to use</span><input inputmode="numeric" data-set="rewards.minRedeem" data-num="1" value="' + d.rewards.minRedeem + '"></label></div>' +
+    '<p class="fine left">Coins are earned when you mark a booking Done and can be used on the next booking.</p></section>' +
+    '<section class="card"><div class="card-h"><h2>' + ic('star', 20) + ' Membership pass</h2><label class="sw"><input type="checkbox" data-set="pass.on" data-bool="1"' + (d.pass.on ? ' checked' : '') + '><i></i><span>' + (d.pass.on ? 'On' : 'Off') + '</span></label></div>' +
+    '<label class="fld"><span>Pass name</span><input data-set="pass.name" value="' + esc(d.pass.name) + '" maxlength="30"></label>' +
+    '<div class="two"><label class="fld"><span>Price ₹</span><input inputmode="numeric" data-set="pass.price" data-num="1" value="' + d.pass.price + '"></label><label class="fld"><span>Valid for (days)</span><input inputmode="numeric" data-set="pass.days" data-num="1" value="' + d.pass.days + '"></label></div>' +
+    '<label class="fld"><span>Discount on every service (%)</span><input inputmode="numeric" data-set="pass.pct" data-num="1" value="' + d.pass.pct + '"></label>' +
+    '<p class="fine left">Customer adds the pass to a booking and pays at the salon. It starts when you mark that booking Done.</p></section>' +
+    '<section class="card span2"><div class="card-h"><h2>' + ic('gift', 20) + ' Bundles</h2><small>' + d.bundles.filter(b => b.on).length + ' live · auto-applied when a customer picks all the services</small></div>' +
+    d.bundles.map((b, i) => { const sum = b.items.reduce((a, id) => a + ((d.services.find(s => s.id === id) || {}).price || 0), 0);
+      return '<div class="brow' + (b.on ? '' : ' off') + '"><div class="brow-h"><input class="sn" aria-label="Bundle name" data-set="bundles.' + i + '.name" value="' + esc(b.name) + '" maxlength="32">' +
+        '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="bundles.' + i + '.price" data-num="1" value="' + b.price + '"></label>' +
+        '<label class="sw"><input type="checkbox" data-set="bundles.' + i + '.on" data-bool="1"' + (b.on ? ' checked' : '') + '><i></i><span>' + (b.on ? 'On' : 'Off') + '</span></label>' +
+        '<button class="icon-b" aria-label="Remove bundle" data-act="o-rm-bundle" data-arg="' + i + '">' + ic('trash', 18) + '</button></div>' +
+        '<small class="b-sum">' + (b.items.length > 1 ? 'Separately ' + inr(sum) + ' → customer saves ' + inr(Math.max(0, sum - b.price)) : 'Pick at least 2 services') + '</small>' +
+        '<details class="b-pick"><summary>Services in this bundle (' + b.items.length + ')</summary><div class="chips wrap">' + d.services.filter(s => s.on).map(s => '<button class="chip-b' + (b.items.includes(s.id) ? ' on' : '') + '" data-act="o-b-item" data-arg="' + i + '|' + esc(s.id) + '">' + esc(s.name) + '</button>').join('') + '</div></details></div>'; }).join('') +
+    '<button class="btn btn-ghost btn-sm" data-act="o-add-bundle">' + ic('plus', 16) + ' Add bundle</button></section>' +
     '<details class="card fold-card span2"><summary><h2>Services &amp; prices</h2><small>' + d.services.filter(s => s.on).length + ' of ' + d.services.length + ' shown to customers</small></summary>' +
     svc.map(x => { const s = x.s, i = x.i, head = s.cat !== lastCat ? '<h3 class="cat-h">' + esc(CATS[s.cat] || s.cat) + '</h3>' : ''; lastCat = s.cat;
       return head + '<div class="srow' + (s.on ? '' : ' off') + '"><input class="sn" aria-label="Service name" data-set="services.' + i + '.name" value="' + esc(s.name) + '" maxlength="48">' +
@@ -969,10 +1124,13 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-add-staff') { oDraft().staff.push({ id: 's' + Date.now().toString(36), name: 'New stylist', target: 100000 }); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-rm-staff') { const d = oDraft(); if (d.staff.length > 1) { d.staff.splice(+arg, 1); O.dirty = true; renderOwner(); } else toast('Keep at least one stylist.', 'info'); return true; }
   if (a === 'o-add-svc') { oDraft().services.push({ id: 'x' + Date.now().toString(36), name: 'New service', cat: 'hair', g: 'u', mins: 30, price: 500, on: true }); O.dirty = true; renderOwner(); const rows = $$('.srow .sn'); if (rows.length) { const last = rows[rows.length - 1]; last.focus(); last.select(); } return true; }
+  if (a === 'o-add-bundle') { const d = oDraft(), on = d.services.filter(x => x.on).slice(0, 2).map(x => x.id); d.bundles.push({ id: 'b' + Date.now().toString(36), name: 'New bundle', items: on, price: 0, on: true }); O.dirty = true; renderOwner(); return true; }
+  if (a === 'o-rm-bundle') { oDraft().bundles.splice(+arg, 1); O.dirty = true; renderOwner(); return true; }
+  if (a === 'o-b-item') { const p = arg.split('|'), b = oDraft().bundles[+p[0]]; if (b) { const k = b.items.indexOf(p[1]); k >= 0 ? b.items.splice(k, 1) : b.items.push(p[1]); O.dirty = true; const open = $$('.b-pick').map(x => x.open); renderOwner(); $$('.b-pick').forEach((x, i) => { x.open = !!open[i]; }); } return true; }
   if (a === 'o-discard') { O.draft = null; O.dirty = false; renderOwner(); return true; }
   if (a === 'o-save') {
     if (O.saving) return true; const d = oDraft(); O.saving = true; renderOwner();
-    try { const r = await api('/api/owner/config', { pin: O.pin, body: { salon: d.salon, staff: d.staff, services: d.services } }); O.cfg = r.config; O.cfgv = r.config.v; if (/^\d{4}$/.test(d.salon.pin)) { O.pin = d.salon.pin; lsSet('lr.pin', O.pin); } O.draft = null; O.dirty = false; O.saving = false; toast('Saved — customers see the changes now.', 'good'); }
+    try { const r = await api('/api/owner/config', { pin: O.pin, body: { salon: d.salon, staff: d.staff, services: d.services, rewards: d.rewards, pass: d.pass, bundles: d.bundles } }); O.cfg = r.config; O.cfgv = r.config.v; if (/^\d{4}$/.test(d.salon.pin)) { O.pin = d.salon.pin; lsSet('lr.pin', O.pin); } O.draft = null; O.dirty = false; O.saving = false; toast('Saved — customers see the changes now.', 'good'); }
     catch (e) { O.saving = false; toast(e.message, 'bad', 5000); }
     renderOwner(); return true;
   }
@@ -1126,7 +1284,7 @@ async function boot() {
   applyTheme();
   $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>';
   try { const d = await api('/api/config'); S.cfg = d.config; }
-  catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
+  catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services, rewards: DEFAULTS.rewards, pass: DEFAULTS.pass, bundles: DEFAULTS.bundles })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
   route();
   if (S.mine.length) cLoadMy(true).then(renderHeader);
 }

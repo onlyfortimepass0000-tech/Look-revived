@@ -1,0 +1,23 @@
+/* =====================================================================
+   PRICING · one function shared by the app (live preview) and the server
+   (the authoritative price). Order: bundle saving → pass % → coins.
+   ===================================================================== */
+function quote(cfg, ids, o) {
+  o = o || {};
+  const byId = {}; cfg.services.forEach(s => { byId[s.id] = s; });
+  const list = ids.map(id => byId[id]).filter(Boolean);
+  const subtotal = list.reduce((a, s) => a + s.price, 0), mins = list.reduce((a, s) => a + s.mins, 0);
+  const rest = new Set(list.map(s => s.id)); let bundleDisc = 0; const applied = [];
+  (cfg.bundles || []).filter(b => b.on && b.items.length > 1 && b.items.every(i => byId[i])).map(b => ({ b, save: b.items.reduce((a, i) => a + byId[i].price, 0) - b.price }))
+    .filter(x => x.save > 0).sort((a, b) => b.save - a.save).forEach(x => {
+      if (x.b.items.every(i => rest.has(i))) { x.b.items.forEach(i => rest.delete(i)); bundleDisc += x.save; applied.push(x.b.id); }
+    });
+  const afterB = subtotal - bundleDisc, pass = cfg.pass || {}, r = cfg.rewards || {}, cv = r.coinValue || 1;
+  const passDisc = o.passActive && pass.on ? Math.round(afterB * (pass.pct || 0) / 100) : 0;
+  const afterP = afterB - passDisc;
+  const maxCoins = Math.max(0, Math.min(Math.floor(o.balance || 0), Math.floor(afterP * (r.maxPct || 0) / 100 / cv)));
+  let coins = Math.min(Math.max(0, Math.floor(o.coins || 0)), maxCoins); if (coins < (r.minRedeem || 0)) coins = 0;
+  const passBuy = o.buyPass && pass.on && !o.passActive ? 1 : 0, passPrice = passBuy ? pass.price : 0;
+  const total = afterP - coins * cv + passPrice;
+  return { list, mins, subtotal, bundleDisc, applied, passDisc, maxCoins, coins, coinDisc: coins * cv, passBuy, passPrice, total, earn: Math.floor((total - passPrice) / 100) * (r.earnPer100 || 0) };
+}
