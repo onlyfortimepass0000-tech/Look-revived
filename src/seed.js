@@ -68,6 +68,7 @@ function pickMethod(rng) { const r = rng(); return r < 0.58 ? 'upi' : r < 0.8 ? 
 function seedState(today) {
   const rng = mulberry32(90210);
   S = { v: VERSION, today, clock: DEFAULT_CLOCK, bookings: [], seq: 1001, targets: {}, staffTargets: {} };
+  S.cfg = defaultCfg(); S.inv = defaultInv(); S.customers = {}; S.invSeq = {}; applyCfg();
   IDX.clear(); PH.clear(); BID.clear(); AGG = null;
 
   const known = { w: [], m: [] };                           // clients the salon already knows
@@ -91,6 +92,10 @@ function seedState(today) {
     const rr = rng();
     if (!fixed) { if (rr < 0.05) b.status = 'cancelled'; else if (past && rr < 0.08) b.status = 'noshow'; }
     if (b.status === 'booked' && past && (rel < 0 || rng() < 0.85)) b.pay = { status: 'paid', method: pickMethod(rng), at: created };
+    if (b.status === 'booked') {
+      if (rel < 0 || b.start <= S.clock) b.arrived = true; else b.willShow = rng() < 0.93;      // ~7% of future bookings will not turn up
+      if (rel < 0 || b.end <= S.clock) b.consumed = true;                                           // stock already used for finished visits
+    }
     S.bookings.push(b); addIdx(b);
     return b;
   }
@@ -134,6 +139,7 @@ function seedState(today) {
       }
     }
   }
+  seedMoney(rng);
   seedTargets();
   bump();
 }

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const read = f => fs.readFileSync(path.join(root, 'src', f), 'utf8');
-const order = ['data.js', 'engine.js', 'seed.js', 'ui.js', 'charts.js', 'customer.js', 'owner.js', 'app.js'];
+const order = ['data.js', 'engine.js', 'seed.js', 'money.js', 'ui.js', 'charts.js', 'customer.js', 'owner.js', 'owner2.js', 'app.js'];
 const js = order.map(read).join('\n');
 if (/<\/script/i.test(js)) throw new Error('JS must not contain "</script"');
 const html = read('template.html')

@@ -20,6 +20,24 @@ Switch between the two sides with the toggle at the top: **Customer app** ⇄ **
 - **Team** — per employee: work done this month (services, revenue, clients, hours) **against their monthly target**, ahead / behind pace, editable target, and a full **work log** of every service they performed. Switch to last month.
 - **Targets** — set the monthly revenue target and 7 other targets; see target vs so-far vs projected month-end for every number, what it would take to close the gap, a what-if slider and month-end scenarios.
 
+## Version 2 — rewards, money rules, inventory & integrations
+
+Everything below is **owner-editable** (Rewards, Stock, Billing and Settings tabs). Defaults are shown; change any of them.
+
+- **Points & Pass** — customers earn **5 points per ₹100**; **1 point = ₹1** to redeem (minimum 50 points) as a discount or a **free add-on service**. The paid **Look Revived Pass** (Silver / Gold) gives a % discount and faster points. Customers see their balance from their mobile number (*My points & bookings*).
+- **Packages, bundles & offers** — bundles sell services together at one price; offers apply automatically by day, time and minimum spend.
+- **Disposable cost + revenue split** — each service has a disposable cost (default ≈ 6%). Example: ₹1,000 service − ₹60 disposable = ₹940 shared between the employee (by slab) and the salon (₹188 / ₹752 at a 20% slab).
+- **Incremental slabs, incentive, tips** — commission is paid per slab on the employee's monthly net revenue (default 20% up to ₹50K → 25% up to ₹1L → 30% above). Hitting the monthly target adds a **10%** incentive on their net revenue. Tips go to the employees who did the service. Payroll table in the Team tab.
+- **Billing** — sequential invoice numbers (`LR/26-27/00001`, per financial year, never reused), GST-inclusive invoice you can print or save as PDF, and a collect-payment flow with tip.
+- **WhatsApp** — buttons open WhatsApp with the message ready: payment-received (with invoice and points), booking confirmation, customer verification, and supplier reorders. These are click-to-send links, not automatic sends.
+- **Inventory** — products, stock per service (recipes), automatic stock use as services complete, low-stock alerts with a one-tap reorder message to the supplier.
+- **Policies** — customers can cancel until **30 min** before; a booking is **auto-cancelled 15 min after** its start if the customer has not checked in; reminders **30 min** before.
+- **Chrome notifications** — reminders, auto-cancels and low-stock alerts while the app is open (Settings → Google Sheet & alerts).
+- **Google Sheet** — Settings → Google Sheet: paste the supplied Apps Script into your sheet, deploy it as a web app, and paste the URL. Bookings, Invoices, Payroll, Inventory and Customers each go to their own tab (manual sync or every new invoice). CSV export per tab works without any setup.
+
+### Assumptions to confirm
+Points are earned on services (not drinks); the 10% incentive is on the employee's net revenue; customer discounts also reduce the employee's base; tips go 100% to employees. All of these are toggles in Settings.
+
 ## Demo tools (slider icon, top right)
 Move the salon clock forward (watch chairs free up, services complete, payments fall due), **simulate a new booking** (the owner badge lights up), or **reset all demo data**. Data is generated fresh around today's date and stored in this browser only.
 
@@ -36,5 +54,5 @@ node build.mjs   # rebuilds index.html (no dependencies)
 
 ## Known limits (it is a demo)
 - Everything runs in the browser, so a booking made on one device does not appear on another. Going live needs a small backend (database + login for the owner) — the booking and assignment logic in `src/engine.js` can move over as is.
-- No real payments or messages are sent; "pay at salon" is recorded by the owner.
+- No real payments or messages are sent; "pay at salon" is recorded by the owner. WhatsApp "verification" is a click-to-send message; true automatic WhatsApp / OTP and reminders when the browser is closed need a backend.
 - "Demo time" is a simulated clock so the demo always lands on a busy afternoon.

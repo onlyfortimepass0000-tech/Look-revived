@@ -6,7 +6,7 @@
    Times are minutes since midnight (600 = 10:00 AM, 1200 = 8:00 PM).
    ===================================================================== */
 
-const VERSION = 3;
+const VERSION = 4;
 const DEFAULT_CLOCK = 14 * 60;           // demo clock starts at 2:00 PM
 
 const SALON = {
@@ -34,7 +34,8 @@ const CATS = [
 const SERVICES = [];
 function svc(id, name, cat, skill, g, dur, price, o) {
   o = o || {};
-  SERVICES.push({ id, name, cat, skill, g, dur, price, w: o.w == null ? 1 : o.w, pop: !!o.pop, desc: o.desc || '' });
+  SERVICES.push({ id, name, cat, skill, g, dur, price, w: o.w == null ? 1 : o.w, pop: !!o.pop, desc: o.desc || '', active: true,
+    disp: o.disp == null ? Math.max(5, Math.round(price * 0.06 / 5) * 5) : o.disp });   /* disp = disposable cost per service (default ≈ 6% of price; owner can edit) */
 }
 /* hair */
 svc('w_cut',    'Haircut & Blow-dry',            'hair', 'hair', 'w', 45, 799,  { pop: 1, w: 3,   desc: 'Consultation, wash, precision cut and blow-dry' });
@@ -89,6 +90,7 @@ svc('u_body',   'Full Body Relaxation Massage',  'spa', 'spa', 'u', 60, 1799, { 
 svc('w_polish', 'Body Polishing',                'spa', 'spa', 'w', 75, 2499, { w: 0.4, desc: 'Scrub, wrap and moisturise' });
 
 const SVC = Object.fromEntries(SERVICES.map(s => [s.id, s]));
+const SVC_DEFAULT = SERVICES.map(s => Object.assign({}, s));
 
 /* ---------- team ----------
    off: weekly day off (0 = Sun … 6 = Sat) · brk: [start, end] lunch break
@@ -106,6 +108,7 @@ const STAFF = [
 ];
 STAFF.forEach((s, i) => { s.shift = [SALON.open, SALON.close]; s.rank = i; });
 const STF = Object.fromEntries(STAFF.map(s => [s.id, s]));
+const STAFF_DEFAULT = STAFF.map(s => Object.assign({}, s));
 
 /* Used to make the demo tell a story: >1 means the owner set a stretch target,
    <1 means that person is comfortably ahead.                                   */
@@ -130,3 +133,61 @@ const BEV = Object.fromEntries(BEVERAGES.map(b => [b.id, b]));
 const FN_W = ['Aanya','Ishita','Priya','Kavya','Meera','Neha','Sneha','Riddhi','Shruti','Tanvi','Aditi','Pooja','Ananya','Nidhi','Divya','Mansi','Kritika','Simran','Rhea','Sanya','Isha','Jhanvi','Khushi','Payal','Shweta','Vaishnavi','Radhika','Dhara','Foram','Hetal','Komal','Bhumi','Mitali','Rashmi','Sakshi','Trisha','Urvi','Zoya','Anjali','Bhavna'];
 const FN_M = ['Rohan','Vikram','Siddharth','Kunal','Harsh','Nikhil','Rahul','Amit','Dhruv','Yash','Mihir','Jay','Parth','Manish','Sagar','Tejas','Varun','Karthik','Ayush','Pranav','Chirag','Jignesh','Hardik','Omkar','Sahil','Rishi','Deepak','Naman','Akash','Vivek','Kabir','Dev','Rajat','Mayur','Saurabh','Tushar','Ketan','Nirav','Darshan','Ajay'];
 const LN = ['Shah','Mehta','Desai','Patel','Joshi','Kulkarni','Deshmukh','Iyer','Nair','Gupta','Sharma','Jain','Kapoor','Verma','Rao','Pawar','Chavan','Bhatt','Trivedi','Parekh','Thakkar','Gandhi','Kothari','Naik','Sawant','Singh','Menon','Reddy','Agarwal','Mishra'];
+
+/* ---------- inventory: products the salon stocks ----------
+   stock / reorder / restock are in the product's own unit. cost = ₹ per unit. */
+const PRODUCTS = [
+  { id: 'shampoo',     name: 'Shampoo',                 unit: 'ml',  cost: 0.35, stock: 3200, reorder: 1500, restock: 5000, supplier: 'Beauty Hub Distributors', phone: '9820011111' },
+  { id: 'conditioner', name: 'Conditioner',             unit: 'ml',  cost: 0.4,  stock: 2600, reorder: 1200, restock: 4000, supplier: 'Beauty Hub Distributors', phone: '9820011111' },
+  { id: 'hair_color',  name: 'Hair colour',             unit: 'g',   cost: 1.8,  stock: 1800, reorder: 600,  restock: 2000, supplier: 'Colour World', phone: '9820022222' },
+  { id: 'developer',   name: 'Developer / oxidant',     unit: 'ml',  cost: 0.25, stock: 2500, reorder: 800,  restock: 3000, supplier: 'Colour World', phone: '9820022222' },
+  { id: 'keratin',     name: 'Keratin treatment',       unit: 'ml',  cost: 4.5,  stock: 900,  reorder: 400,  restock: 1000, supplier: 'Colour World', phone: '9820022222' },
+  { id: 'hair_mask',   name: 'Hair spa mask',           unit: 'g',   cost: 1.2,  stock: 2000, reorder: 600,  restock: 2000, supplier: 'Beauty Hub Distributors', phone: '9820011111' },
+  { id: 'beard_oil',   name: 'Beard oil',               unit: 'ml',  cost: 1.5,  stock: 400,  reorder: 150,  restock: 500,  supplier: 'Groom & Co', phone: '9820033333' },
+  { id: 'razor',       name: 'Disposable razor blade',  unit: 'pcs', cost: 6,    stock: 120,  reorder: 40,   restock: 200,  supplier: 'Groom & Co', phone: '9820033333' },
+  { id: 'cleanup',     name: 'Clean-up cream',          unit: 'g',   cost: 0.9,  stock: 2600, reorder: 700,  restock: 3000, supplier: 'Glow Skincare Supplies', phone: '9820044444' },
+  { id: 'facial_kit',  name: 'Facial kit (sachet)',     unit: 'pcs', cost: 45,   stock: 70,   reorder: 20,   restock: 60,   supplier: 'Glow Skincare Supplies', phone: '9820044444' },
+  { id: 'hydra_serum', name: 'Hydra serum',             unit: 'ml',  cost: 9,    stock: 52,   reorder: 40,   restock: 200,  supplier: 'Glow Skincare Supplies', phone: '9820044444' },
+  { id: 'detan',       name: 'De-tan cream',            unit: 'g',   cost: 1,    stock: 1100, reorder: 300,  restock: 1000, supplier: 'Glow Skincare Supplies', phone: '9820044444' },
+  { id: 'bleach',      name: 'Face bleach',             unit: 'g',   cost: 0.8,  stock: 900,  reorder: 250,  restock: 1000, supplier: 'Glow Skincare Supplies', phone: '9820044444' },
+  { id: 'mani_kit',    name: 'Manicure kit (disposable)', unit: 'pcs', cost: 18, stock: 130,  reorder: 40,   restock: 150,  supplier: 'Nail Studio Supply', phone: '9820055555' },
+  { id: 'pedi_kit',    name: 'Pedicure kit (disposable)', unit: 'pcs', cost: 30, stock: 110,  reorder: 40,   restock: 150,  supplier: 'Nail Studio Supply', phone: '9820055555' },
+  { id: 'nail_polish', name: 'Nail polish (per coat set)', unit: 'pcs', cost: 6, stock: 90,   reorder: 30,   restock: 100,  supplier: 'Nail Studio Supply', phone: '9820055555' },
+  { id: 'gel_polish',  name: 'Gel polish',              unit: 'ml',  cost: 12,   stock: 28,   reorder: 12,   restock: 50,   supplier: 'Nail Studio Supply', phone: '9820055555' },
+  { id: 'foot_scrub',  name: 'Foot scrub',              unit: 'g',   cost: 0.6,  stock: 1800, reorder: 500,  restock: 2000, supplier: 'Nail Studio Supply', phone: '9820055555' },
+  { id: 'wax',         name: 'Wax (Rica / chocolate)',  unit: 'g',   cost: 0.7,  stock: 4200, reorder: 1500, restock: 5000, supplier: 'Smooth Wax Traders', phone: '9820066666' },
+  { id: 'wax_strips',  name: 'Wax strips',              unit: 'pcs', cost: 2,    stock: 190,  reorder: 200,  restock: 1000, supplier: 'Smooth Wax Traders', phone: '9820066666' },
+  { id: 'thread',      name: 'Threading thread',        unit: 'pcs', cost: 1,    stock: 800,  reorder: 200,  restock: 1000, supplier: 'Smooth Wax Traders', phone: '9820066666' },
+  { id: 'makeup_disp', name: 'Makeup disposables (sponge, lashes)', unit: 'pcs', cost: 85, stock: 14, reorder: 15, restock: 80, supplier: 'Glam Pro Makeup', phone: '9820077777' },
+  { id: 'hairspray',   name: 'Hairspray',               unit: 'ml',  cost: 1.1,  stock: 1400, reorder: 400,  restock: 1500, supplier: 'Glam Pro Makeup', phone: '9820077777' },
+  { id: 'safety_pins', name: 'Saree pins',              unit: 'pcs', cost: 0.5,  stock: 900,  reorder: 200,  restock: 1000, supplier: 'Glam Pro Makeup', phone: '9820077777' },
+  { id: 'massage_oil', name: 'Massage oil',             unit: 'ml',  cost: 0.8,  stock: 3200, reorder: 1000, restock: 4000, supplier: 'Calm Spa Essentials', phone: '9820088888' },
+  { id: 'body_scrub',  name: 'Body polish scrub',       unit: 'g',   cost: 1.2,  stock: 1600, reorder: 400,  restock: 2000, supplier: 'Calm Spa Essentials', phone: '9820088888' },
+  { id: 'gloves',      name: 'Gloves (pair)',           unit: 'pcs', cost: 3,    stock: 380,  reorder: 100,  restock: 500,  supplier: 'Beauty Hub Distributors', phone: '9820011111' },
+  { id: 'tea',         name: 'Tea leaves',              unit: 'g',   cost: 1.2,  stock: 1800, reorder: 400,  restock: 2000, supplier: 'Pantry Wholesale', phone: '9820099999' },
+  { id: 'coffee',      name: 'Coffee powder',           unit: 'g',   cost: 2.5,  stock: 900,  reorder: 250,  restock: 1000, supplier: 'Pantry Wholesale', phone: '9820099999' },
+  { id: 'milk',        name: 'Milk',                    unit: 'ml',  cost: 0.06, stock: 6000, reorder: 2000, restock: 8000, supplier: 'Pantry Wholesale', phone: '9820099999' },
+  { id: 'soft_can',    name: 'Soft drink cans',         unit: 'pcs', cost: 22,   stock: 30,   reorder: 24,   restock: 120,  supplier: 'Pantry Wholesale', phone: '9820099999' }
+];
+/* what one service uses up: [productId, quantity in the product's unit] */
+const RECIPES = {
+  w_cut: [['shampoo', 25], ['conditioner', 15], ['gloves', 1]], w_trim: [['shampoo', 15], ['conditioner', 10]], w_blow: [['shampoo', 20], ['conditioner', 10]],
+  w_spa: [['shampoo', 30], ['hair_mask', 40], ['gloves', 1]], w_colour: [['hair_color', 60], ['developer', 90], ['shampoo', 30], ['gloves', 2]],
+  w_highl: [['hair_color', 40], ['developer', 80], ['gloves', 2]], w_keratin: [['keratin', 80], ['shampoo', 40], ['gloves', 2]], u_scalp: [['shampoo', 20], ['hair_mask', 15]],
+  m_cut: [['shampoo', 15]], m_beard: [['beard_oil', 3], ['razor', 1]], m_combo: [['shampoo', 15], ['beard_oil', 3], ['razor', 1]], m_shave: [['beard_oil', 2], ['razor', 1]],
+  m_colour: [['hair_color', 40], ['developer', 60], ['gloves', 2]],
+  u_cleanup: [['cleanup', 30], ['gloves', 1]], w_gold: [['facial_kit', 1], ['cleanup', 15], ['gloves', 1]], w_hydra: [['hydra_serum', 6], ['facial_kit', 1], ['gloves', 1]],
+  u_detan: [['detan', 30], ['gloves', 1]], w_bleach: [['bleach', 20], ['gloves', 1]], m_facial: [['facial_kit', 1], ['gloves', 1]],
+  u_mani: [['mani_kit', 1], ['nail_polish', 1]], u_mani_spa: [['mani_kit', 1], ['nail_polish', 1], ['foot_scrub', 10]],
+  u_pedi: [['pedi_kit', 1], ['nail_polish', 1], ['foot_scrub', 20]], u_pedi_spa: [['pedi_kit', 1], ['nail_polish', 1], ['foot_scrub', 30]],
+  w_manipedi: [['mani_kit', 1], ['pedi_kit', 1], ['nail_polish', 2], ['foot_scrub', 20]], w_gel: [['gel_polish', 3]], w_nailart: [['gel_polish', 2], ['nail_polish', 1]], w_ext: [['gel_polish', 6], ['mani_kit', 1]],
+  w_brow: [['thread', 1]], w_lip: [['thread', 1]], w_face: [['thread', 3]], w_arms: [['wax', 60], ['wax_strips', 6], ['gloves', 1]], w_legs: [['wax', 90], ['wax_strips', 8], ['gloves', 1]],
+  w_ua: [['wax', 15], ['wax_strips', 2]], w_body: [['wax', 250], ['wax_strips', 20], ['gloves', 2]], m_back: [['wax', 100], ['wax_strips', 8], ['gloves', 1]],
+  w_party: [['makeup_disp', 1], ['hairspray', 20]], w_engage: [['makeup_disp', 2], ['hairspray', 30]], w_bridal: [['makeup_disp', 3], ['hairspray', 40], ['safety_pins', 10]],
+  w_saree: [['safety_pins', 12]], w_updo: [['hairspray', 30]],
+  u_oilhead: [['massage_oil', 20]], u_hns: [['massage_oil', 25]], u_foot: [['massage_oil', 15]], u_body: [['massage_oil', 60]], w_polish: [['body_scrub', 80], ['massage_oil', 15]]
+};
+const BEV_RECIPES = {
+  chai: [['tea', 4], ['milk', 80]], ginger: [['tea', 3]], green: [['tea', 3]], cappu: [['coffee', 8], ['milk', 150]], filter: [['coffee', 10], ['milk', 80]],
+  coldc: [['coffee', 8], ['milk', 200]], icedtea: [['tea', 4]], soft: [['soft_can', 1]]
+};
