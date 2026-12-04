@@ -3,7 +3,7 @@
    ===================================================================== */
 
 /* shared UI state (not persisted) */
-const UI = { mode: 'customer', tab: 'overview', newIds: new Set() };
+const UI = { mode: 'customer', tab: 'overview', newIds: new Set(), mine: new Set() };
 
 const ICONS = {
   scissors: '<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8 7.6 20 18M8 16.4 20 6"/>',
@@ -50,6 +50,14 @@ const ICONS = {
   pin: '<path d="M12 21s6.500-5.800 6.500-11a6.500 6.500 0 0 0-13 0c0 5.200 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/>',
   edit: '<path d="M5 19l1-4L16.500 4.500a2 2 0 0 1 3 3L9 18z"/>',
   coffee: '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.500a2.500 2.500 0 0 1 0 5H16"/>',
+  box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+  gift: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16M12 9c-2.500 0-4-1-4-2.500S9.500 4 12 9zm0 0c2.500 0 4-1 4-2.500S14.500 4 12 9z"/>',
+  chat: '<path d="M5 18.500l1.200-3.500A7.500 7.500 0 1 1 9 17.800z"/><path d="M9 10c.5 2 2 3.500 4.500 4.500"/>',
+  print: '<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/>',
+  percent: '<path d="M18 6L6 18"/><circle cx="7.500" cy="7.500" r="2.200"/><circle cx="16.500" cy="16.500" r="2.200"/>',
+  trash: '<path d="M5 7h14M9 7V4.500h6V7M7 7l.8 12.500h8.400L17 7"/>',
+  crown: '<path d="M4 18l-1-10 5 4 4-7 4 7 5-4-1 10z"/>',
+  sheet: '<rect x="5" y="3.500" width="14" height="17" rx="2"/><path d="M5 9h14M5 14h14M10 9v11"/>',
   receipt: '<path d="M6 3.500h12v17l-2.500-1.500-3.500 1.500-3.500-1.500L6 20.500z"/><path d="M9 8.500h6M9 12.500h6"/>'
 };
 function ic(name, size, cls) {
@@ -64,12 +72,13 @@ function avatar(st, size) {
 function svcIcon(cat) { const c = CATS.find(x => x.id === cat); return ic(c ? c.icon : 'sparkle', 22); }
 
 /* ---------- status chips ---------- */
-function statusChip(st) {
+function statusChip(st, b) {
   const map = {
     completed: ['good', 'checkCircle', 'Completed'], inservice: ['live', 'bolt', 'In service'],
     upcoming: ['neutral', 'clock', 'Upcoming'], cancelled: ['mute', 'ban', 'Cancelled'], noshow: ['bad', 'alert', 'No-show']
   };
-  const m = map[st] || map.upcoming;
+  const m = (map[st] || map.upcoming).slice();
+  if (st === 'cancelled' && b && b.cancelBy === 'auto') m[2] = 'Auto-cancelled';
   return '<span class="chip ' + m[0] + '">' + ic(m[1], 14) + m[2] + '</span>';
 }
 const METHOD = { upi: 'UPI', card: 'Card', cash: 'Cash' };

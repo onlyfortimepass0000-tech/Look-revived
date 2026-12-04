@@ -82,7 +82,7 @@ function loadState() {
   let st = null;
   const raw = lsGet(LSKEY);
   if (raw) { try { st = JSON.parse(raw); } catch (e) { st = null; } }
-  if (st && st.v === VERSION && st.today === today) { S = st; rebuildIdx(); }
+  if (st && st.v === VERSION && st.today === today) { S = st; applyCfg(); rebuildIdx(); }
   else { seedState(today); save(); }
 }
 function resetDemo() { seedState(dateStr(new Date())); save(); }
@@ -124,7 +124,7 @@ function assign(date, start, ids, opts) {
       pick = cands[0];
       if (opts.rng) { const pool = cands.slice(0, Math.min(3, cands.length)); pick = pool[Math.floor(opts.rng() * pool.length)]; }
     }
-    items.push({ svc: sv.id, staff: pick.id, start: s, end: e, price: sv.price });
+    items.push({ svc: sv.id, staff: pick.id, start: s, end: e, price: sv.price, disp: sv.disp || 0 });
     prev = pick.id; cur = e;
   }
   return { ok: true, items, end: cur };
@@ -245,22 +245,9 @@ function makeBookingRecord(o) {
     createdAt: o.createdAt || Date.now(), source: o.source || 'app', notes: o.notes || ''
   };
 }
-function createBooking(o) {
-  const r = assignFlexible(o.date, o.start, o.ids, { prefer: o.prefer });
-  if (!r.ok) return { ok: false, error: 'slot' };
-  const b = makeBookingRecord({ date: o.date, items: r.items, name: o.name, phone: o.phone, bev: o.bev, source: o.source, notes: o.notes });
-  S.bookings.push(b); addIdx(b); bump(); save();
-  return { ok: true, b };
-}
-function cancelBooking(id) { const b = BID.get(id); if (!b) return; b.status = 'cancelled'; rebuildIdx(); save(); }
 function markNoShow(id) { const b = BID.get(id); if (!b) return; b.status = 'noshow'; bump(); save(); }
-function collectPayment(id, method) { const b = BID.get(id); if (!b) return; b.pay = { status: 'paid', method, at: Date.now() }; bump(); save(); }
-function collectAllPending() {
-  const ms = ['upi', 'upi', 'card', 'cash']; let n = 0;
-  for (const b of S.bookings) if (statusOf(b) === 'completed' && b.pay.status !== 'paid') { b.pay = { status: 'paid', method: ms[n % ms.length], at: Date.now() }; n++; }
-  bump(); save(); return n;
-}
-function setClock(min) { S.clock = clamp(min, SALON.open, SALON.close); bump(); save(); }
+function checkIn(id) { const b = BID.get(id); if (!b) return; b.arrived = true; bump(); save(); }
+function setClock(min) { S.clock = clamp(min, SALON.open, SALON.close); bump(); tick(); save(); }
 function bookingsOn(date) { return S.bookings.filter(b => b.date === date).sort((a, b) => a.start - b.start); }
 
 /* ---------- aggregates ---------- */

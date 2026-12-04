@@ -16,7 +16,7 @@ function renderHeader() {
     '<a class="brand" href="#/book" aria-label="' + SALON.name + ' home"><span class="mono">LR</span><span class="bn">' + SALON.name + '</span></a>' +
     '<div class="mode" role="group" aria-label="Switch view"><button data-mode="customer" class="' + (!own ? 'on' : '') + '" aria-pressed="' + (!own) + '">' + ic('user', 16) + '<span class="long">Customer app</span><span class="short">Customer</span></button>' +
     '<button data-mode="owner" class="' + (own ? 'on' : '') + '" aria-pressed="' + own + '">' + ic('grid', 16) + '<span class="long">Owner dashboard</span><span class="short">Owner</span>' + (UI.unread && !own ? '<em class="bdg">' + UI.unread + '</em>' : '') + '</button></div>' +
-    '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch to ' + (curTheme() === 'dark' ? 'light' : 'dark') + ' theme" title="Light / dark">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
+    '<div class="hdr-r">' + (!own ? '<button class="ib" data-act="acct" aria-label="My points and bookings" title="My points &amp; bookings">' + ic('gift', 20) + '</button>' : '') + '<button class="ib" id="theme" aria-label="Switch to ' + (curTheme() === 'dark' ? 'light' : 'dark') + ' theme" title="Light / dark">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
     '<div class="tools-w"><button class="ib' + (UI.tools ? ' on' : '') + '" id="tools-btn" aria-label="Demo tools" aria-expanded="' + UI.tools + '" title="Demo tools">' + ic('sliders', 20) + '</button>' + (UI.tools ? toolsHTML() : '') + '</div></div></div></header>';
 }
 function toolsHTML() {
@@ -44,6 +44,7 @@ function route() {
   else UI.mode = 'customer';
 }
 function renderAll(opts) {
+  tick();
   document.body.classList.toggle('m-owner', UI.mode === 'owner');
   document.body.classList.remove('lock');
   if (UI.mode !== 'owner') O.drawer = null;
@@ -65,12 +66,14 @@ document.addEventListener('click', e => {
   if (UI.mode === 'customer') customerClick(e); else ownerClick(e);
 });
 document.addEventListener('input', e => { if (UI.mode === 'customer') customerInput(e); else ownerInput(e); });
-document.addEventListener('change', e => { if (UI.mode === 'owner') ownerChange(e); });
+document.addEventListener('change', e => { if (UI.mode === 'owner') ownerChange(e); else customerChange(e); });
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); return; }
   if (e.key !== 'Escape') return;
   if (UI.tools) { UI.tools = false; renderHeader(); }
+  else if (O.modal) { closeModal(); renderOwner(); }
   else if (O.drawer) { O.drawer = null; document.body.classList.remove('lock'); renderOwner(); }
+  else if (C.acct) { C.acct = false; renderCustomer(); }
 });
 window.addEventListener('hashchange', () => { route(); renderAll({ top: true }); });
 let rz = null;
@@ -91,7 +94,7 @@ function toolAction(a) {
     renderAll(); return;
   }
   if (p[0] === 'reset') {
-    resetDemo(); UI.newIds.clear(); UI.unread = 0; UI.tools = false;
+    resetDemo(); UI.newIds.clear(); UI.mine.clear(); UI.unread = 0; UI.tools = false; O.modal = null;
     Object.assign(O, { scope: 'today', q: '', status: 'all', limit: 40, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } });
     cReset(false); toast('Demo data reset', 'refresh'); renderAll({ top: true });
   }
@@ -99,7 +102,7 @@ function toolAction(a) {
 
 /* ---------- boot ---------- */
 function boot() {
-  loadState(); applyTheme(); cReset(false); route();
+  loadState(); applyTheme(); cReset(false); route(); tick();
   renderAll({ top: true });
 }
 boot();

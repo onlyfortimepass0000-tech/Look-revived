@@ -3,7 +3,7 @@
    ===================================================================== */
 
 const O = { tab: 'overview', scope: 'today', q: '', status: 'all', limit: 40, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } };
-const OTABS = [['overview', 'Overview', 'grid'], ['appointments', 'Bookings', 'list'], ['team', 'Team', 'users'], ['targets', 'Targets', 'target']];
+const OTABS = [['overview', 'Overview', 'grid'], ['appointments', 'Bookings', 'list'], ['team', 'Team', 'users'], ['inventory', 'Stock', 'box'], ['billing', 'Billing', 'receipt'], ['rewards', 'Rewards', 'gift'], ['targets', 'Targets', 'target'], ['settings', 'Settings', 'sliders']];
 
 const TONE_ICON = { ahead: 'trendUp', on: 'checkCircle', warn: 'alert', bad: 'trendDown' };
 function toneOf(ratio, lowerBetter) {
@@ -23,12 +23,20 @@ function renderOwner(opts) {
   if (O.tab === 'overview') content = ovHTML(p);
   else if (O.tab === 'appointments') content = apHTML();
   else if (O.tab === 'team') content = teamHTML(p);
+  else if (O.tab === 'inventory') content = inventoryHTML();
+  else if (O.tab === 'billing') content = billingHTML();
+  else if (O.tab === 'rewards') content = rewardsHTML();
+  else if (O.tab === 'settings') content = settingsHTML();
   else content = targetsHTML(p);
   const titles = {
     overview: [greeting() + ', owner', 'Here is how ' + SALON.name + ' is doing · ' + dayLong(S.today)],
     appointments: ['Bookings', 'Everyone who booked — when, with whom, and what has been collected'],
     team: ['Team performance', 'Work done by each employee this month against their monthly target'],
-    targets: ['Targets & projection', 'Where the business stands against the targets you set']
+    targets: ['Targets & projection', 'Where the business stands against the targets you set'],
+    inventory: ['Inventory', 'Products, stock used by each service and low-stock alerts'],
+    billing: ['Billing & invoices', 'Every invoice number, GST and payment — export to your Google Sheet'],
+    rewards: ['Rewards, passes & offers', 'What customers earn and redeem — every rule is yours to edit'],
+    settings: ['Settings', 'You control every rule: prices, costs, commission slabs, policies and integrations']
   }[O.tab];
   const nav = OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="tab:' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 22) + '<span>' + t[1] + '</span>' +
     (t[0] === 'appointments' && UI.unread ? '<em class="bdg">' + UI.unread + '</em>' : '') + '</button>').join('');
@@ -36,7 +44,7 @@ function renderOwner(opts) {
     '<div class="own-clock">' + ic('clock', 16) + '<div><small>Demo time</small><b>' + fmtTime(S.clock) + '</b></div></div></nav>' +
     '<section class="own-main"><header class="own-head"><div><h1>' + esc(titles[0]) + '</h1><p>' + esc(titles[1]) + '</p></div>' +
     '<div class="own-act"><button class="btn btn-ghost btn-sm" data-act="sim">' + ic('plus', 16) + 'Simulate a booking</button></div></header>' + content + '</section></div>' +
-    (O.drawer ? drawerHTML() : '');
+    (O.drawer ? drawerHTML() : '') + modalHTML();
   drawCharts();
   if (opts.top) window.scrollTo({ top: 0, behavior: 'auto' }); else window.scrollTo({ top: sy, behavior: 'auto' });
 }
@@ -123,7 +131,7 @@ function ovHTML(p) {
   const moneyCard = card('Money collected', '<div class="mc-wrap"><div class="mc-top"><div><b class="mc-v">' + inr(ms.coll) + '</b><small>collected this month</small></div>' + (pendAll ? '<div class="mc-p"><b>' + inr(pendAll) + '</b><small>' + plural(pendN, 'bill') + ' pending at the desk</small></div>' : '<div class="mc-p ok"><b>All clear</b><small>nothing pending</small></div>') + '</div>' +
     '<div class="mc-m"><div class="segbar" role="img" aria-label="Payment methods">' + mlist.map((m, i) => '<span class="s' + (i + 1) + '" style="width:' + (mm[m[0]] / tot * 100) + '%" data-tip="' + esc('<div class="tt-h">' + m[1] + '</div><div class="tt-r"><b>' + inr(mm[m[0]]) + '</b><i>' + pctStr(mm[m[0]] / tot * 100, 0) + '</i></div>') + '"></span>').join('') + '</div>' +
     '<ul class="seg-leg">' + mlist.map((m, i) => '<li><i class="sw s' + (i + 1) + '"></i>' + m[1] + '<b>' + inr(mm[m[0]]) + '</b><small>' + pctStr(mm[m[0]] / tot * 100, 0) + '</small></li>').join('') + '</ul>' +
-    (pendAll ? '<button class="btn btn-ghost btn-sm" data-act="collect-all">' + ic('wallet', 16) + 'Mark all pending as collected</button>' : '') + '</div></div>', { sub: 'Completed visits · pay-at-salon · by payment method', cls: 'c12' });
+    (pendAll ? '<button class="btn btn-ghost btn-sm" data-act="collect-all">' + ic('wallet', 16) + 'Mark all pending as collected</button>' : '') + '</div></div>', { sub: 'Completed visits · pay-at-salon · by payment method', cls: 'c7' });
 
   const pantry = S.bookings.filter(b => b.date === S.today && b.bev && (statusOf(b) === 'upcoming' || statusOf(b) === 'inservice')).sort((a, b) => a.start - b.start);
   const pantryAll = S.bookings.filter(b => b.date === S.today && b.bev && b.status !== 'cancelled');
@@ -131,7 +139,7 @@ function ovHTML(p) {
   const pantryCard = card('Pantry queue', pantry.length ? '<ul class="pantry">' + pantry.slice(0, 7).map(b => '<li><span class="pt">' + fmtTime(Math.max(S.clock, b.start - 5)) + '</span><span class="pb"><b>' + esc(bevText(b.bev)) + '</b><small>for ' + esc(b.customer.name) + ' · sits at ' + fmtTime(b.start) + '</small></span></li>').join('') + '</ul>' + (pantry.length > 7 ? '<p class="muted">+' + (pantry.length - 7) + ' more later today</p>' : '') : '<p class="muted">No drink orders waiting.</p>',
     { sub: plural(pantryAll.length, 'drink order') + ' today · ' + inr(pantryRev) + ' · prepared 5 min before the customer sits', cls: 'c5' });
 
-  return hero + kpis + '<div class="grid">' + cumCard + dailyCard + floorCardHTML + nextCard + pantryCard + heatCard + mixCard + moneyCard + '</div>';
+  return ovAlerts() + hero + kpis + '<div class="grid">' + cumCard + dailyCard + floorCardHTML + nextCard + pantryCard + heatCard + mixCard + moneyCard + ovFlow(p) + '</div>';
 }
 
 function hourCounts() {
@@ -221,25 +229,32 @@ function apActions(b) {
   const st = statusOf(b);
   if (st === 'cancelled' || st === 'noshow') return '';
   let h = '';
-  if ((st === 'completed' || st === 'inservice') && b.pay.status !== 'paid') {
-    if (O.collect === b.id) h += '<span class="pm">' + [['upi', 'UPI'], ['card', 'Card'], ['cash', 'Cash']].map(m => '<button class="btn btn-primary btn-xs" data-act="pay:' + b.id + ':' + m[0] + '">' + m[1] + '</button>').join('') + '</span>';
-    else h += '<button class="btn btn-primary btn-xs" data-act="collect:' + b.id + '">' + ic('wallet', 14) + 'Collect</button>';
-  }
+  if ((st === 'completed' || st === 'inservice') && b.pay.status !== 'paid') h += '<button class="btn btn-primary btn-xs" data-act="collect:' + b.id + '">' + ic('wallet', 14) + 'Collect</button>';
+  if (b.pay.status === 'paid') h += '<button class="ib" data-act="inv:' + b.id + '" title="View invoice" aria-label="View invoice">' + ic('receipt', 16) + '</button><a class="ib wa" href="' + esc(waUrl(b.customer.phone, waPay(b))) + '" target="_blank" rel="noopener" title="Send payment message on WhatsApp" aria-label="WhatsApp payment message">' + ic('chat', 16) + '</a>';
+  else if (st === 'upcoming' || st === 'inservice') h += '<a class="ib wa" href="' + esc(waUrl(b.customer.phone, waBook(b))) + '" target="_blank" rel="noopener" title="Send booking confirmation on WhatsApp" aria-label="WhatsApp booking message">' + ic('chat', 16) + '</a>';
+  if (b.status === 'booked' && !b.arrived && b.date === S.today && b.start - S.clock <= 30) h += '<button class="btn btn-ghost btn-xs" data-act="checkin:' + b.id + '">Check in</button>';
   if (st === 'upcoming' || st === 'inservice') h += '<button class="ib" data-act="noshow:' + b.id + '" title="Mark no-show" aria-label="Mark no-show">' + ic('alert', 16) + '</button><button class="ib" data-act="cancelb:' + b.id + '" title="Cancel booking" aria-label="Cancel booking">' + ic('ban', 16) + '</button>';
   return h;
+}
+function arrivalNote(b) {
+  let h = '';
+  if (b.wa === 'verified') h += ' · <span class="ok-t">WhatsApp ✓</span>';
+  if (b.status === 'booked' && !b.arrived && b.date === S.today && S.clock >= b.start - 15) h += '<small class="late">' + (S.clock >= b.start ? 'Not arrived · auto-cancels ' + fmtTime(b.start + S.cfg.policy.autoMin) : 'Arrives ' + fmtTime(b.start)) + '</small>';
+  else if (b.arrived && b.date === S.today && statusOf(b) !== 'completed') h += '<small class="ok-t">Checked in</small>';
+  return h ? (h.indexOf('<small') === 0 ? h : '<small>' + h.replace(/^ · /, '') + '</small>') : '';
 }
 function apSvc(b) { return b.items.map(i => '<span class="sv">' + esc(SVC[i.svc].name) + '<i>' + esc(firstName(STF[i.staff].name)) + '</i></span>').join(''); }
 function isNewRow(b) { return UI.newIds.has(b.id) ? '<span class="badge new">NEW</span>' : ''; }
 function apRow(b) {
   return '<tr class="' + (UI.newIds.has(b.id) ? 'hl' : '') + '"><td><b>' + esc(b.id) + '</b> ' + isNewRow(b) + '<small>' + (b.source === 'app' ? 'Booked in app' : 'Walk-in') + '</small></td>' +
     '<td><b>' + esc(relDay(b.date)) + '</b><small>' + fmtRange(b.start, b.end) + '</small></td>' +
-    '<td><b>' + esc(b.customer.name) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small></td>' +
+    '<td><b>' + esc(b.customer.name) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small>' + arrivalNote(b) + '</td>' +
     '<td class="svs-c"><div class="svs">' + apSvc(b) + '</div>' + (b.bev ? '<div class="bv" title="' + esc(bevText(b.bev)) + '">' + ic('cup', 15) + esc(bevText(b.bev)) + '</div>' : '') + '</td>' +
-    '<td class="r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<small>incl. ' + inr(bevTotal(b.bev)) + ' drink</small>' : '') + '</td><td class="stp">' + statusChip(statusOf(b)) + payChip(b) + '</td><td class="act">' + apActions(b) + '</td></tr>';
+    '<td class="r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<small>incl. ' + inr(bevTotal(b.bev)) + ' drink</small>' : '') + '</td><td class="stp">' + statusChip(statusOf(b), b) + payChip(b) + '</td><td class="act">' + apActions(b) + '</td></tr>';
 }
 function apCard(b) {
-  return '<article class="ap' + (UI.newIds.has(b.id) ? ' hl' : '') + '"><div class="ap-t1"><div><b>' + esc(relDay(b.date)) + ' · ' + fmtTime(b.start) + '</b><small>' + fmtRange(b.start, b.end) + ' · ' + esc(b.id) + '</small></div>' + statusChip(statusOf(b)) + '</div>' +
-    '<div class="ap-n"><b>' + esc(b.customer.name) + ' ' + isNewRow(b) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small></div>' +
+  return '<article class="ap' + (UI.newIds.has(b.id) ? ' hl' : '') + '"><div class="ap-t1"><div><b>' + esc(relDay(b.date)) + ' · ' + fmtTime(b.start) + '</b><small>' + fmtRange(b.start, b.end) + ' · ' + esc(b.id) + '</small></div>' + statusChip(statusOf(b), b) + '</div>' +
+    '<div class="ap-n"><b>' + esc(b.customer.name) + ' ' + isNewRow(b) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small>' + arrivalNote(b) + '</div>' +
     '<div class="svs">' + apSvc(b) + '</div>' + (b.bev ? '<div class="bv">' + ic('cup', 15) + esc(bevText(b.bev)) + '</div>' : '') +
     '<div class="ap-f1"><div><b>' + inr(b.total) + '</b></div>' + payChip(b) + '</div><div class="ap-a">' + apActions(b) + '</div></article>';
 }
@@ -249,7 +264,7 @@ function apCard(b) {
    ===================================================================== */
 function teamMonth() { return O.tm === 'last' ? addMonths(ymOf(S.today), -1) : ymOf(S.today); }
 function teamHTML(p) {
-  const ym = teamMonth(), isNow = ym === ymOf(S.today), D = daysInMonth(ym), stats = staffStats(ym);
+  const ym = teamMonth(), isNow = ym === ymOf(S.today), D = daysInMonth(ym), stats = staffStats(ym), pr = payroll(ym);
   const elapsed = isNow ? p.elapsed : 1;
   const rows = STAFF.map(s => {
     const x = stats[s.id], t = S.staffTargets[s.id], pr = t.rev ? x.rev / t.rev : 0, sr = t.svc ? x.svc / t.svc : 0;
@@ -279,9 +294,9 @@ function teamHTML(p) {
       meter(r.pr * 100, isNow ? elapsed * 100 : null, tone) +
       '<div class="sc-sv"><span><b>' + x.svc + '</b> services <i>of ' + t.svc + ' target</i></span><span class="mini-m">' + meter(r.sr * 100, isNow ? elapsed * 100 : null, tone) + '</span></div>' +
       '<dl class="sc-st"><div><dt>Clients</dt><dd>' + x.clients + '</dd></div><div><dt>Avg / service</dt><dd>' + inr(x.svc ? x.rev / x.svc : 0) + '</dd></div><div><dt>Hours worked</dt><dd>' + (Math.round(x.min / 6) / 10) + ' h</dd></div></dl>' +
-      '<footer>' + toneChip(tone, label) + '<span class="sp"></span><button class="link" data-act="tedit:' + s.id + '">' + ic('edit', 14) + 'Target</button><button class="btn btn-ghost btn-xs" data-act="staff:' + s.id + '">Work log ' + ic('chevR', 14) + '</button></footer></article>';
+      slabLine(pr.by[s.id], t) + '<footer>' + toneChip(tone, label) + '<span class="sp"></span><button class="link" data-act="tedit:' + s.id + '">' + ic('edit', 14) + 'Target</button><button class="btn btn-ghost btn-xs" data-act="staff:' + s.id + '">Work log ' + ic('chevR', 14) + '</button></footer></article>';
   }).join('');
-  return head + '<div class="sc-grid">' + cards + '</div>';
+  return head + '<div class="sc-grid">' + cards + '</div><div style="margin-top:16px">' + payrollHTML(ym) + '</div>';
 }
 function drawerHTML() {
   const s = STF[O.drawer], ym = teamMonth(), D = daysInMonth(ym), x = staffStats(ym)[s.id], t = S.staffTargets[s.id];
@@ -363,7 +378,7 @@ function ownerClick(e) {
     case 'tab': O.tab = v; O.collect = null; O.editStaff = null; if (v === 'appointments') UI.unread = 0; navigate('owner', v, true); renderOwner({ top: true }); refreshChrome(); break;
     case 'scope': O.scope = v; O.limit = 40; O.collect = null; renderOwner(); break;
     case 'more': O.limit += 40; renderOwner(); break;
-    case 'collect': O.collect = O.collect === v ? null : v; renderOwner(); break;
+    case 'collect': O.modal = { type: 'collect', id: v }; O.cm = { method: 'upi', tip: 0 }; document.body.classList.add('lock'); renderOwner(); break;
     case 'pay': { const p = v.split(':'); collectPayment(p[0], p[1]); O.collect = null; toast('Collected ' + inr(BID.get(p[0]).total) + ' via ' + METHOD[p[1]], 'wallet'); renderOwner(); break; }
     case 'collect-all': { const n = collectAllPending(); toast(n ? n + ' pending bills marked as collected' : 'Nothing pending', 'wallet'); renderOwner(); break; }
     case 'noshow': markNoShow(v); toast('Marked as no-show', 'alert'); renderOwner(); break;
@@ -393,12 +408,13 @@ function ownerClick(e) {
       if (!(nv.revenue > 0)) { toast('Revenue target must be greater than zero', 'alert'); break; }
       Object.assign(S.targets, nv); save(); toast('Targets saved — dashboard updated', 'target'); renderOwner(); break;
     }
-    default: return false;
+    default: return owner2Click(e);
   }
   return true;
 }
 function ownerInput(e) {
   const t = e.target;
+  owner2Input(e);
   if (t.id === 'ap-q') { O.q = t.value; O.limit = 40; clearTimeout(ownerInput.t); ownerInput.t = setTimeout(() => { const box = $('#ap-list'); if (box) box.innerHTML = apList(); }, 120); }
   else if (t.id === 'tg-rev') { const f = $('#tg-fmt'); if (f) f.textContent = '= ' + inr(+t.value || 0); }
   else if (t.id === 'wi-extra' || t.id === 'wi-ticket') {
@@ -409,5 +425,6 @@ function ownerInput(e) {
   }
 }
 function ownerChange(e) {
+  owner2Change(e);
   if (e.target.id === 'ap-s') { O.status = e.target.value; O.limit = 40; const box = $('#ap-list'); if (box) box.innerHTML = apList(); }
 }
