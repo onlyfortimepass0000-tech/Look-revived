@@ -208,6 +208,7 @@ async function handle(request) {
     if (path === '/api/owner/status' && method === 'POST') return setStatus(db, cfg, body);
     if (path === '/api/owner/book' && method === 'POST') return createBooking(db, cfg, body, true);
     if (path === '/api/owner/config' && method === 'POST') return saveConfig(db, cfg, body);
+    if (path === '/api/owner/reset' && method === 'POST') { if (body.confirm !== 'DELETE') return fail('Confirmation missing.', 400); await db.q('DELETE FROM bookings'); await db.q('DELETE FROM passes'); return json({ ok: true }); }
   }
   return fail('Unknown endpoint', 404);
 }
