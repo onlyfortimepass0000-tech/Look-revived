@@ -248,6 +248,7 @@ function settingsHTML() {
         '<label class="sw"><input type="checkbox" data-set="services.' + i + '.on" data-bool="1"' + (s.on ? ' checked' : '') + '><i></i><span>' + (s.on ? 'On' : 'Off') + '</span></label></div>'; }).join('') +
     '<button class="btn btn-ghost btn-sm" data-act="o-add-svc">' + ic('plus', 16) + ' Add service</button></details>' +
     '</div><div class="savebar' + (O.dirty ? ' show' : '') + '" id="savebar"><span>Unsaved changes</span><button class="btn btn-ghost btn-sm" data-act="o-discard">Discard</button><button class="btn btn-primary" data-act="o-save">' + (O.saving ? 'Saving…' : 'Save changes') + '</button></div>' +
+    '<div class="center pad"><button class="btn btn-ghost btn-sm' + (O.wipeArm ? ' danger' : '') + '" data-act="o-wipe">' + (O.wipeArm ? 'Tap again — delete ALL bookings & coins' : 'Clear all bookings (start fresh)') + '</button></div>' +
     '<div class="center pad"><button class="linkb" data-act="o-logout">Sign out</button></div>';
 }
 function setPath(obj, path, val) { const p = path.split('.'); let o = obj; for (let i = 0; i < p.length - 1; i++) o = o[p[i]]; o[p[p.length - 1]] = val; }
@@ -334,6 +335,12 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-add-bundle') { const d = oDraft(), on = d.services.filter(x => x.on).slice(0, 2).map(x => x.id); d.bundles.push({ id: 'b' + Date.now().toString(36), name: 'New bundle', items: on, price: 0, on: true }); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-rm-bundle') { oDraft().bundles.splice(+arg, 1); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-b-item') { const p = arg.split('|'), b = oDraft().bundles[+p[0]]; if (b) { const k = b.items.indexOf(p[1]); k >= 0 ? b.items.splice(k, 1) : b.items.push(p[1]); O.dirty = true; const open = $$('.b-pick').map(x => x.open); renderOwner(); $$('.b-pick').forEach((x, i) => { x.open = !!open[i]; }); } return true; }
+  if (a === 'o-wipe') {
+    if (!O.wipeArm) { O.wipeArm = true; renderOwner(); setTimeout(() => { if (O.wipeArm) { O.wipeArm = false; if (UI.view === 'owner' && O.tab === 'settings') renderOwner(); } }, 4000); return true; }
+    O.wipeArm = false;
+    try { await api('/api/owner/reset', { pin: O.pin, body: { confirm: 'DELETE' } }); O.live = new Map(); O.seen = new Set(); O.since = 0; oUpdatePending(); toast('All bookings cleared.', 'good'); } catch (e) { toast(e.message, 'bad', 5000); }
+    renderOwner(); return true;
+  }
   if (a === 'o-discard') { O.draft = null; O.dirty = false; renderOwner(); return true; }
   if (a === 'o-save') {
     if (O.saving) return true; const d = oDraft(); O.saving = true; renderOwner();
