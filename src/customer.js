@@ -311,6 +311,7 @@ function step4(sum) {
     '<div class="card recap"><h3>Your appointment</h3><div class="recap-h">' + ic('calendar', 18) + '<div><b>' + esc(dayLong(C.date)) + '</b><span>' + fmtRange(C.time, sum.end) + ' · ' + fmtDur(sum.dur) + '</span></div></div>' +
     '<ul class="lines">' + lines + (C.bev ? '<li><span><b>' + esc(bevText(C.bev)) + '</b><small>Served at ' + fmtTime(C.time) + '</small></span><b>' + inr(sum.bevT) + '</b></li>' : '') + discLis(q) + '</ul>' +
     '<div class="tot"><span>Total to pay at the salon</span><b>' + inr(sum.total) + '</b></div>' +
+    (PAYMENTS.demo ? '<p class="demo-note">' + ic('info', 16) + '<span><b>Demo only.</b> No payment is taken, requested or sent from this screen.</span></p>' : '') +
     '<p class="pay-note">' + ic('wallet', 16) + 'Pay after your service — cash, UPI or card. Free cancellation until ' + P.cancelMin + ' min before; we hold your slot for ' + P.autoMin + ' min after the start time.</p></div>';
 }
 

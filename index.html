@@ -702,6 +702,7 @@ svg .ln.target { stroke: var(--ink-2); stroke-width: 1.5; opacity: .9; }
 .chk input { width: 20px; height: 20px; accent-color: var(--brand-2); flex: none; } .chk span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600 !important; }
 .form .chk { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
 .wa-box { display: flex; align-items: center; gap: 12px; text-align: left; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--good-bg); } .wa-box > .ic { color: #128C4A; flex: none; } .wa-box > div { flex: 1; } .wa-box b { display: block; } .wa-box small { color: var(--ink-2); }
+.demo-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--ink); font-size: 13px; line-height: 1.45; } .demo-note .ic { color: var(--warn); flex: none; margin-top: 1px; }
 .policy { margin-top: 12px; color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }
 .modal-bg { position: fixed; inset: 0; background: rgba(15,8,18,.55); z-index: 90; animation: fade .2s both; }
 .modal { position: fixed; z-index: 100; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; background: var(--surface); border-radius: 22px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.5); animation: pop2 .25s cubic-bezier(.2, .8, .2, 1) both; }
@@ -781,6 +782,12 @@ svg .ln.target { stroke: var(--ink-2); stroke-width: 1.5; opacity: .9; }
    ===================================================================== */
 
 const VERSION = 4;
+
+/* PAYMENTS — SAFETY RULE
+   Demo: the app NEVER starts, requests or sends a payment. "UPI / Card / Cash" only record how the owner was paid.
+   Production: a payment app (GPay, PhonePe, any UPI app) may be opened ONLY after the customer is asked and taps
+   "Yes, open my payment app", with the payee and exact amount shown first. Never open one automatically.   */
+const PAYMENTS = { demo: true };
 const DEFAULT_CLOCK = 14 * 60;           // demo clock starts at 2:00 PM
 
 const SALON = {
@@ -2577,6 +2584,7 @@ function step4(sum) {
     '<div class="card recap"><h3>Your appointment</h3><div class="recap-h">' + ic('calendar', 18) + '<div><b>' + esc(dayLong(C.date)) + '</b><span>' + fmtRange(C.time, sum.end) + ' · ' + fmtDur(sum.dur) + '</span></div></div>' +
     '<ul class="lines">' + lines + (C.bev ? '<li><span><b>' + esc(bevText(C.bev)) + '</b><small>Served at ' + fmtTime(C.time) + '</small></span><b>' + inr(sum.bevT) + '</b></li>' : '') + discLis(q) + '</ul>' +
     '<div class="tot"><span>Total to pay at the salon</span><b>' + inr(sum.total) + '</b></div>' +
+    (PAYMENTS.demo ? '<p class="demo-note">' + ic('info', 16) + '<span><b>Demo only.</b> No payment is taken, requested or sent from this screen.</span></p>' : '') +
     '<p class="pay-note">' + ic('wallet', 16) + 'Pay after your service — cash, UPI or card. Free cancellation until ' + P.cancelMin + ' min before; we hold your slot for ' + P.autoMin + ' min after the start time.</p></div>';
 }
 
@@ -3239,7 +3247,7 @@ function collectModal(m) {
   const disp = sp.reduce((a, x) => a + x.disp, 0), emp = sp.reduce((a, x) => a + x.comm, 0), tipShare = O.cm.tip * S.cfg.pay.tipStaff / 100;
   const extra = bevTotal(b.bev) + (b.passBuy && passDef(b.passBuy) ? passDef(b.passBuy).price : 0), svcPaid = b.total - extra, net = Math.max(0, svcPaid - disp), rest = net - emp;
   const tips = [0, 50, 100, 200];
-  return mhead('Collect payment') + '<div class="md-b"><div class="cm-top"><div><b>' + esc(b.customer.name) + '</b><small>' + esc(b.id) + ' · ' + b.items.map(i => esc(SVC[i.svc].name)).join(' + ') + '</small></div><b class="cm-amt">' + inr(b.total) + '</b></div>' +
+  return mhead('Collect payment') + '<div class="md-b">' + (PAYMENTS.demo ? '<p class="demo-note">' + ic('info', 16) + '<span><b>Demo mode.</b> This only records the payment. No money moves and no payment request is sent to anyone.</span></p>' : '') + '<div class="cm-top"><div><b>' + esc(b.customer.name) + '</b><small>' + esc(b.id) + ' · ' + b.items.map(i => esc(SVC[i.svc].name)).join(' + ') + '</small></div><b class="cm-amt">' + inr(b.total) + '</b></div>' +
     '<h4>How is the customer paying?</h4><div class="seg" role="group">' + [['upi', 'UPI'], ['card', 'Card'], ['cash', 'Cash']].map(x => '<button data-act="cm-method:' + x[0] + '" class="' + (O.cm.method === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
     '<h4>Tip <small>goes to ' + (b.items.length > 1 ? 'the team who did the service' : esc(STF[b.items[0].staff].name)) + ' (' + S.cfg.pay.tipStaff + '%)</small></h4><div class="tipchips">' + tips.map(t => '<button class="cchip sm' + (O.cm.tip === t ? ' on' : '') + '" data-act="cm-tip:' + t + '">' + (t ? inr(t) : 'No tip') + '</button>').join('') + '<input id="cm-tip" type="number" min="0" step="10" placeholder="Other ₹" value="' + (tips.includes(O.cm.tip) ? '' : O.cm.tip) + '" aria-label="Custom tip"></div>' +
     '<div class="split"><h4>Where this money goes <small>(estimate at the employee\'s current slab)</small></h4>' +

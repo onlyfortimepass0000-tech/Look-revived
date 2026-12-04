@@ -52,6 +52,11 @@ The app is plain HTML/CSS/JS split into `src/`. `index.html` is generated from i
 node build.mjs   # rebuilds index.html (no dependencies)
 ```
 
+## Payments — safety rule
+- **This demo never takes, requests or sends a payment.** "UPI / Card / Cash" only record how the owner was paid, and screens say so.
+- **In production**, a payment app (GPay, PhonePe or any UPI app) may be opened only **after the customer is asked and taps "Yes, open my payment app"**, with the payee name and the exact amount shown first, and the amount pre-filled in the request. It must never open automatically on booking, and a payment is only marked received after the bank/gateway confirms it — not when the app is opened.
+- `build.mjs` refuses to build if payment-launch code (`upi://`, `intent://`, `PaymentRequest` …) appears in the source, so it cannot slip in unnoticed. `PAYMENTS.demo` lives in `src/data.js`.
+
 ## Known limits (it is a demo)
 - Everything runs in the browser, so a booking made on one device does not appear on another. Going live needs a small backend (database + login for the owner) — the booking and assignment logic in `src/engine.js` can move over as is.
 - No real payments or messages are sent; "pay at salon" is recorded by the owner. WhatsApp "verification" is a click-to-send message; true automatic WhatsApp / OTP and reminders when the browser is closed need a backend.

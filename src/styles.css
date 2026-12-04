@@ -690,6 +690,7 @@ svg .ln.target { stroke: var(--ink-2); stroke-width: 1.5; opacity: .9; }
 .chk input { width: 20px; height: 20px; accent-color: var(--brand-2); flex: none; } .chk span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600 !important; }
 .form .chk { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
 .wa-box { display: flex; align-items: center; gap: 12px; text-align: left; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--good-bg); } .wa-box > .ic { color: #128C4A; flex: none; } .wa-box > div { flex: 1; } .wa-box b { display: block; } .wa-box small { color: var(--ink-2); }
+.demo-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--ink); font-size: 13px; line-height: 1.45; } .demo-note .ic { color: var(--warn); flex: none; margin-top: 1px; }
 .policy { margin-top: 12px; color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }
 .modal-bg { position: fixed; inset: 0; background: rgba(15,8,18,.55); z-index: 90; animation: fade .2s both; }
 .modal { position: fixed; z-index: 100; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; background: var(--surface); border-radius: 22px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.5); animation: pop2 .25s cubic-bezier(.2, .8, .2, 1) both; }

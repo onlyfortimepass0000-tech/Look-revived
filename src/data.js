@@ -7,6 +7,12 @@
    ===================================================================== */
 
 const VERSION = 4;
+
+/* PAYMENTS — SAFETY RULE
+   Demo: the app NEVER starts, requests or sends a payment. "UPI / Card / Cash" only record how the owner was paid.
+   Production: a payment app (GPay, PhonePe, any UPI app) may be opened ONLY after the customer is asked and taps
+   "Yes, open my payment app", with the payee and exact amount shown first. Never open one automatically.   */
+const PAYMENTS = { demo: true };
 const DEFAULT_CLOCK = 14 * 60;           // demo clock starts at 2:00 PM
 
 const SALON = {
