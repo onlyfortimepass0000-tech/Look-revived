@@ -11,7 +11,8 @@ function defaultCfg() {
     loyalty: {
       earnPer100: 5,                 // points earned per ₹100 spent on services
       redeemValue: 1,                // ₹ of discount per point
-      minRedeem: 50,                 // smallest redemption
+      minRedeem: 10,                 // smallest redemption (coins)
+      maxPct: 50,                    // coins may cover at most this % of the bill
       includeDrinks: false,
       rewards: [                     // free add-on services a customer can claim with points
         { svc: 'w_brow', pts: 80 }, { svc: 'w_lip', pts: 40 }, { svc: 'u_oilhead', pts: 300 }, { svc: 'u_mani', pts: 600 }, { svc: 'u_pedi', pts: 800 }
@@ -111,15 +112,16 @@ function quote(o) {
   const cust = ph ? S.customers[ph] : null, bal = cust ? cust.pts : 0;
   const rewardCost = lines.reduce((a, l) => a + l.pts, 0);
   let usePts = Math.max(0, Math.floor(o.usePts || 0));
-  const maxByAmount = Math.floor((after - disc) / L.redeemValue);
-  usePts = Math.min(usePts, Math.max(0, bal - rewardCost), maxByAmount);
+  const maxByAmount = Math.floor((after - disc) * (L.maxPct || 100) / 100 / L.redeemValue);
+  const maxUse = Math.max(0, Math.min(bal - rewardCost, maxByAmount));
+  usePts = Math.min(usePts, maxUse);
   if (usePts < L.minRedeem) usePts = 0;
   const ptsDisc = usePts * L.redeemValue;
   const passBuy = o.passBuy ? passDef(o.passBuy) : null;
   const bevT = bevTotal(o.bev), passPrice = passBuy ? passBuy.price : 0;
   const svcPay = after - disc - ptsDisc;
   return {
-    lines, list, bundle, bevT, passBuy, passPrice, usePts, rewardCost, bal, offerName: dOffer ? off.o.name : '', memberName: dMember ? pass.def.name : '',
+    lines, list, bundle, bevT, passBuy, passPrice, usePts, maxUse, rewardCost, bal, offerName: dOffer ? off.o.name : '', memberName: dMember ? pass.def.name : '',
     disc: { bundle: bundleDisc, member: dMember, offer: dOffer, points: ptsDisc, total: bundleDisc + disc + ptsDisc },
     svcPay, total: svcPay + bevT + passPrice, error: rewardCost > bal ? 'points' : ''
   };
@@ -301,7 +303,7 @@ function waCode(b) { return String((parseInt(b.id.replace(/\D/g, ''), 10) * 7919
 function waPay(b) {
   const c = S.customers[b.customer.phone], pts = b.ptsEarned || 0;
   return 'Hi ' + firstName(b.customer.name) + ', thank you for visiting ' + S.cfg.biz.name + '! ✅\nPayment of ' + inr(b.total + (b.tip || 0)) + ' received' + (b.pay.method ? ' via ' + METHOD[b.pay.method] : '') + '.\nInvoice: ' + (b.inv ? b.inv.no : '-') + '\n' +
-    (pts ? 'You earned ' + pts + ' reward points' + (c ? ' (balance ' + c.pts + ' pts = ' + inr(c.pts * S.cfg.loyalty.redeemValue) + ')' : '') + '.\n' : '') + 'See you again soon 💜';
+    (pts ? 'You earned ' + pts + ' coins' + (c ? ' (balance ' + c.pts + ' coins = ' + inr(c.pts * S.cfg.loyalty.redeemValue) + ' off)' : '') + '.\n' : '') + 'See you again soon 💜';
 }
 function waBook(b) {
   return 'Hi ' + firstName(b.customer.name) + ', your appointment at ' + S.cfg.biz.name + ' is confirmed ✅\nBooking ' + b.id + ' · ' + dayShort(b.date) + ' · ' + fmtTime(b.start) + '\n' +

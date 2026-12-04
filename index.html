@@ -702,6 +702,7 @@ svg .ln.target { stroke: var(--ink-2); stroke-width: 1.5; opacity: .9; }
 .chk input { width: 20px; height: 20px; accent-color: var(--brand-2); flex: none; } .chk span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600 !important; }
 .form .chk { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
 .wa-box { display: flex; align-items: center; gap: 12px; text-align: left; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--good-bg); } .wa-box > .ic { color: #128C4A; flex: none; } .wa-box > div { flex: 1; } .wa-box b { display: block; } .wa-box small { color: var(--ink-2); }
+.demo-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--ink); font-size: 13px; line-height: 1.45; } .demo-note .ic { color: var(--warn); flex: none; margin-top: 1px; }
 .policy { margin-top: 12px; color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }
 .modal-bg { position: fixed; inset: 0; background: rgba(15,8,18,.55); z-index: 90; animation: fade .2s both; }
 .modal { position: fixed; z-index: 100; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; background: var(--surface); border-radius: 22px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.5); animation: pop2 .25s cubic-bezier(.2, .8, .2, 1) both; }
@@ -764,6 +765,98 @@ svg .ln.target { stroke: var(--ink-2); stroke-width: 1.5; opacity: .9; }
 
 .inv-tb td:nth-child(7) input { min-width: 150px; } .inv-tb td:nth-child(8) input { min-width: 112px; } .inv-tb td:nth-child(3) input, .inv-tb td:nth-child(4) input, .inv-tb td:nth-child(5) input, .inv-tb td:nth-child(6) input { min-width: 84px; }
 
+/* =====================================================================
+   CUSTOMER · coins wallet, packages, coin slider, confetti
+   ===================================================================== */
+.coin { --s: 24px; width: var(--s); height: var(--s); border-radius: 50%; display: inline-grid; place-items: center; flex: none; color: #7A4A00; background: radial-gradient(circle at 30% 28%, #FFF3B8 0, #F8C94A 45%, #E39A16 100%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), inset 0 -3px 5px rgba(150,80,0,.25), 0 2px 6px rgba(200,130,10,.35); }
+.coin .ic { fill: currentColor; }
+.wallet { position: relative; overflow: hidden; margin-bottom: 16px; padding: 18px 18px 14px; border-radius: 24px; color: #FFF4EA; background: radial-gradient(280px 170px at 100% 0, rgba(248,201,74,.38), transparent 70%), radial-gradient(220px 160px at 0 110%, rgba(190,110,170,.35), transparent 70%), linear-gradient(135deg, #34142F, #5C2A56 60%, #7A3B63); box-shadow: 0 18px 40px -22px rgba(60,20,60,.6); }
+.wallet.intro { display: flex; gap: 16px; align-items: center; }
+.wl-k { display: block; font: 700 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #F2C6A8; }
+.wl-body { flex: 1; min-width: 0; } .wl-body h3 { font: 500 24px/1.15 var(--serif); margin: 4px 0 8px; }
+.wl-art { position: relative; width: 92px; height: 86px; flex: none; } .wl-art.sm { width: 70px; height: 62px; }
+.wl-art > span { position: absolute; } .wl-art .c1 { left: 0; bottom: 0; animation: floaty 3.2s ease-in-out infinite; } .wl-art .c2 { left: 36px; bottom: 18px; animation: floaty 3.2s .5s ease-in-out infinite; } .wl-art .c3 { left: 12px; top: 0; animation: floaty 3.2s 1s ease-in-out infinite; }
+.wl-art.sm .c2 { left: 28px; bottom: 14px; }
+@keyframes floaty { 50% { transform: translateY(-5px) rotate(6deg); } }
+.wl-rate { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12.5px; color: rgba(255,244,234,.88); } .wl-rate i { font-style: normal; opacity: .5; }
+.wl-p, .wl-pass { margin-top: 10px; font-size: 13px; color: rgba(255,244,234,.85); } .wl-pass { display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; } .wl-pass .ic { color: #F8C94A; flex: none; margin-top: 1px; }
+.wallet .rw-in input { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.3); color: #fff; } .wallet .rw-in input::placeholder { color: rgba(255,255,255,.62); }
+.wallet .btn-primary { background: #F8C94A; color: #3D2300; } .wallet .btn-primary:hover { background: #FFD76A; } .wallet .link { color: #F8C94A; }
+.wl-top { display: flex; align-items: center; gap: 14px; }
+.wl-n { font: 800 46px/1 var(--sans); letter-spacing: -.03em; display: block; margin: 2px 0; } .wl-bal span { font-size: 13px; color: rgba(255,244,234,.85); }
+.pcard { margin-left: auto; padding: 10px 14px; border-radius: 14px; min-width: 112px; color: #4A2A00; background: linear-gradient(135deg, #FBE3A0, #E0A33A); box-shadow: 0 6px 16px -8px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.5); transform: rotate(2deg); }
+.pcard small { display: flex; align-items: center; gap: 4px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 10px; } .pcard b { display: block; font: 800 17px var(--sans); } .pcard span { font-size: 11px; opacity: .8; }
+.wl-prog { margin-top: 14px; } .wl-prog .bar { height: 9px; border-radius: 99px; background: rgba(255,255,255,.16); overflow: hidden; } .wl-prog .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F8C94A, #FFE9A8); transition: width .5s; } .wl-prog small { display: block; margin-top: 6px; font-size: 12.5px; color: rgba(255,244,234,.88); } .wl-prog b { color: #FFE9A8; }
+.wl-claim { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .wl-claim > small { width: 100%; font-weight: 700; font-size: 12px; color: #F2C6A8; letter-spacing: .06em; text-transform: uppercase; }
+.wallet .rwc { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.25); color: #FFF4EA; } .wallet .rwc:hover:not(:disabled) { border-color: #F8C94A; } .wallet .rwc i { background: rgba(248,201,74,.22); color: #FFE9A8; } .wallet .rwc.on { background: #1F7A4F; border-color: #6FD3A0; color: #fff; }
+.rwc i::after { content: " coins"; }
+.wl-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.14); flex-wrap: wrap; }
+.pk { margin-bottom: 16px; } .pk-h h3 { display: flex; align-items: center; gap: 8px; font: 600 20px var(--serif); } .pk-h h3 .ic { color: var(--accent-ink); } .pk-h small { color: var(--ink-2); font-size: 13px; }
+.pk-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 2px 14px; margin: 0 -2px; scrollbar-width: none; } .pk-row::-webkit-scrollbar { display: none; }
+.pk-row .bn { flex: 0 0 276px; scroll-snap-align: start; position: relative; overflow: hidden; text-align: left; display: grid; gap: 9px; align-content: start; padding: 18px 16px 58px; border: 0; border-radius: 22px; color: #fff; box-shadow: 0 14px 30px -18px rgba(40,10,50,.7); transition: transform .18s; }
+.pk-row .bn:hover { transform: translateY(-3px); border: 0; box-shadow: 0 18px 34px -18px rgba(40,10,50,.8); } .pk-row .bn.on { outline: 3px solid #F8C94A; outline-offset: 2px; box-shadow: 0 14px 30px -18px rgba(40,10,50,.7); }
+.bn.v0 { background: linear-gradient(135deg, #5C2A56, #B9714F); } .bn.v1 { background: linear-gradient(135deg, #12514A, #2E8B7A); } .bn.v2 { background: linear-gradient(135deg, #8F4E2E, #D9A441); } .bn.v3 { background: linear-gradient(135deg, #2B2A6B, #8B3F80); }
+.bn-art { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120px 120px at 105% -10%, rgba(255,255,255,.28), transparent 70%), radial-gradient(90px 90px at -5% 105%, rgba(255,255,255,.18), transparent 70%); }
+.bn-save { position: absolute; top: 16px; right: 0; z-index: 1; background: #F8C94A; color: #3D2300; font: 800 11.5px var(--sans); padding: 5px 12px 5px 14px; border-radius: 99px 0 0 99px; }
+.bn-n { position: relative; font: 600 22px/1.15 var(--serif); padding-right: 84px; }
+.bn-l { position: relative; display: flex; flex-wrap: wrap; gap: 5px; color: #fff; } .bn-l i { font-style: normal; background: rgba(255,255,255,.18); padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600; }
+.bn-p { position: relative; display: flex; align-items: baseline; gap: 8px; } .bn-p b { font: 800 26px var(--sans); letter-spacing: -.02em; color: #fff; } .bn-p s { opacity: .65; font-size: 13px; } .bn-p small { margin-left: auto; opacity: .85; }
+.bn-earn { position: relative; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #FFE9A8; }
+.bn-add { position: absolute; right: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 6px; background: #fff; color: #3B1837; border-radius: 99px; padding: 8px 14px; font-weight: 800; font-size: 13px; } .bn-add em { font-style: normal; } .bn.on .bn-add { background: #7EE0AB; color: #0F3D26; }
+.offers { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 14px; border-radius: 16px; background: var(--accent-soft); }
+.offers .of-k { display: inline-flex; align-items: center; gap: 6px; flex: none; font-weight: 800; font-size: 12.5px; color: var(--accent-ink); }
+.of-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } .of-row::-webkit-scrollbar { display: none; }
+.offers .ofp { display: inline-block; flex: none; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; font-weight: 600; font-size: 12.5px; } .offers .ofp small { color: var(--ink-2); font-weight: 500; }
+.coinbox .cb-h { display: flex; gap: 12px; align-items: center; } .cb-h > div > b { display: block; font: 600 20px var(--serif); } .cb-h small b { font: 800 13px var(--sans); color: var(--ink); } .cb-h small { color: var(--ink-2); font-size: 13px; line-height: 1.4; display: block; }
+.cb-big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 16px 0 4px; font-size: 16px; color: var(--ink-2); } .cb-big b { font: 800 38px var(--sans); letter-spacing: -.03em; color: var(--ink); } .cb-big .off b { color: var(--good); } .cb-big i { font-style: normal; font-size: 22px; }
+.cb-range { -webkit-appearance: none; appearance: none; width: 100%; height: 10px; border-radius: 99px; margin: 14px 0 6px; outline: none; background: linear-gradient(90deg, #F8C94A var(--p, 0%), var(--line) var(--p, 0%)); }
+.cb-range::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle at 30% 28%, #FFF3B8, #F8C94A 45%, #E39A16); border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: grab; }
+.cb-range::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: #F8C94A; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: grab; }
+.cb-range:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 40%, transparent); }
+.cb-scale { display: flex; justify-content: space-between; color: var(--ink-3); font-size: 12px; } .cb-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.cb-pay { margin-top: 12px; font-size: 15px; } .cb-pay b { font-size: 22px; } .cb-pay small { color: var(--ink-3); text-decoration: line-through; margin-left: 4px; }
+.earn .coin { flex: none; }
+.done { position: relative; overflow: hidden; }
+.confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; top: -16px; left: var(--x); width: 8px; height: 14px; border-radius: 2px; background: hsl(calc(var(--c) * 62 + 330) 80% 62%); animation: fall 2.8s ease-in var(--d) both; }
+@keyframes fall { to { transform: translateY(560px) rotate(560deg); opacity: 0; } }
+.earn-hint { display: flex; gap: 10px; align-items: center; margin: 12px 0; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); text-align: left; font-size: 13.5px; }
+@media (max-width: 640px) {
+  .pk-row .bn { flex-basis: 80vw; max-width: 300px; } .wallet.intro { flex-direction: column; align-items: flex-start; } .wl-art { width: 80px; height: 70px; } .wl-n { font-size: 40px; }
+  .offers { flex-direction: column; align-items: flex-start; gap: 6px; } .offers .of-row { max-width: 100%; }
+}
+
+.wallet .link { color: #F8C94A !important; }
+.earn > span b { font-weight: 800; }
+
+/* =====================================================================
+   OWNER · calmer layout: folds, "more insights", 4-tab phone nav
+   ===================================================================== */
+.fold { padding: 0; } .fold > summary, .more-ins > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; }
+.fold > summary::-webkit-details-marker, .more-ins > summary::-webkit-details-marker, .tv > summary::-webkit-details-marker { display: none; }
+.fold > summary b, .more-ins > summary b { font: 700 16px var(--sans); display: block; } .fold > summary small, .more-ins > summary small { display: block; color: var(--ink-2); font-size: 12.5px; margin-top: 2px; font-weight: 500; }
+.fold > summary .ic, .more-ins > summary .ic { color: var(--ink-2); transition: transform .2s; flex: none; } .fold[open] > summary .ic, .more-ins[open] > summary .ic { transform: rotate(180deg); }
+.fold-b { padding: 0 20px 20px; border-top: 1px solid var(--line); padding-top: 16px; }
+.more-ins { padding: 0; margin-top: 16px; } .more-ins > .grid { padding: 4px 16px 18px; margin-top: 0; border-top: 1px solid var(--line); padding-top: 16px; }
+.more-ins .card { box-shadow: none; }
+.hero-s { padding: 22px 24px 22px; } .hero-s .hmeter { margin: 18px 0 0; }
+.kpis3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpis3 .kpi { min-height: 96px; }
+.fl-sum { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.tv .ofloor { margin-top: 10px; grid-template-columns: 1fr; }
+.more-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.more-i { display: flex; align-items: center; gap: 14px; padding: 18px; text-align: left; } .more-i > .ic:first-child { color: var(--brand-2); } .more-i span { flex: 1; } .more-i b { display: block; font-size: 16px; } .more-i small { color: var(--ink-2); font-size: 13px; }
+.sc-line { color: var(--ink-2); font-size: 13.5px; } .sc-line b { color: var(--ink); font-size: 15px; }
+.more-btn { display: none; }
+.cd.fold .cd-h { display: none; }
+@media (max-width: 900px) {
+  .ni.sec { display: none; } .more-btn { display: flex; }
+  .own-nav { overflow: visible; justify-content: space-around; } .ni { flex: 1 1 0; }
+  .kpis3 { grid-template-columns: 1fr 1fr; } .kpis3 .kpi:first-child { grid-column: 1 / -1; }
+  .hero-s { padding: 18px 16px; } .fold > summary, .more-ins > summary { padding: 14px 16px; } .fold-b { padding: 14px 16px 16px; } .more-ins > .grid { padding: 14px 12px 16px; }
+}
+
+.team-sum { grid-template-columns: repeat(2, 1fr); } .team-sum > div:nth-child(1), .team-sum > div:nth-child(4) { display: none; }
+
 </style>
 </head>
 <body>
@@ -781,6 +874,12 @@ svg .ln.target { stroke: var(--ink-2); stroke-width: 1.5; opacity: .9; }
    ===================================================================== */
 
 const VERSION = 4;
+
+/* PAYMENTS — SAFETY RULE
+   Demo: the app NEVER starts, requests or sends a payment. "UPI / Card / Cash" only record how the owner was paid.
+   Production: a payment app (GPay, PhonePe, any UPI app) may be opened ONLY after the customer is asked and taps
+   "Yes, open my payment app", with the payee and exact amount shown first. Never open one automatically.   */
+const PAYMENTS = { demo: true };
 const DEFAULT_CLOCK = 14 * 60;           // demo clock starts at 2:00 PM
 
 const SALON = {
@@ -1551,7 +1650,8 @@ function defaultCfg() {
     loyalty: {
       earnPer100: 5,                 // points earned per ₹100 spent on services
       redeemValue: 1,                // ₹ of discount per point
-      minRedeem: 50,                 // smallest redemption
+      minRedeem: 10,                 // smallest redemption (coins)
+      maxPct: 50,                    // coins may cover at most this % of the bill
       includeDrinks: false,
       rewards: [                     // free add-on services a customer can claim with points
         { svc: 'w_brow', pts: 80 }, { svc: 'w_lip', pts: 40 }, { svc: 'u_oilhead', pts: 300 }, { svc: 'u_mani', pts: 600 }, { svc: 'u_pedi', pts: 800 }
@@ -1651,15 +1751,16 @@ function quote(o) {
   const cust = ph ? S.customers[ph] : null, bal = cust ? cust.pts : 0;
   const rewardCost = lines.reduce((a, l) => a + l.pts, 0);
   let usePts = Math.max(0, Math.floor(o.usePts || 0));
-  const maxByAmount = Math.floor((after - disc) / L.redeemValue);
-  usePts = Math.min(usePts, Math.max(0, bal - rewardCost), maxByAmount);
+  const maxByAmount = Math.floor((after - disc) * (L.maxPct || 100) / 100 / L.redeemValue);
+  const maxUse = Math.max(0, Math.min(bal - rewardCost, maxByAmount));
+  usePts = Math.min(usePts, maxUse);
   if (usePts < L.minRedeem) usePts = 0;
   const ptsDisc = usePts * L.redeemValue;
   const passBuy = o.passBuy ? passDef(o.passBuy) : null;
   const bevT = bevTotal(o.bev), passPrice = passBuy ? passBuy.price : 0;
   const svcPay = after - disc - ptsDisc;
   return {
-    lines, list, bundle, bevT, passBuy, passPrice, usePts, rewardCost, bal, offerName: dOffer ? off.o.name : '', memberName: dMember ? pass.def.name : '',
+    lines, list, bundle, bevT, passBuy, passPrice, usePts, maxUse, rewardCost, bal, offerName: dOffer ? off.o.name : '', memberName: dMember ? pass.def.name : '',
     disc: { bundle: bundleDisc, member: dMember, offer: dOffer, points: ptsDisc, total: bundleDisc + disc + ptsDisc },
     svcPay, total: svcPay + bevT + passPrice, error: rewardCost > bal ? 'points' : ''
   };
@@ -1841,7 +1942,7 @@ function waCode(b) { return String((parseInt(b.id.replace(/\D/g, ''), 10) * 7919
 function waPay(b) {
   const c = S.customers[b.customer.phone], pts = b.ptsEarned || 0;
   return 'Hi ' + firstName(b.customer.name) + ', thank you for visiting ' + S.cfg.biz.name + '! ✅\nPayment of ' + inr(b.total + (b.tip || 0)) + ' received' + (b.pay.method ? ' via ' + METHOD[b.pay.method] : '') + '.\nInvoice: ' + (b.inv ? b.inv.no : '-') + '\n' +
-    (pts ? 'You earned ' + pts + ' reward points' + (c ? ' (balance ' + c.pts + ' pts = ' + inr(c.pts * S.cfg.loyalty.redeemValue) + ')' : '') + '.\n' : '') + 'See you again soon 💜';
+    (pts ? 'You earned ' + pts + ' coins' + (c ? ' (balance ' + c.pts + ' coins = ' + inr(c.pts * S.cfg.loyalty.redeemValue) + ' off)' : '') + '.\n' : '') + 'See you again soon 💜';
 }
 function waBook(b) {
   return 'Hi ' + firstName(b.customer.name) + ', your appointment at ' + S.cfg.biz.name + ' is confirmed ✅\nBooking ' + b.id + ' · ' + dayShort(b.date) + ' · ' + fmtTime(b.start) + '\n' +
@@ -1993,6 +2094,7 @@ const ICONS = {
   pin: '<path d="M12 21s6.500-5.800 6.500-11a6.500 6.500 0 0 0-13 0c0 5.200 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/>',
   edit: '<path d="M5 19l1-4L16.500 4.500a2 2 0 0 1 3 3L9 18z"/>',
   coffee: '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.500a2.500 2.500 0 0 1 0 5H16"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
   gift: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16M12 9c-2.500 0-4-1-4-2.500S9.500 4 12 9zm0 0c2.500 0 4-1 4-2.500S14.500 4 12 9z"/>',
   chat: '<path d="M5 18.500l1.200-3.500A7.500 7.500 0 1 1 9 17.800z"/><path d="M9 10c.5 2 2 3.500 4.500 4.500"/>',
@@ -2372,61 +2474,73 @@ function visibleServices() { return SERVICES.filter(s => s.active !== false && (
 function step1() {
   const vis = visibleServices();
   const cats = CATS.filter(c => vis.some(s => s.cat === c.id));
-  const bn = visibleBundles();
-  const chips = [{ id: 'all', name: 'All services' }].concat(bn.length ? [{ id: 'bundles', name: 'Packages' }] : [], cats.map(c => ({ id: c.id, name: C.g === 'm' ? c.nameM : c.name })));
-  if (C.cat !== 'all' && C.cat !== 'bundles' && !cats.some(c => c.id === C.cat)) C.cat = 'all';
-  const groups = C.cat === 'bundles' ? '' : cats.filter(c => C.cat === 'all' || C.cat === c.id).map(c => {
+  const chips = [{ id: 'all', name: 'All services' }].concat(cats.map(c => ({ id: c.id, name: C.g === 'm' ? c.nameM : c.name })));
+  if (C.cat !== 'all' && !cats.some(c => c.id === C.cat)) C.cat = 'all';
+  const groups = cats.filter(c => C.cat === 'all' || C.cat === c.id).map(c => {
     const list = vis.filter(s => s.cat === c.id);
     return '<div class="grp"><h3>' + ic(c.icon, 18) + (C.g === 'm' ? c.nameM : c.name) + '<small>' + list.length + '</small></h3><div class="svc-grid">' + list.map(svcCard).join('') + '</div></div>';
   }).join('');
-  const pk = bn.length && (C.cat === 'all' || C.cat === 'bundles') ? '<div class="grp"><h3>' + ic('gift', 18) + 'Packages &amp; bundles<small>' + bn.length + '</small></h3><div class="bn-grid">' + bn.map(bundleCard).join('') + '</div></div>' : '';
-  return rewardsStrip() + offersBanner() +
+  return walletCard() + packagesRow() + offersBanner() +
     '<div class="who"><div class="seg" role="group" aria-label="Who is this for">' +
     '<button data-act="g:w" class="' + (C.g === 'w' ? 'on' : '') + '" aria-pressed="' + (C.g === 'w') + '">' + ic('sparkle', 16) + 'Women</button>' +
     '<button data-act="g:m" class="' + (C.g === 'm' ? 'on' : '') + '" aria-pressed="' + (C.g === 'm') + '">' + ic('scissors', 16) + 'Men</button></div>' +
     '<span class="hint">' + vis.length + ' services · prices include all taxes</span></div>' +
     '<div class="chips" data-keep="cats">' + chips.map(c => '<button class="cchip ' + (C.cat === c.id ? 'on' : '') + '" data-act="cat:' + c.id + '">' + esc(c.name) + '</button>').join('') + '</div>' +
-    pk + groups;
+    groups;
+}
+function coin(sz) { return '<span class="coin" style="--s:' + (sz || 24) + 'px" aria-hidden="true">' + ic('star', Math.round((sz || 24) * 0.55)) + '</span>'; }
+function packagesRow() {
+  const bn = visibleBundles();
+  if (!bn.length) return '';
+  return '<section class="pk"><div class="pk-h"><h3>' + ic('gift', 20) + 'Packages — pay less, glow more</h3><small>Tap one and we add every service for you</small></div><div class="pk-row" data-keep="pk">' + bn.map(bundleCard).join('') + '</div></section>';
+}
+function walletCard() {
+  const L = S.cfg.loyalty, ph = cleanPhone(C.phone), known = phoneOk(ph), c = known ? S.customers[ph] : null, pass = known ? passOf(ph) : null;
+  const rewards = L.rewards.filter(r => SVC[r.svc] && SVC[r.svc].active !== false).sort((a, b) => a.pts - b.pts);
+  const rate = '<span class="wl-rate">' + coin(16) + '<b>₹100 = ' + L.earnPer100 + ' coins</b><i>·</i><b>' + Math.round(100 / L.redeemValue) + ' coins = ₹100 off</b></span>';
+  if (!c) {
+    return '<section class="wallet intro"><div class="wl-art" aria-hidden="true"><span class="c1">' + coin(46) + '</span><span class="c2">' + coin(34) + '</span><span class="c3">' + coin(26) + '</span></div><div class="wl-body"><small class="wl-k">Look Revived Coins</small><h3>Every visit pays you back</h3>' + rate +
+      (known ? '<p class="wl-p">Welcome! Your first coins arrive after this visit. <button class="link" data-act="rw-change">Change number</button></p>' : '<div class="rw-in"><input data-f="phone" id="rw-phone" type="tel" inputmode="numeric" placeholder="Your mobile number" value="' + esc(C.phone) + '" maxlength="14" aria-label="Mobile number"><button class="btn btn-primary btn-sm" data-act="rw-check">See my coins</button></div>') +
+      '<p class="wl-pass">' + ic('crown', 16) + '<span>The <b>Look Revived Pass</b> adds ' + S.cfg.passes.filter(x => x.active).map(x => x.disc + '% off').join(' / ') + ' and bonus coins — add it at checkout.</span></p></div></section>';
+  }
+  const used = C.free.reduce((a, id) => a + rewardPts(id), 0), avail = c.pts - used, next = rewards.find(r => r.pts > avail);
+  const pct = next ? clamp(avail / next.pts * 100, 3, 100) : 100;
+  return '<section class="wallet"><div class="wl-top"><div class="wl-art sm" aria-hidden="true"><span class="c1">' + coin(44) + '</span><span class="c2">' + coin(30) + '</span></div><div class="wl-bal"><small class="wl-k">Your coins</small><b class="wl-n">' + c.pts + '</b><span>worth ' + inr(c.pts * L.redeemValue) + ' off</span></div>' +
+    (pass ? '<div class="pcard"><small>' + ic('crown', 14) + 'Pass</small><b>' + esc(pass.def.name.replace('Look Revived Pass · ', '')) + '</b><span>till ' + esc(dayShort(pass.until)) + '</span></div>' : '') + '</div>' +
+    '<div class="wl-prog" role="img" aria-label="Progress to next free add-on"><div class="bar"><i style="width:' + pct + '%"></i></div><small>' + (next ? '<b>' + (next.pts - avail) + ' more coins</b> for a free ' + esc(SVC[next.svc].name) : '<b>You can claim a free add-on below!</b>') + '</small></div>' +
+    '<div class="wl-claim"><small>Claim a free add-on</small>' + rewards.filter(r => SVC[r.svc]).map(r => {
+      const on = C.free.includes(r.svc), can = on || avail >= r.pts;
+      return '<button class="rwc' + (on ? ' on' : '') + '" data-act="reward:' + r.svc + '"' + (can ? '' : ' disabled') + ' aria-pressed="' + on + '">' + ic(on ? 'check' : 'gift', 14) + esc(SVC[r.svc].name) + '<i>' + r.pts + '</i></button>';
+    }).join('') + '</div><div class="wl-f">' + rate + '<button class="link" data-act="rw-change">Change number</button></div></section>';
+}
+function bundleCard(b, i) {
+  const list = b.svc.reduce((a, id) => a + SVC[id].price, 0), dur = b.svc.reduce((a, id) => a + SVC[id].dur, 0), L = S.cfg.loyalty;
+  const on = C.bundle === b.id && b.svc.every(id => C.cart.includes(id)), earn = Math.floor(b.price / 100 * L.earnPer100);
+  return '<button class="bn v' + ((i || 0) % 4) + (on ? ' on' : '') + '" data-act="bundle:' + b.id + '" aria-pressed="' + on + '"><span class="bn-art" aria-hidden="true"></span>' +
+    (list > b.price ? '<span class="bn-save">Save ' + inr(list - b.price) + '</span>' : '') + '<span class="bn-n">' + esc(b.name) + '</span>' +
+    '<span class="bn-l">' + b.svc.map(id => '<i>' + esc(SVC[id].name) + '</i>').join('') + '</span>' +
+    '<span class="bn-p">' + (list > b.price ? '<s>' + inr(list) + '</s>' : '') + '<b>' + inr(b.price) + '</b><small>' + fmtDur(dur) + '</small></span>' +
+    '<span class="bn-earn">' + coin(16) + '+' + earn + ' coins</span><span class="bn-add" aria-hidden="true">' + ic(on ? 'check' : 'plus', 18) + '<em>' + (on ? 'Added' : 'Add') + '</em></span></button>';
+}
+function offersBanner() {
+  const off = S.cfg.offers.filter(o => o.active);
+  if (!off.length) return '';
+  return '<div class="offers" role="note"><span class="of-k">' + ic('percent', 16) + 'Auto offers</span><div class="of-row" data-keep="ofr">' + off.map(o => '<span class="ofp">' + offerText(o) + '</span>').join('') + '</div></div>';
 }
 function visibleBundles() { return S.cfg.bundles.filter(b => b.active && b.svc.length && b.svc.every(id => SVC[id] && SVC[id].active !== false && (SVC[id].g === 'u' || SVC[id].g === C.g))); }
-function bundleCard(b) {
-  const list = b.svc.reduce((a, id) => a + SVC[id].price, 0), dur = b.svc.reduce((a, id) => a + SVC[id].dur, 0);
-  const on = C.bundle === b.id && b.svc.every(id => C.cart.includes(id));
-  return '<button class="bn' + (on ? ' on' : '') + '" data-act="bundle:' + b.id + '" aria-pressed="' + on + '"><span class="bn-t"><b>' + esc(b.name) + '</b>' + (list > b.price ? '<span class="badge">Save ' + inr(list - b.price) + '</span>' : '') + '</span>' +
-    '<span class="bn-l">' + b.svc.map(id => esc(SVC[id].name)).join(' · ') + '</span><span class="bn-p">' + (list > b.price ? '<s>' + inr(list) + '</s>' : '') + '<b>' + inr(b.price) + '</b><small>' + fmtDur(dur) + '</small></span><span class="add" aria-hidden="true">' + ic(on ? 'check' : 'plus', 18) + '</span></button>';
-}
+
 function offerText(o) {
   const days = o.days.length && o.days.length < 7 ? o.days.map(d => DOW[d]).join(', ') : 'every day';
   const t = o.from <= SALON.open && o.to >= SALON.close ? '' : ' · ' + fmtTimeShort(o.from) + '–' + fmtTimeShort(o.to);
   return esc(o.name) + ' <small>' + days + t + (o.min ? ' · min ' + inr(o.min) : '') + '</small>';
 }
-function offersBanner() {
-  const off = S.cfg.offers.filter(o => o.active);
-  if (!off.length) return '';
-  return '<div class="offers" role="note">' + ic('percent', 18) + '<div><b>Offers, applied automatically</b>' + off.map(o => '<span>' + offerText(o) + '</span>').join('') + '</div></div>';
-}
-function rewardsStrip() {
-  const L = S.cfg.loyalty, ph = cleanPhone(C.phone), known = phoneOk(ph), c = known ? S.customers[ph] : null, pass = known ? passOf(ph) : null;
-  let body = '';
-  if (!known) body = '<div class="rw-in"><input data-f="phone" id="rw-phone" type="tel" inputmode="numeric" placeholder="Your mobile number" value="' + esc(C.phone) + '" maxlength="14" aria-label="Mobile number"><button class="btn btn-ghost btn-sm" data-act="rw-check">See my points</button></div>';
-  else if (!c) body = '<p class="rw-p">Welcome! You will earn <b>' + L.earnPer100 + ' points</b> on every ₹100 from this visit. <button class="link" data-act="rw-change">Change number</button></p>';
-  else {
-    const avail = c.pts - C.free.reduce((a, id) => a + rewardPts(id), 0);
-    body = '<div class="rw-bal"><div><b>' + c.pts + ' pts</b><small>worth ' + inr(c.pts * L.redeemValue) + '</small></div>' + (pass ? '<span class="chip live">' + ic('crown', 14) + esc(pass.def.name.replace('Look Revived Pass · ', '')) + ' Pass · till ' + esc(dayShort(pass.until)) + '</span>' : '') +
-      '<button class="link" data-act="rw-change">Change number</button></div>' +
-      '<div class="rw-list"><small>Free add-ons with points</small>' + L.rewards.filter(r => SVC[r.svc] && SVC[r.svc].active !== false).map(r => {
-        const on = C.free.includes(r.svc), can = on || avail >= r.pts;
-        return '<button class="rwc' + (on ? ' on' : '') + '" data-act="reward:' + r.svc + '"' + (can ? '' : ' disabled') + ' aria-pressed="' + on + '">' + ic(on ? 'check' : 'gift', 14) + esc(SVC[r.svc].name) + '<i>' + r.pts + ' pts</i></button>';
-      }).join('') + '</div>';
-  }
-  return '<section class="rw card"><div class="rw-h">' + ic('gift', 22) + '<div><b>Look Revived Rewards</b><small>Earn ' + L.earnPer100 + ' points on every ₹100 · 1 point = ' + inr(L.redeemValue) + ' · redeem for a discount or a free add-on</small></div></div>' + body +
-    (!pass && S.cfg.passes.some(x => x.active) ? '<p class="rw-pass">' + ic('crown', 16) + '<span>Get the <b>Look Revived Pass</b> — ' + S.cfg.passes.filter(x => x.active).map(x => esc(x.name.replace('Look Revived Pass · ', '')) + ' ' + inr(x.price) + ': ' + x.disc + '% off, ' + x.mult + '× points').join(' · ') + '. Add it at checkout.</span></p>' : '') + '</section>';
-}
+
+
 function svcCard(s) {
   const on = C.cart.includes(s.id), fr = C.free.includes(s.id);
   return '<button class="svc' + (on ? ' on' : '') + '" data-act="svc:' + s.id + '" aria-pressed="' + on + '">' +
     '<span class="svc-ic">' + svcIcon(s.cat) + '</span>' +
-    '<span class="svc-b"><span class="svc-n">' + esc(s.name) + (s.pop ? '<span class="badge">Popular</span>' : '') + (fr ? '<span class="badge free">Free · points</span>' : '') + '</span>' +
+    '<span class="svc-b"><span class="svc-n">' + esc(s.name) + (s.pop ? '<span class="badge">Popular</span>' : '') + (fr ? '<span class="badge free">Free · coins</span>' : '') + '</span>' +
     '<span class="svc-d">' + esc(s.desc) + '</span>' +
     '<span class="svc-m"><span>' + ic('clock', 14) + fmtDur(s.dur) + '</span><b>' + (fr ? '<s>' + inr(s.price) + '</s> ₹0' : inr(s.price)) + '</b></span></span>' +
     '<span class="add" aria-hidden="true">' + ic(on ? 'check' : 'plus', 18) + '</span></button>';
@@ -2545,21 +2659,25 @@ function discLis(q) {
   if (q.disc.bundle) h += li('Package saving' + (q.bundle ? ' · ' + esc(q.bundle.name) : ''), '−' + inr(q.disc.bundle));
   if (q.disc.member) h += li(esc(q.memberName) + ' discount', '−' + inr(q.disc.member));
   if (q.disc.offer) h += li(esc(q.offerName), '−' + inr(q.disc.offer));
-  if (q.disc.points) h += li('Points redeemed · ' + q.usePts + ' pts', '−' + inr(q.disc.points));
+  if (q.disc.points) h += li('Coins redeemed · ' + q.usePts + ' coins', '−' + inr(q.disc.points));
   if (q.passPrice) h += li(esc(q.passBuy.name) + ' (pay at salon)', inr(q.passPrice));
   return h;
 }
+function coinStep() { return Math.max(1, S.cfg.loyalty.minRedeem || 10); }
 function loyaltyBox(sum) {
   const q = sum.q, L = S.cfg.loyalty, ph = cleanPhone(C.phone), known = phoneOk(ph), c = known ? S.customers[ph] : null, pass = known ? passOf(ph) : null;
-  let h = '<div class="card lb"><h3>' + ic('gift', 20) + 'Points &amp; Pass</h3>';
-  if (!known) h += '<p class="muted">Enter your mobile number above to use your points and member benefits.</p>';
-  else if (c && c.pts - q.rewardCost >= L.minRedeem) {
-    const after = q.list - q.disc.bundle - q.disc.member - q.disc.offer, max = Math.max(0, Math.min(c.pts - q.rewardCost, Math.floor(after / L.redeemValue)));
-    h += '<div class="pts-r"><span>You have <b>' + c.pts + ' points</b> (worth ' + inr(c.pts * L.redeemValue) + ')</span><div class="qty"><button data-act="pts:-10" aria-label="Fewer points">' + ic('minus', 16) + '</button><b>' + q.usePts + '</b><button data-act="pts:10" aria-label="More points">' + ic('plus', 16) + '</button></div><button class="link" data-act="pts:max:' + max + '">Use max</button></div>' +
-      '<p class="muted">' + (q.usePts ? 'Saving ' + inr(q.disc.points) + ' on this visit.' : 'Redeem at least ' + L.minRedeem + ' points for ' + inr(L.minRedeem * L.redeemValue) + ' off.') + '</p>';
-  } else h += '<p class="muted">' + (c ? 'You have ' + c.pts + ' points. Redeem from ' + L.minRedeem + ' points.' : 'This visit will start your points balance.') + '</p>';
+  const st = coinStep(), maxS = Math.floor(q.maxUse / st) * st;
+  let h = '<div class="card lb coinbox"><div class="cb-h">' + coin(34) + '<div><b>Use your coins</b><small>' + (c ? 'You have <b>' + c.pts + ' coins</b> · up to ' + (L.maxPct || 100) + '% of the bill can be paid with coins' : 'Enter your mobile number above to use your coins') + '</small></div></div>';
+  if (known && c && maxS >= st) {
+    const v = Math.min(q.usePts, maxS);
+    h += '<div class="cb-big"><span><b id="coin-n">' + v + '</b> coins</span><i>=</i><span class="off"><b id="coin-off">' + inr(v * L.redeemValue) + '</b> off</span></div>' +
+      '<input class="cb-range" id="coin-range" type="range" min="0" max="' + maxS + '" step="' + st + '" value="' + v + '" style="--p:' + (maxS ? v / maxS * 100 : 0) + '%" aria-label="How many coins to use">' +
+      '<div class="cb-scale"><span>0</span><span>' + maxS + ' coins max</span></div>' +
+      '<div class="cb-chips">' + [['None', 0], ['¼', Math.round(maxS / 4 / st) * st], ['½', Math.round(maxS / 2 / st) * st], ['Max', maxS]].map(x => '<button class="cchip sm' + (v === x[1] ? ' on' : '') + '" data-act="coins:' + x[1] + '">' + x[0] + (x[1] ? ' · ' + x[1] : '') + '</button>').join('') + '</div>' +
+      '<p class="cb-pay">You pay <b id="coin-pay">' + inr(q.total) + '</b> <small>instead of ' + inr(q.total + q.disc.points) + '</small></p>';
+  } else if (known && c) h += '<p class="muted">' + (c.pts < st ? 'Earn at least ' + st + ' coins to start saving.' : 'Coins can’t be applied to this bill right now.') + '</p>';
   const earn = Math.floor(q.svcPay / 100 * L.earnPer100 * (pass ? pass.def.mult : 1));
-  h += '<p class="earn">' + ic('sparkle', 16) + 'You will earn about <b>' + earn + ' points</b> after this visit' + (pass ? ' (' + pass.def.mult + '× with your Pass)' : '') + '.</p>';
+  h += '<p class="earn">' + coin(20) + '<span>You will earn about <b>' + earn + ' coins</b> after this visit' + (pass ? ' (' + pass.def.mult + '× with your Pass)' : '') + '.</span></p>';
   if (pass) h += '<p class="pass-on">' + ic('crown', 16) + esc(pass.def.name) + ' — ' + pass.def.disc + '% off, valid till ' + esc(dayShort(pass.until)) + '.</p>';
   else h += '<div class="pass-opts">' + S.cfg.passes.filter(x => x.active).map(x => '<button class="pass' + (C.passBuy === x.id ? ' on' : '') + '" data-act="passbuy:' + x.id + '" aria-pressed="' + (C.passBuy === x.id) + '">' + ic('crown', 18) + '<span><b>' + esc(x.name) + ' · ' + inr(x.price) + '</b><small>' + esc(x.perk) + ' · ' + x.days + ' days</small></span><i>' + ic(C.passBuy === x.id ? 'check' : 'plus', 16) + '</i></button>').join('') + '</div>';
   return h + '</div>';
@@ -2567,7 +2685,7 @@ function loyaltyBox(sum) {
 function step4(sum) {
   if (!sum.items) return '<div class="empty"><p>Please choose a time first.</p><button class="btn btn-primary" data-act="step:2">Pick a time</button></div>';
   const q = sum.q, P = S.cfg.policy;
-  const lines = sum.items.map(it => { const ln = q.lines.find(l => l.id === it.svc); return '<li><span><b>' + esc(SVC[it.svc].name) + '</b><small>' + fmtTime(it.start) + ' · ' + esc(STF[it.staff].name) + (ln.free ? ' · free with ' + ln.pts + ' points' : '') + '</small></span><b>' + (ln.free ? 'Free' : inr(ln.price)) + '</b></li>'; }).join('');
+  const lines = sum.items.map(it => { const ln = q.lines.find(l => l.id === it.svc); return '<li><span><b>' + esc(SVC[it.svc].name) + '</b><small>' + fmtTime(it.start) + ' · ' + esc(STF[it.staff].name) + (ln.free ? ' · free with ' + ln.pts + ' coins' : '') + '</small></span><b>' + (ln.free ? 'Free' : inr(ln.price)) + '</b></li>'; }).join('');
   return '<div class="head"><button class="back" data-act="back">' + ic('chevL', 18) + 'Back</button><h2>Almost done</h2><p class="sub">Tell us who is coming. We will hold the slot for you.</p></div>' +
     '<form class="form card" onsubmit="return false" autocomplete="on"><label><span>Your name</span><input data-f="name" type="text" inputmode="text" autocomplete="name" placeholder="e.g. Aanya Shah" value="' + esc(C.name) + '" maxlength="40"></label>' +
     '<label><span>Mobile number</span><div class="phone"><i>+91</i><input data-f="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="98765 43210" value="' + esc(C.phone) + '" maxlength="14"></div><small class="err" id="phone-err"></small></label>' +
@@ -2577,6 +2695,7 @@ function step4(sum) {
     '<div class="card recap"><h3>Your appointment</h3><div class="recap-h">' + ic('calendar', 18) + '<div><b>' + esc(dayLong(C.date)) + '</b><span>' + fmtRange(C.time, sum.end) + ' · ' + fmtDur(sum.dur) + '</span></div></div>' +
     '<ul class="lines">' + lines + (C.bev ? '<li><span><b>' + esc(bevText(C.bev)) + '</b><small>Served at ' + fmtTime(C.time) + '</small></span><b>' + inr(sum.bevT) + '</b></li>' : '') + discLis(q) + '</ul>' +
     '<div class="tot"><span>Total to pay at the salon</span><b>' + inr(sum.total) + '</b></div>' +
+    (PAYMENTS.demo ? '<p class="demo-note">' + ic('info', 16) + '<span><b>Demo only.</b> No payment is taken, requested or sent from this screen.</span></p>' : '') +
     '<p class="pay-note">' + ic('wallet', 16) + 'Pay after your service — cash, UPI or card. Free cancellation until ' + P.cancelMin + ' min before; we hold your slot for ' + P.autoMin + ' min after the start time.</p></div>';
 }
 
@@ -2586,36 +2705,38 @@ function stepDone() {
   if (!b) return '<div class="empty"><p>Nothing here.</p><button class="btn btn-primary" data-act="again">Book an appointment</button></div>';
   const cancelled = b.status === 'cancelled', P = S.cfg.policy;
   const lines = b.items.map(it => '<li><span><b>' + esc(SVC[it.svc].name) + '</b><small>' + fmtTime(it.start) + ' · with ' + esc(STF[it.staff].name) + '</small></span><b>' + (it.price ? inr(it.price) : 'Free') + '</b></li>').join('');
-  const disc = b.disc ? [['Package saving', b.disc.bundle], ['Member discount', b.disc.member], [b.offer || 'Offer', b.disc.offer], ['Points redeemed', b.disc.points]].filter(x => x[1]).map(x => '<li class="dsc"><span><b>' + esc(x[0]) + '</b></span><b>−' + inr(x[1]) + '</b></li>').join('') : '';
+  const disc = b.disc ? [['Package saving', b.disc.bundle], ['Member discount', b.disc.member], [b.offer || 'Offer', b.disc.offer], ['Coins redeemed', b.disc.points]].filter(x => x[1]).map(x => '<li class="dsc"><span><b>' + esc(x[0]) + '</b></span><b>−' + inr(x[1]) + '</b></li>').join('') : '';
   const can = canCustomerCancel(b);
-  return '<div class="done card">' +
+  const conf = cancelled ? '' : '<div class="confetti" aria-hidden="true">' + Array.from({ length: 22 }, (_, i) => '<i style="--x:' + (i * 4.6 + (i % 3)) + '%;--d:' + (i % 7) * 0.12 + 's;--c:' + (i % 5) + '"></i>').join('') + '</div>';
+  const earnHint = cancelled ? '' : '<div class="earn-hint">' + coin(22) + '<span>You will earn about <b>' + Math.floor(Math.max(0, b.total - bevTotal(b.bev) - (b.passBuy ? passDef(b.passBuy).price : 0)) / 100 * S.cfg.loyalty.earnPer100) + ' coins</b> when you pay at the salon.</span></div>';
+  return '<div class="done card">' + conf +
     '<div class="done-ic' + (cancelled ? ' x' : '') + '">' + ic(cancelled ? 'ban' : 'check', 34) + '</div>' +
     '<h2>' + (cancelled ? 'Appointment cancelled' : 'You are booked, ' + esc(firstName(b.customer.name)) + '!') + '</h2>' +
-    '<p class="sub">' + (cancelled ? 'The slot has been released' + (b.ptsUsed === 0 && b.disc && b.disc.points ? ' and your points were returned' : '') + '. We hope to see you soon.' : 'Show this booking ID at reception. We have notified your stylist' + (new Set(b.items.map(i => i.staff)).size > 1 ? 's' : '') + '.') + '</p>' +
+    '<p class="sub">' + (cancelled ? 'The slot has been released' + (b.ptsUsed === 0 && b.disc && b.disc.points ? ' and your coins were returned' : '') + '. We hope to see you soon.' : 'Show this booking ID at reception. We have notified your stylist' + (new Set(b.items.map(i => i.staff)).size > 1 ? 's' : '') + '.') + '</p>' +
     '<div class="ticket"><div><small>Booking ID</small><b>' + esc(b.id) + '</b></div><div><small>When</small><b>' + esc(dayShort(b.date)) + ' · ' + fmtTime(b.start) + '</b></div><div><small>Finish by</small><b>~' + fmtTime(b.end) + '</b></div></div>' +
     '<ul class="lines">' + lines + (b.bev ? '<li><span><b>' + esc(bevText(b.bev)) + '</b><small>Waiting for you at ' + fmtTime(b.start) + '</small></span><b>' + inr(bevTotal(b.bev)) + '</b></li>' : '') + disc + (b.passBuy ? '<li><span><b>' + esc(passDef(b.passBuy).name) + '</b><small>Pay at the salon to activate</small></span><b>' + inr(passDef(b.passBuy).price) + '</b></li>' : '') + '</ul>' +
-    '<div class="tot"><span>To pay at the salon</span><b>' + inr(b.total) + '</b></div>' +
+    '<div class="tot"><span>To pay at the salon</span><b>' + inr(b.total) + '</b></div>' + earnHint +
     (cancelled ? '' : '<div class="wa-box">' + ic('chat', 20) + '<div><b>' + (b.wa === 'verified' ? 'Verified on WhatsApp ✓' : 'Confirm on WhatsApp') + '</b><small>' + (b.wa === 'verified' ? 'Your booking is confirmed with the salon.' : 'Send the pre-filled message to verify this booking with the salon.') + '</small></div>' +
       '<a class="btn btn-wa btn-sm" href="' + esc(waUrl(S.cfg.biz.whatsapp, waVerify(b))) + '" target="_blank" rel="noopener" data-act="wa-verify">' + (b.wa === 'verified' ? 'Open again' : 'Verify on WhatsApp') + '</a></div>') +
     '<div class="done-act">' + (cancelled ? '' : '<button class="btn btn-ghost" data-act="ics">' + ic('download', 18) + 'Add to calendar</button>') +
     '<button class="btn btn-primary" data-act="again">' + ic('plus', 18) + 'Book another</button></div>' +
     (cancelled ? '' : '<p class="policy">' + (can ? 'You can cancel free until ' + P.cancelMin + ' min before your appointment.' : 'Online cancellation has closed (within ' + P.cancelMin + ' min). Please call the salon.') + ' Slots are released ' + P.autoMin + ' min after the start time if you have not arrived.</p>') +
     '<div class="done-sub">' + (cancelled || !can ? '' : '<button class="link danger" data-act="cancel-last">Cancel this appointment</button>') +
-    '<button class="link" data-act="acct">' + ic('gift', 15) + 'My points &amp; bookings</button>' +
+    '<button class="link" data-act="acct">' + ic('gift', 15) + 'My coins &amp; bookings</button>' +
     '<button class="link" data-act="to-owner">See it on the owner dashboard ' + ic('arrowR', 15) + '</button></div></div>';
 }
 function accountHTML() {
   const L = S.cfg.loyalty, ph = cleanPhone(C.phone), known = phoneOk(ph), c = known ? S.customers[ph] : null, pass = known ? passOf(ph) : null, P = S.cfg.policy;
   let body = '<div class="rw-in"><input data-f="phone" id="acct-phone" type="tel" inputmode="numeric" placeholder="Your mobile number" value="' + esc(C.phone) + '" maxlength="14" aria-label="Mobile number"><button class="btn btn-primary btn-sm" data-act="acct-check">Show</button></div>';
-  if (known && !c) body += '<p class="muted" style="margin-top:14px">No visits yet for this number. Book your first appointment to start earning points.</p>';
+  if (known && !c) body += '<p class="muted" style="margin-top:14px">No visits yet for this number. Book your first appointment to start earning coins.</p>';
   if (c) {
     const mine = S.bookings.filter(b => b.customer.phone === ph && b.status === 'booked' && b.date >= S.today && statusOf(b) === 'upcoming').sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
-    body += '<div class="ac-bal"><div><small>Hello</small><b>' + esc(c.name) + '</b></div><div><small>Points</small><b>' + c.pts + '</b><small>worth ' + inr(c.pts * L.redeemValue) + '</small></div><div><small>Pass</small><b>' + (pass ? esc(pass.def.name.replace('Look Revived Pass · ', '')) : 'None') + '</b><small>' + (pass ? 'till ' + esc(dayShort(pass.until)) : 'ask at the salon') + '</small></div></div>' +
+    body += '<div class="ac-bal"><div><small>Hello</small><b>' + esc(c.name) + '</b></div><div><small>Coins</small><b>' + c.pts + '</b><small>worth ' + inr(c.pts * L.redeemValue) + '</small></div><div><small>Pass</small><b>' + (pass ? esc(pass.def.name.replace('Look Revived Pass · ', '')) : 'None') + '</b><small>' + (pass ? 'till ' + esc(dayShort(pass.until)) : 'ask at the salon') + '</small></div></div>' +
       '<h4>Upcoming appointments</h4>' + (mine.length ? mine.map(b => '<div class="ac-b"><div><b>' + esc(dayShort(b.date)) + ' · ' + fmtTime(b.start) + '</b><small>' + b.items.map(i => esc(SVC[i.svc].name)).join(' + ') + ' · ' + inr(b.total) + '</small></div>' +
         (canCustomerCancel(b) ? '<button class="btn btn-ghost btn-xs danger" data-act="acct-cancel:' + b.id + '">Cancel</button>' : '<span class="chip mute" title="Cancellation closes ' + P.cancelMin + ' min before">Locked</span>') + '</div>').join('') : '<p class="muted">Nothing booked.</p>') +
-      '<h4>Points history</h4>' + (c.hist.length ? c.hist.slice(0, 6).map(h => '<div class="ac-h"><span>' + esc(h.n) + '<small>' + esc(dayShort(h.d)) + '</small></span><b class="' + (h.pts < 0 ? 'neg' : 'pos') + '">' + (h.pts > 0 ? '+' : '') + h.pts + '</b></div>').join('') : '<p class="muted">No activity yet.</p>');
+      '<h4>Coins history</h4>' + (c.hist.length ? c.hist.slice(0, 6).map(h => '<div class="ac-h"><span>' + esc(h.n) + '<small>' + esc(dayShort(h.d)) + '</small></span><b class="' + (h.pts < 0 ? 'neg' : 'pos') + '">' + (h.pts > 0 ? '+' : '') + h.pts + '</b></div>').join('') : '<p class="muted">No activity yet.</p>');
   }
-  return '<div class="modal-bg" data-act="acct-close"></div><div class="modal" role="dialog" aria-modal="true" aria-label="My points and bookings"><header class="md-h"><h3>' + ic('gift', 22) + 'My points &amp; bookings</h3><button class="ib" data-act="acct-close" aria-label="Close">' + ic('x', 20) + '</button></header><div class="md-b">' + body + '</div></div>';
+  return '<div class="modal-bg" data-act="acct-close"></div><div class="modal" role="dialog" aria-modal="true" aria-label="My coins and bookings"><header class="md-h"><h3>' + ic('gift', 22) + 'My coins &amp; bookings</h3><button class="ib" data-act="acct-close" aria-label="Close">' + ic('x', 20) + '</button></header><div class="md-b">' + body + '</div></div>';
 }
 
 /* ---------- summary (desktop sticky card + mobile bar) ---------- */
@@ -2624,7 +2745,7 @@ function summaryHTML(sum) {
   const q = sum.q;
   const list = sum.items
     ? sum.items.map(it => { const ln = q.lines.find(l => l.id === it.svc); return '<li><span><b>' + esc(SVC[it.svc].name) + '</b><small>' + fmtTime(it.start) + ' · ' + esc(firstName(STF[it.staff].name)) + '</small></span><b>' + (ln.free ? 'Free' : inr(ln.price)) + '</b></li>'; }).join('')
-    : C.cart.map(id => { const ln = q.lines.find(l => l.id === id); return '<li><span><b>' + esc(SVC[id].name) + '</b><small>' + fmtDur(SVC[id].dur) + (ln.free ? ' · ' + ln.pts + ' points' : '') + '</small></span><b>' + (ln.free ? 'Free' : inr(ln.price)) + '</b>' + (C.step === 1 || C.step === 2 ? '<button class="rm" data-act="rm:' + id + '" aria-label="Remove ' + esc(SVC[id].name) + '">' + ic('x', 14) + '</button>' : '') + '</li>'; }).join('');
+    : C.cart.map(id => { const ln = q.lines.find(l => l.id === id); return '<li><span><b>' + esc(SVC[id].name) + '</b><small>' + fmtDur(SVC[id].dur) + (ln.free ? ' · ' + ln.pts + ' coins' : '') + '</small></span><b>' + (ln.free ? 'Free' : inr(ln.price)) + '</b>' + (C.step === 1 || C.step === 2 ? '<button class="rm" data-act="rm:' + id + '" aria-label="Remove ' + esc(SVC[id].name) + '">' + ic('x', 14) + '</button>' : '') + '</li>'; }).join('');
   const when = C.time != null ? '<div class="sm"><span>' + ic('calendar', 16) + esc(dayShort(C.date)) + ' · ' + fmtTime(C.time) + '</span></div>' : '';
   return '<div class="sum card"><h3>Your visit</h3>' +
     (C.cart.length ? '<ul class="lines">' + list + (C.bev ? '<li><span><b>' + esc(bevText(C.bev)) + '</b><small>Drink on arrival</small></span><b>' + inr(sum.bevT) + '</b></li>' : '') + discLis(q) + '</ul>' +
@@ -2694,7 +2815,7 @@ function customerClick(e) {
     }
     case 'rw-check': if (phoneOk(C.phone)) renderCustomer(); else toast('Enter a valid 10-digit mobile number', 'alert'); break;
     case 'rw-change': C.phone = ''; C.usePts = 0; C.free = []; C.fromReward.forEach(id => { C.cart = C.cart.filter(x => x !== id); }); C.fromReward = []; renderCustomer(); break;
-    case 'pts': { const q = cSummary().q; if (v === 'max' || v.indexOf('max') === 0) C.usePts = +a[2] || 0; else C.usePts = Math.max(0, (q.usePts || 0) + (+v)); if (C.usePts < S.cfg.loyalty.minRedeem && C.usePts > 0) C.usePts = S.cfg.loyalty.minRedeem; renderCustomer(); break; }
+    case 'coins': C.usePts = Math.max(0, +v || 0); renderCustomer(); break;
     case 'passbuy': C.passBuy = C.passBuy === v ? null : v; renderCustomer(); break;
     case 'acct': C.acct = true; renderCustomer(); break;
     case 'acct-close': C.acct = false; renderCustomer(); break;
@@ -2706,8 +2827,18 @@ function customerClick(e) {
   return true;
 }
 /* refresh the points box after the phone number is edited — deferred so a tap on a button is never lost to the re-render */
-function customerChange(e) { if (e.target.getAttribute && e.target.getAttribute('data-f') === 'phone') { clearTimeout(C._rt); C._rt = setTimeout(() => { if (UI.mode === 'customer') renderCustomer(); }, 350); } }
+function customerChange(e) {
+  if (e.target.id === 'coin-range') { C.usePts = +e.target.value; renderCustomer(); return; }
+  if (e.target.getAttribute && e.target.getAttribute('data-f') === 'phone') { clearTimeout(C._rt); C._rt = setTimeout(() => { if (UI.mode === 'customer') renderCustomer(); }, 350); } }
 function customerInput(e) {
+  if (e.target.id === 'coin-range') {       // live preview while dragging the slider (no re-render, so the drag is smooth)
+    C.usePts = +e.target.value; const sm = cSummary(), L = S.cfg.loyalty, v = sm.q.usePts;
+    e.target.style.setProperty('--p', (e.target.max > 0 ? e.target.value / e.target.max * 100 : 0) + '%');
+    const set = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+    set('#coin-n', v); set('#coin-off', inr(v * L.redeemValue)); set('#coin-pay', inr(sm.total));
+    $$('.sum .tot b, .mbar-l b').forEach(el => { el.textContent = inr(sm.total); });
+    return;
+  }
   const f = e.target.getAttribute && e.target.getAttribute('data-f');
   if (!f) return;
   if (f === 'wa') { C.wa = e.target.checked; return; }
@@ -2720,7 +2851,7 @@ function cConfirm() {
   if (!cValidContact()) { toast('Please add your name and a valid mobile number', 'alert'); return; }
   const r = createBooking({ date: C.date, start: C.time, ids: C.cart, prefer: C.prefer, bev: C.bev, name: C.name.trim(), phone: cleanPhone(C.phone), notes: C.notes.trim(), source: 'app', free: C.free, bundle: C.bundle, usePts: C.usePts, passBuy: C.passBuy, wa: C.wa });
   if (!r.ok) {
-    toast(r.error === 'points' ? 'Not enough points for the free add-on' : 'That time was just taken — please pick another', 'alert'); C.time = null; C.step = 2; renderCustomer({ anim: true, top: true }); return;
+    toast(r.error === 'coins' ? 'Not enough coins for the free add-on' : 'That time was just taken — please pick another', 'alert'); C.time = null; C.step = 2; renderCustomer({ anim: true, top: true }); return;
   }
   C.done = r.b.id; C.step = 5; UI.newIds.add(r.b.id); UI.mine.add(r.b.id); UI.unread = (UI.unread || 0) + 1;
   renderCustomer({ anim: true, top: true }); refreshChrome();
@@ -2743,7 +2874,8 @@ function downloadIcs(b) {
    OWNER DASHBOARD · Overview · Appointments · Team · Targets & projection
    ===================================================================== */
 
-const O = { tab: 'overview', scope: 'today', q: '', status: 'all', limit: 40, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } };
+const O = { tab: 'overview', scope: 'today', q: '', status: 'all', limit: 15, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } };
+const OPRIMARY = ['overview', 'appointments', 'team', 'inventory'];
 const OTABS = [['overview', 'Overview', 'grid'], ['appointments', 'Bookings', 'list'], ['team', 'Team', 'users'], ['inventory', 'Stock', 'box'], ['billing', 'Billing', 'receipt'], ['rewards', 'Rewards', 'gift'], ['targets', 'Targets', 'target'], ['settings', 'Settings', 'sliders']];
 
 const TONE_ICON = { ahead: 'trendUp', on: 'checkCircle', warn: 'alert', bad: 'trendDown' };
@@ -2768,19 +2900,23 @@ function renderOwner(opts) {
   else if (O.tab === 'billing') content = billingHTML();
   else if (O.tab === 'rewards') content = rewardsHTML();
   else if (O.tab === 'settings') content = settingsHTML();
+  else if (O.tab === 'more') content = moreHTML();
   else content = targetsHTML(p);
   const titles = {
     overview: [greeting() + ', owner', 'Here is how ' + SALON.name + ' is doing · ' + dayLong(S.today)],
     appointments: ['Bookings', 'Everyone who booked — when, with whom, and what has been collected'],
     team: ['Team performance', 'Work done by each employee this month against their monthly target'],
     targets: ['Targets & projection', 'Where the business stands against the targets you set'],
+    more: ['More', 'Billing, rewards, targets and settings'],
     inventory: ['Inventory', 'Products, stock used by each service and low-stock alerts'],
     billing: ['Billing & invoices', 'Every invoice number, GST and payment — export to your Google Sheet'],
     rewards: ['Rewards, passes & offers', 'What customers earn and redeem — every rule is yours to edit'],
     settings: ['Settings', 'You control every rule: prices, costs, commission slabs, policies and integrations']
   }[O.tab];
-  const nav = OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="tab:' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 22) + '<span>' + t[1] + '</span>' +
-    (t[0] === 'appointments' && UI.unread ? '<em class="bdg">' + UI.unread + '</em>' : '') + '</button>').join('');
+  const moreOn = O.tab === 'more' || !OPRIMARY.includes(O.tab);
+  const nav = OTABS.map(t => '<button class="ni' + (OPRIMARY.includes(t[0]) ? '' : ' sec') + (O.tab === t[0] ? ' on' : '') + '" data-act="tab:' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 22) + '<span>' + t[1] + '</span>' +
+    (t[0] === 'appointments' && UI.unread ? '<em class="bdg">' + UI.unread + '</em>' : '') + '</button>').join('') +
+    '<button class="ni more-btn' + (moreOn ? ' on' : '') + '" data-act="tab:more" aria-current="' + moreOn + '">' + ic('more', 22) + '<span>More</span></button>';
   root.innerHTML = '<div class="own"><nav class="own-nav" aria-label="Owner sections"><div class="own-brand"><span class="mono">LR</span><div><b>' + SALON.name + '</b><small>Owner dashboard</small></div></div>' + nav +
     '<div class="own-clock">' + ic('clock', 16) + '<div><small>Demo time</small><b>' + fmtTime(S.clock) + '</b></div></div></nav>' +
     '<section class="own-main"><header class="own-head"><div><h1>' + esc(titles[0]) + '</h1><p>' + esc(titles[1]) + '</p></div>' +
@@ -2790,8 +2926,10 @@ function renderOwner(opts) {
   if (opts.top) window.scrollTo({ top: 0, behavior: 'auto' }); else window.scrollTo({ top: sy, behavior: 'auto' });
 }
 
+O.open = {};
 function card(title, body, o) {
   o = o || {};
+  if (o.fold) return '<details class="card cd fold ' + (o.cls || '') + '" data-ft="' + esc(title) + '"' + (o.open || O.open[title] ? ' open' : '') + '><summary><span><b>' + title + '</b>' + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</span>' + ic('chevD', 18) + '</summary><div class="fold-b">' + body + '</div></details>';
   return '<section class="card cd ' + (o.cls || '') + '"><header class="cd-h"><div><h2>' + title + '</h2>' + (o.sub ? '<p>' + o.sub + '</p>' : '') + '</div>' + (o.right || '') + '</header>' + body + '</section>';
 }
 function deltaChip(cur, prev, mode, label) {
@@ -2805,7 +2943,7 @@ function kpi(label, value, sub, extra) { return '<div class="kpi"><div class="kp
 /* =====================================================================
    OVERVIEW
    ===================================================================== */
-function ovHTML(p) {
+function ovParts(p) {
   const A = agg(), ms = p.ms, lm = monthStats(addMonths(p.ym, -1)), lmLabel = MON[+addMonths(p.ym, -1).slice(5, 7) - 1];
   const pct = p.target ? p.rev / p.target * 100 : 0;
   const tone = p.status;
@@ -2845,8 +2983,9 @@ function ovHTML(p) {
     '<div class="legend lg"><span><i class="sw bar-act"></i>Completed</span><span><i class="sw bar-pipe"></i>Booked ahead</span></div>', { sub: monthName(p.ym) + ' · hover a day for details', cls: 'c5' });
 
   /* live floor + up next */
-  const floorCardHTML = card('Live on the floor', '<div class="ofloor">' + ownerFloor() + '</div>', { sub: 'Demo time ' + fmtTime(S.clock) + ' · who is with a client, who is free, who is on break', cls: 'c12' });
-  const next = S.bookings.filter(b => b.status !== 'cancelled' && (statusOf(b) === 'upcoming' || statusOf(b) === 'inservice')).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).slice(0, 6);
+  const fl = floorNow(), cnt = st => fl.filter(x => x.state === st).length;
+  const floorCardHTML = card('Right now', '<div class="fl-sum"><span class="chip live">' + ic('bolt', 14) + cnt('busy') + ' with clients</span><span class="chip good">' + ic('check', 14) + cnt('free') + ' free</span><span class="chip neutral">' + ic('coffee', 14) + cnt('break') + ' on break</span></div><details class="tv" data-ft="floor"' + (O.open.floor ? ' open' : '') + '><summary>See who is where</summary><div class="ofloor">' + ownerFloor() + '</div></details>', { sub: 'Demo time ' + fmtTime(S.clock), cls: 'c5' });
+  const next = S.bookings.filter(b => b.status !== 'cancelled' && (statusOf(b) === 'upcoming' || statusOf(b) === 'inservice')).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).slice(0, 4);
   const nextHTML = next.length ? '<ul class="upnext">' + next.map(b => '<li><div class="un-t"><b>' + fmtTime(b.start) + '</b><small>' + relDay(b.date) + '</small></div><div class="un-b"><b>' + esc(b.customer.name) + (b.customer.isNew ? ' <span class="badge">New</span>' : '') + '</b><span>' +
     b.items.map(i => esc(SVC[i.svc].name) + ' · ' + esc(firstName(STF[i.staff].name))).join(' + ') + '</span></div><div class="un-r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<span title="' + esc(bevText(b.bev)) + '">' + ic('cup', 14) + '</span>' : '') + '</div></li>').join('') + '</ul>' : '<p class="muted">No upcoming appointments.</p>';
   const nextCard = card('Up next', nextHTML, { sub: 'Next appointments across the salon', cls: 'c7', right: '<button class="link" data-act="tab:appointments">All bookings ' + ic('arrowR', 14) + '</button>' });
@@ -2880,7 +3019,7 @@ function ovHTML(p) {
   const pantryCard = card('Pantry queue', pantry.length ? '<ul class="pantry">' + pantry.slice(0, 7).map(b => '<li><span class="pt">' + fmtTime(Math.max(S.clock, b.start - 5)) + '</span><span class="pb"><b>' + esc(bevText(b.bev)) + '</b><small>for ' + esc(b.customer.name) + ' · sits at ' + fmtTime(b.start) + '</small></span></li>').join('') + '</ul>' + (pantry.length > 7 ? '<p class="muted">+' + (pantry.length - 7) + ' more later today</p>' : '') : '<p class="muted">No drink orders waiting.</p>',
     { sub: plural(pantryAll.length, 'drink order') + ' today · ' + inr(pantryRev) + ' · prepared 5 min before the customer sits', cls: 'c5' });
 
-  return ovAlerts() + hero + kpis + '<div class="grid">' + cumCard + dailyCard + floorCardHTML + nextCard + pantryCard + heatCard + mixCard + moneyCard + ovFlow(p) + '</div>';
+  return { tb, done, inSvc, upc, collected, pending, toCome, cumCard, dailyCard, floorCardHTML, nextCard, pantryCard, heatCard, mixCard, moneyCard, flow: ovFlow(p) };
 }
 
 function hourCounts() {
@@ -2964,7 +3103,7 @@ function apList() {
   if (!all.length) return sum + '<div class="empty card">' + ic('calendar', 28) + '<p>No bookings match these filters.</p></div>';
   return sum + '<div class="card tw ap-tw"><table class="tbl ap-t"><thead><tr><th>Booking</th><th>Date &amp; slot</th><th>Customer</th><th>Services · stylist · drink</th><th class="r">Amount</th><th>Status &amp; payment</th><th></th></tr></thead><tbody>' + list.map(apRow).join('') + '</tbody></table></div>' +
     '<div class="ap-cards">' + list.map(apCard).join('') + '</div>' +
-    (all.length > list.length ? '<div class="more"><button class="btn btn-ghost" data-act="more">Show ' + Math.min(40, all.length - list.length) + ' more <small>(' + (all.length - list.length) + ' left)</small></button></div>' : '');
+    (all.length > list.length ? '<div class="more"><button class="btn btn-ghost" data-act="more">Show ' + Math.min(15, all.length - list.length) + ' more <small>(' + (all.length - list.length) + ' left)</small></button></div>' : '');
 }
 function apActions(b) {
   const st = statusOf(b);
@@ -2984,20 +3123,27 @@ function arrivalNote(b) {
   else if (b.arrived && b.date === S.today && statusOf(b) !== 'completed') h += '<small class="ok-t">Checked in</small>';
   return h ? (h.indexOf('<small') === 0 ? h : '<small>' + h.replace(/^ · /, '') + '</small>') : '';
 }
+function bkChip(b) {
+  const st = statusOf(b);
+  if (st === 'cancelled' || st === 'noshow') return statusChip(st, b);
+  if (b.pay.status === 'paid') return '<span class="chip good">' + ic('checkCircle', 14) + 'Paid · ' + (METHOD[b.pay.method] || '') + '</span>';
+  if (st === 'completed') return '<span class="chip warn">' + ic('wallet', 14) + 'Collect ' + inr(b.total) + '</span>';
+  return statusChip(st, b);
+}
 function apSvc(b) { return b.items.map(i => '<span class="sv">' + esc(SVC[i.svc].name) + '<i>' + esc(firstName(STF[i.staff].name)) + '</i></span>').join(''); }
 function isNewRow(b) { return UI.newIds.has(b.id) ? '<span class="badge new">NEW</span>' : ''; }
 function apRow(b) {
-  return '<tr class="' + (UI.newIds.has(b.id) ? 'hl' : '') + '"><td><b>' + esc(b.id) + '</b> ' + isNewRow(b) + '<small>' + (b.source === 'app' ? 'Booked in app' : 'Walk-in') + '</small></td>' +
+  return '<tr class="' + (UI.newIds.has(b.id) ? 'hl' : '') + '"><td><b>' + esc(b.id) + '</b> ' + isNewRow(b) + '</td>' +
     '<td><b>' + esc(relDay(b.date)) + '</b><small>' + fmtRange(b.start, b.end) + '</small></td>' +
     '<td><b>' + esc(b.customer.name) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small>' + arrivalNote(b) + '</td>' +
     '<td class="svs-c"><div class="svs">' + apSvc(b) + '</div>' + (b.bev ? '<div class="bv" title="' + esc(bevText(b.bev)) + '">' + ic('cup', 15) + esc(bevText(b.bev)) + '</div>' : '') + '</td>' +
-    '<td class="r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<small>incl. ' + inr(bevTotal(b.bev)) + ' drink</small>' : '') + '</td><td class="stp">' + statusChip(statusOf(b), b) + payChip(b) + '</td><td class="act">' + apActions(b) + '</td></tr>';
+    '<td class="r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<small>incl. ' + inr(bevTotal(b.bev)) + ' drink</small>' : '') + '</td><td class="stp">' + bkChip(b) + '</td><td class="act">' + apActions(b) + '</td></tr>';
 }
 function apCard(b) {
-  return '<article class="ap' + (UI.newIds.has(b.id) ? ' hl' : '') + '"><div class="ap-t1"><div><b>' + esc(relDay(b.date)) + ' · ' + fmtTime(b.start) + '</b><small>' + fmtRange(b.start, b.end) + ' · ' + esc(b.id) + '</small></div>' + statusChip(statusOf(b), b) + '</div>' +
+  return '<article class="ap' + (UI.newIds.has(b.id) ? ' hl' : '') + '"><div class="ap-t1"><div><b>' + esc(relDay(b.date)) + ' · ' + fmtTime(b.start) + '</b><small>' + fmtRange(b.start, b.end) + '</small></div>' + bkChip(b) + '</div>' +
     '<div class="ap-n"><b>' + esc(b.customer.name) + ' ' + isNewRow(b) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small>' + arrivalNote(b) + '</div>' +
     '<div class="svs">' + apSvc(b) + '</div>' + (b.bev ? '<div class="bv">' + ic('cup', 15) + esc(bevText(b.bev)) + '</div>' : '') +
-    '<div class="ap-f1"><div><b>' + inr(b.total) + '</b></div>' + payChip(b) + '</div><div class="ap-a">' + apActions(b) + '</div></article>';
+    '<div class="ap-f1"><div><b>' + inr(b.total) + '</b></div><div class="ap-a">' + apActions(b) + '</div></div></article>';
 }
 
 /* =====================================================================
@@ -3033,9 +3179,7 @@ function teamHTML(p) {
     return '<article class="sc"><header>' + avatar(s, 46) + '<div><b>' + esc(s.name) + '</b><span>' + esc(s.role) + '</span></div>' + (st || '<span class="rank">#' + (i + 1) + '</span>') + '</header>' +
       '<div class="sc-fig"><div><b>' + inr(x.rev) + '</b><span>of ' + inr(t.rev) + ' monthly target</span></div><div class="pct ' + tone + '">' + pctStr(r.pr * 100, 0) + '</div></div>' +
       meter(r.pr * 100, isNow ? elapsed * 100 : null, tone) +
-      '<div class="sc-sv"><span><b>' + x.svc + '</b> services <i>of ' + t.svc + ' target</i></span><span class="mini-m">' + meter(r.sr * 100, isNow ? elapsed * 100 : null, tone) + '</span></div>' +
-      '<dl class="sc-st"><div><dt>Clients</dt><dd>' + x.clients + '</dd></div><div><dt>Avg / service</dt><dd>' + inr(x.svc ? x.rev / x.svc : 0) + '</dd></div><div><dt>Hours worked</dt><dd>' + (Math.round(x.min / 6) / 10) + ' h</dd></div></dl>' +
-      slabLine(pr.by[s.id], t) + '<footer>' + toneChip(tone, label) + '<span class="sp"></span><button class="link" data-act="tedit:' + s.id + '">' + ic('edit', 14) + 'Target</button><button class="btn btn-ghost btn-xs" data-act="staff:' + s.id + '">Work log ' + ic('chevR', 14) + '</button></footer></article>';
+      '<p class="sc-line"><b>' + x.svc + '</b> of ' + t.svc + ' services · ' + x.clients + ' clients</p>' + '<footer>' + toneChip(tone, label) + '<span class="sp"></span><button class="link" data-act="tedit:' + s.id + '">' + ic('edit', 14) + 'Target</button><button class="btn btn-ghost btn-xs" data-act="staff:' + s.id + '">Work log ' + ic('chevR', 14) + '</button></footer></article>';
   }).join('');
   return head + '<div class="sc-grid">' + cards + '</div><div style="margin-top:16px">' + payrollHTML(ym) + '</div>';
 }
@@ -3099,12 +3243,12 @@ function targetsHTML(p) {
   const wi = whatIf(p, O.wi.extra, O.wi.ticket);
   const whatCard = card('What if…', takes + '<div class="wi"><label><span>Extra appointments per day <b id="wi-e">+' + O.wi.extra + '</b></span><input id="wi-extra" type="range" min="0" max="10" step="1" value="' + O.wi.extra + '"></label>' +
     '<label><span>Average ticket uplift <b id="wi-t">+' + O.wi.ticket + '%</b></span><input id="wi-ticket" type="range" min="0" max="25" step="1" value="' + O.wi.ticket + '"></label>' +
-    '<div class="wi-out"><small>Projected month-end</small><b id="wi-v">' + inr(wi) + '</b><span id="wi-p" class="chip ' + (wi >= p.target ? 'good' : 'warn') + '">' + pctStr(wi / p.target * 100, 0) + ' of target</span></div></div>', { sub: 'Try levers and see where the month lands', cls: 'c5' });
+    '<div class="wi-out"><small>Projected month-end</small><b id="wi-v">' + inr(wi) + '</b><span id="wi-p" class="chip ' + (wi >= p.target ? 'good' : 'warn') + '">' + pctStr(wi / p.target * 100, 0) + ' of target</span></div></div>', { sub: 'Try levers and see where the month lands', cls: 'c5', fold: true });
 
   const rem = p.projected - p.rev;
   const scen = [['Cautious', 0.9], ['Expected', 1], ['Strong', 1.1]].map(s => { const v = p.rev + rem * s[1]; return '<li><span>' + s[0] + '<small>remaining days ' + (s[1] === 1 ? 'as forecast' : (s[1] < 1 ? '10% weaker' : '10% stronger')) + '</small></span><b>' + inr(v) + '</b>' + toneChip(toneOf(v / p.target, false), pctStr(v / p.target * 100, 0)) + '</li>'; }).join('');
-  const scenCard = card('Month-end scenarios', '<ul class="scen">' + scen + '</ul>', { sub: 'Based on revenue still expected from here' });
-  const pathCard = card('Path to target', chartSlot('cum', { type: 'cum', p }) + '<div class="legend lg"><span><i class="ln act"></i>Actual</span><span><i class="ln proj"></i>Projected</span><span><i class="ln tgt"></i>Target pace</span></div>', { sub: 'Cumulative revenue · ' + monthName(p.ym) });
+  const scenCard = card('Month-end scenarios', '<ul class="scen">' + scen + '</ul>', { sub: 'Based on revenue still expected from here', fold: true });
+  const pathCard = card('Path to target', chartSlot('cum', { type: 'cum', p }) + '<div class="legend lg"><span><i class="ln act"></i>Actual</span><span><i class="ln proj"></i>Projected</span><span><i class="ln tgt"></i>Target pace</span></div>', { sub: 'Cumulative revenue · ' + monthName(p.ym), fold: true });
   return hero + table + '<div class="grid"><div class="c7 col">' + pathCard + scenCard + '</div>' + whatCard + '</div>';
 }
 
@@ -3117,8 +3261,8 @@ function ownerClick(e) {
   const a = el.getAttribute('data-act').split(':'), act = a[0], v = a.slice(1).join(':');
   switch (act) {
     case 'tab': O.tab = v; O.collect = null; O.editStaff = null; if (v === 'appointments') UI.unread = 0; navigate('owner', v, true); renderOwner({ top: true }); refreshChrome(); break;
-    case 'scope': O.scope = v; O.limit = 40; O.collect = null; renderOwner(); break;
-    case 'more': O.limit += 40; renderOwner(); break;
+    case 'scope': O.scope = v; O.limit = 15; O.collect = null; renderOwner(); break;
+    case 'more': O.limit += 15; renderOwner(); break;
     case 'collect': O.modal = { type: 'collect', id: v }; O.cm = { method: 'upi', tip: 0 }; document.body.classList.add('lock'); renderOwner(); break;
     case 'pay': { const p = v.split(':'); collectPayment(p[0], p[1]); O.collect = null; toast('Collected ' + inr(BID.get(p[0]).total) + ' via ' + METHOD[p[1]], 'wallet'); renderOwner(); break; }
     case 'collect-all': { const n = collectAllPending(); toast(n ? n + ' pending bills marked as collected' : 'Nothing pending', 'wallet'); renderOwner(); break; }
@@ -3156,7 +3300,7 @@ function ownerClick(e) {
 function ownerInput(e) {
   const t = e.target;
   owner2Input(e);
-  if (t.id === 'ap-q') { O.q = t.value; O.limit = 40; clearTimeout(ownerInput.t); ownerInput.t = setTimeout(() => { const box = $('#ap-list'); if (box) box.innerHTML = apList(); }, 120); }
+  if (t.id === 'ap-q') { O.q = t.value; O.limit = 15; clearTimeout(ownerInput.t); ownerInput.t = setTimeout(() => { const box = $('#ap-list'); if (box) box.innerHTML = apList(); }, 120); }
   else if (t.id === 'tg-rev') { const f = $('#tg-fmt'); if (f) f.textContent = '= ' + inr(+t.value || 0); }
   else if (t.id === 'wi-extra' || t.id === 'wi-ticket') {
     O.wi.extra = +$('#wi-extra').value; O.wi.ticket = +$('#wi-ticket').value;
@@ -3167,7 +3311,24 @@ function ownerInput(e) {
 }
 function ownerChange(e) {
   owner2Change(e);
-  if (e.target.id === 'ap-s') { O.status = e.target.value; O.limit = 40; const box = $('#ap-list'); if (box) box.innerHTML = apList(); }
+  if (e.target.id === 'ap-s') { O.status = e.target.value; O.limit = 15; const box = $('#ap-list'); if (box) box.innerHTML = apList(); }
+}
+
+/* Today view: only what the owner acts on. Everything else lives under "More insights". */
+function ovHTML(p) {
+  const x = ovParts(p), pct = p.target ? p.rev / p.target * 100 : 0, tone = p.status;
+  const hero = '<section class="card hero-t hero-s"><div class="ht-top"><div><p class="eyebrow">' + monthName(p.ym) + ' so far</p><div class="hero-fig">' + inr(p.rev) + '</div><p class="ht-sub"><b>' + pctStr(pct, 0) + '</b> of your <b>' + inr(p.target) + '</b> target</p></div>' +
+    '<div class="ht-status ' + tone + '">' + ic(TONE_ICON[tone] || 'checkCircle', 22) + '<div><b>' + p.label + '</b><small>' + (p.projected >= p.target ? 'On course to finish ' + inrShort(p.projected - p.target) + ' over' : 'Heading for ' + inrShort(p.projected) + ' · ' + inrShort(p.target - p.projected) + ' short') + '</small></div></div></div>' +
+    '<div class="hmeter" role="img" aria-label="' + pctStr(pct) + ' of target"><span class="hm-proj" style="width:' + clamp(p.projected / p.target * 100, 0, 100) + '%"></span><span class="hm-fill" style="width:' + clamp(pct, 0, 100) + '%"></span><span class="hm-tick" style="left:' + clamp(p.elapsed * 100, 0, 100) + '%"></span></div></section>';
+  const tiles = '<div class="kpis kpis3">' + kpi('Today’s appointments', x.tb.length, x.done + ' done · ' + x.inSvc + ' in chair · ' + x.upc + ' to come') + kpi('Collected today', inr(x.collected), inrShort(x.toCome) + ' still to come') +
+    kpi('Bills to collect', inr(x.pending), x.pending ? '<button class="link" data-act="collect-all">Mark all as collected</button>' : 'All clear') + '</div>';
+  const insights = '<details class="more-ins card"' + (O.insOpen ? ' open' : '') + '><summary><span><b>More insights</b><small>Revenue path, daily revenue, busiest hours, what sells, money flow</small></span>' + ic('chevD', 18) + '</summary><div class="grid">' +
+    x.cumCard + x.dailyCard + x.heatCard + x.mixCard + x.moneyCard + x.flow + x.pantryCard + '</div></details>';
+  return ovAlerts() + hero + tiles + '<div class="grid">' + x.nextCard + x.floorCardHTML + '</div>' + insights;
+}
+function moreHTML() {
+  const items = [['billing', 'receipt', 'Billing & invoices', 'Invoice numbers, GST, payments'], ['rewards', 'gift', 'Rewards & offers', 'Coins, Pass, packages, offers'], ['targets', 'target', 'Targets', 'Targets vs where you are'], ['settings', 'sliders', 'Settings', 'Prices, costs, slabs, policies, Google Sheet']];
+  return '<div class="more-grid">' + items.map(i => '<button class="card more-i" data-act="tab:' + i[0] + '">' + ic(i[1], 26) + '<span><b>' + i[2] + '</b><small>' + i[3] + '</small></span>' + ic('chevR', 18) + '</button>').join('') + '</div>';
 }
 
 /* =====================================================================
@@ -3175,7 +3336,7 @@ function ownerChange(e) {
    Every rule is stored in S.cfg / S.inv and edited with the small table editor below.
    ===================================================================== */
 
-O.modal = null; O.cm = { method: 'upi', tip: 0 }; O.st = 'biz'; O.svcCat = 'all'; O.invScope = 'month'; O.invQ = ''; O.custQ = ''; O.rec = null; O.invLimit = 40;
+O.modal = null; O.invAll = false; O.cm = { method: 'upi', tip: 0 }; O.st = 'biz'; O.svcCat = 'all'; O.invScope = 'month'; O.invQ = ''; O.custQ = ''; O.rec = null; O.invLimit = 40;
 
 /* ---------- tiny table editor ---------- */
 const ED = {
@@ -3239,7 +3400,7 @@ function collectModal(m) {
   const disp = sp.reduce((a, x) => a + x.disp, 0), emp = sp.reduce((a, x) => a + x.comm, 0), tipShare = O.cm.tip * S.cfg.pay.tipStaff / 100;
   const extra = bevTotal(b.bev) + (b.passBuy && passDef(b.passBuy) ? passDef(b.passBuy).price : 0), svcPaid = b.total - extra, net = Math.max(0, svcPaid - disp), rest = net - emp;
   const tips = [0, 50, 100, 200];
-  return mhead('Collect payment') + '<div class="md-b"><div class="cm-top"><div><b>' + esc(b.customer.name) + '</b><small>' + esc(b.id) + ' · ' + b.items.map(i => esc(SVC[i.svc].name)).join(' + ') + '</small></div><b class="cm-amt">' + inr(b.total) + '</b></div>' +
+  return mhead('Collect payment') + '<div class="md-b">' + (PAYMENTS.demo ? '<p class="demo-note">' + ic('info', 16) + '<span><b>Demo mode.</b> This only records the payment. No money moves and no payment request is sent to anyone.</span></p>' : '') + '<div class="cm-top"><div><b>' + esc(b.customer.name) + '</b><small>' + esc(b.id) + ' · ' + b.items.map(i => esc(SVC[i.svc].name)).join(' + ') + '</small></div><b class="cm-amt">' + inr(b.total) + '</b></div>' +
     '<h4>How is the customer paying?</h4><div class="seg" role="group">' + [['upi', 'UPI'], ['card', 'Card'], ['cash', 'Cash']].map(x => '<button data-act="cm-method:' + x[0] + '" class="' + (O.cm.method === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
     '<h4>Tip <small>goes to ' + (b.items.length > 1 ? 'the team who did the service' : esc(STF[b.items[0].staff].name)) + ' (' + S.cfg.pay.tipStaff + '%)</small></h4><div class="tipchips">' + tips.map(t => '<button class="cchip sm' + (O.cm.tip === t ? ' on' : '') + '" data-act="cm-tip:' + t + '">' + (t ? inr(t) : 'No tip') + '</button>').join('') + '<input id="cm-tip" type="number" min="0" step="10" placeholder="Other ₹" value="' + (tips.includes(O.cm.tip) ? '' : O.cm.tip) + '" aria-label="Custom tip"></div>' +
     '<div class="split"><h4>Where this money goes <small>(estimate at the employee\'s current slab)</small></h4>' +
@@ -3295,7 +3456,6 @@ function ovAlerts() {
   if (lows.length) items.push(['bad', 'box', lows.length + ' product' + (lows.length > 1 ? 's' : '') + ' low on stock', 'Reorder: ' + lows.slice(0, 3).map(p => p.name).join(', ') + (lows.length > 3 ? '…' : ''), 'inventory']);
   if (pend) items.push(['warn', 'wallet', plural(pend, 'bill') + ' to collect', 'Completed visits waiting for payment', 'appointments']);
   if (auto) items.push(['mute', 'ban', plural(auto, 'booking') + ' auto-cancelled today', 'No-shows released after ' + S.cfg.policy.autoMin + ' min', 'appointments']);
-  if (!S.cfg.notifOn) items.push(['neutral', 'bell', 'Turn on Chrome reminders', 'Get alerts for upcoming appointments and low stock', 'settings']);
   return items.length ? '<div class="alerts">' + items.map(x => '<button class="al ' + x[0] + '" data-act="tab:' + x[4] + '">' + ic(x[1], 20) + '<span><b>' + x[2] + '</b><small>' + x[3] + '</small></span>' + ic('chevR', 16) + '</button>').join('') + '</div>' : '';
 }
 function ovFlow(p) {
@@ -3319,7 +3479,7 @@ function payrollHTML(ym) {
   return card('Payroll & incentives · ' + monthLabel(ym), '<div class="tw"><table class="tbl pay-t"><thead><tr><th>Employee</th><th class="r">Service value</th><th class="r">Disposables</th><th class="r">Net revenue</th><th class="r">Slab</th><th class="r">Commission</th><th class="r">' + P.incentive + '% incentive</th><th class="r">Tips</th><th class="r">Total payout</th><th class="r">Salon share</th></tr></thead><tbody>' + body +
     '</tbody><tfoot><tr><td><b>Team total</b></td><td class="r">' + inr(rows.reduce((a, r) => a + r.o.rev, 0)) + '</td><td class="r">' + inr(T.disp) + '</td><td class="r">' + inr(rows.reduce((a, r) => a + r.o.net, 0)) + '</td><td></td><td class="r">' + inr(T.comm) + '</td><td class="r">' + inr(T.inc) + '</td><td class="r">' + inr(T.tips) + '</td><td class="r"><b>' + inr(T.comm + T.inc + T.tips) + '</b></td><td class="r"><b>' + inr(rows.reduce((a, r) => a + r.o.salon, 0)) + '</b></td></tr></tfoot></table></div>' +
     '<p class="muted pay-n">Net revenue = service value − customer discounts − disposable cost. Commission is paid <b>by slab</b>: ' + P.slabs.map((s, i) => s.rate + '%' + (s.upTo ? ' up to ' + inrShort(s.upTo) : ' above that')).join(' → ') + '. Reach the monthly target and the employee earns a further <b>' + P.incentive + '%</b> of their net revenue. <button class="link" data-act="csv:Payroll">' + ic('download', 14) + 'Export</button></p>',
-    { sub: isNow ? 'Month to date · updates as services are completed' : 'Final for the month' });
+    { sub: isNow ? 'Month to date · updates as services are completed' : 'Final for the month', fold: true });
 }
 
 function slabLine(o, t) {
@@ -3338,14 +3498,15 @@ function inventoryHTML() {
     '<div class="alertbar ok">' + ic('checkCircle', 22) + '<div><b>All stocked up</b><span>Alerts appear here and as Chrome reminders when a product reaches its reorder level.</span></div></div>';
   const rows = P.map((p, i) => {
     const low = p.stock <= p.reorder, near = !low && p.stock <= p.reorder * 1.5;
+    if (!O.invAll && !low && !near) return '';
     return '<tr class="' + (low ? 'lowrow' : '') + '"><td>' + fld('inv', i, 'name', 'text', p.name, { label: 'Product' }) + '</td><td class="u">' + fld('inv', i, 'unit', 'text', p.unit, { label: 'Unit' }) + '</td><td>' + fld('inv', i, 'stock', 'number', p.stock, { step: 'any', label: 'In stock' }) + '</td><td>' + fld('inv', i, 'reorder', 'number', p.reorder, { label: 'Reorder at' }) + '</td><td>' + fld('inv', i, 'restock', 'number', p.restock, { label: 'Restock quantity' }) + '</td><td>' + fld('inv', i, 'cost', 'number', p.cost, { step: 'any', label: 'Cost per unit' }) + '</td><td>' + fld('inv', i, 'supplier', 'text', p.supplier, { label: 'Supplier' }) + '</td><td>' + fld('inv', i, 'phone', 'text', p.phone, { label: 'Supplier phone' }) + '</td>' +
       '<td class="lv"><span class="chip ' + (low ? 'bad' : near ? 'warn' : 'good') + '">' + (low ? 'Reorder' : near ? 'Getting low' : 'OK') + '</span>' + meter(Math.min(100, p.stock / (p.reorder * 3 || 1) * 100), null, low ? 'bad' : near ? 'warn' : '') + '</td>' +
       '<td class="act"><button class="btn btn-ghost btn-xs" data-act="restock:' + p.id + '">+ ' + p.restock + '</button><button class="ib" data-act="inv-del:' + i + '" aria-label="Remove product">' + ic('trash', 16) + '</button></td></tr>';
   }).join('');
   const log = S.inv.log.slice(0, 10).map(l => { const p = prodOf(l.p); return '<li><span>' + new Date(l.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</span><b>' + esc(p ? p.name : l.p) + '</b><i class="' + (l.d < 0 ? 'neg' : 'pos') + '">' + (l.d > 0 ? '+' : '') + (Math.round(l.d * 10) / 10) + ' ' + esc(p ? p.unit : '') + '</i><small>' + esc(l.n) + '</small></li>'; }).join('');
   const val = P.reduce((a, p) => a + p.stock * p.cost, 0);
-  return banner + '<div class="ap-sum"><div><small>Products</small><b>' + P.length + '</b></div><div><small>Stock value</small><b>' + inr(val) + '</b></div><div><small>Low / out</small><b class="' + (lows.length ? 'warn-t' : 'ok-t') + '">' + lows.length + '</b></div><span class="sp"></span><button class="btn btn-ghost btn-sm" data-act="csv:Inventory">' + ic('download', 16) + 'CSV</button><button class="btn btn-ghost btn-sm" data-act="inv-add">' + ic('plus', 16) + 'Add product</button>' + btnSave('inv') + '</div>' +
-    '<div class="card tw"><table class="tbl ed-t inv-tb"><thead><tr><th>Product</th><th>Unit</th><th>In stock</th><th>Reorder at</th><th>Restock qty</th><th>Cost / unit ₹</th><th>Supplier</th><th>Phone</th><th>Level</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+  return banner + '<div class="ap-sum"><div><small>Products</small><b>' + P.length + '</b></div><div><small>Stock value</small><b>' + inr(val) + '</b></div><div><small>Low / out</small><b class="' + (lows.length ? 'warn-t' : 'ok-t') + '">' + lows.length + '</b></div><span class="sp"></span><button class="btn btn-ghost btn-sm" data-act="csv:Inventory">' + ic('download', 16) + 'CSV</button><button class="btn btn-ghost btn-sm" data-act="inv-all">' + (O.invAll ? 'Only items to watch' : 'All ' + P.length + ' products') + '</button><button class="btn btn-ghost btn-sm" data-act="inv-add">' + ic('plus', 16) + 'Add product</button>' + btnSave('inv') + '</div>' +
+    '<div class="card tw"><table class="tbl ed-t inv-tb"><thead><tr><th>Product</th><th>Unit</th><th>In stock</th><th>Reorder at</th><th>Restock qty</th><th>Cost / unit ₹</th><th>Supplier</th><th>Phone</th><th>Level</th><th></th></tr></thead><tbody>' + (rows.replace(/<tr/g, '<tr').trim() || '<tr><td colspan="10"><div class="empty">Nothing needs attention. Press <b>All ' + P.length + ' products</b> to see everything.</div></td></tr>') + '</tbody></table></div>' +
     '<div class="grid" style="margin-top:16px">' + card('Stock used by a service', '<p class="muted">Each completed service and pre-ordered drink takes its products out of stock automatically. Set the quantities per service in <button class="link" data-act="goset:svc">Settings → Services</button> (Recipe).</p>' +
       '<ul class="ulog">' + (log || '<li class="muted">Nothing used yet today. Move the salon clock forward to see stock drop.</li>') + '</ul>', { sub: 'Latest stock movements', cls: 'c12' }) + '</div>';
 }
@@ -3388,18 +3549,19 @@ function rewardsHTML() {
   const loy = card('Points rules', '<div class="fgrid">' +
     '<label><span>Points per ₹100 spent</span>' + fld('loyalty', 0, 'earnPer100', 'number', L.earnPer100, { step: 0.5 }) + '</label>' +
     '<label><span>1 point is worth (₹)</span>' + fld('loyalty', 0, 'redeemValue', 'number', L.redeemValue, { step: 0.25 }) + '</label>' +
-    '<label><span>Minimum points to redeem</span>' + fld('loyalty', 0, 'minRedeem', 'number', L.minRedeem) + '</label>' +
+    '<label><span>Smallest coin step to redeem</span>' + fld('loyalty', 0, 'minRedeem', 'number', L.minRedeem) + '</label>' +
+    '<label><span>Coins can cover up to (% of bill)</span>' + fld('loyalty', 0, 'maxPct', 'number', L.maxPct == null ? 100 : L.maxPct) + '</label>' +
     '<label class="chk"><span>Also earn points on drinks</span>' + fld('loyalty', 0, 'includeDrinks', 'check', L.includeDrinks) + '</label></div>' +
-    '<p class="insight">' + ic('sparkle', 16) + '<span>Example: a <b>₹1,000</b> bill earns <b>' + Math.floor(1000 / 100 * L.earnPer100) + ' points</b> (worth ' + inr(Math.floor(1000 / 100 * L.earnPer100) * L.redeemValue) + '). Passes multiply the points.</span></p><div class="md-f">' + btnSave('loyalty') + '</div>', { cls: 'c5', sub: 'Customers earn when payment is collected' });
-  const rew = card('Free add-on rewards', '<table class="tbl ed-t"><thead><tr><th>Service</th><th class="r">Points</th><th></th></tr></thead><tbody>' + L.rewards.map((r, i) => '<tr><td>' + fld('rewards', i, 'svc', 'select', r.svc, { opts: svcOpts, label: 'Service' }) + '</td><td class="r">' + fld('rewards', i, 'pts', 'number', r.pts, { label: 'Points' }) + '</td><td><button class="ib" data-act="ed-del:rewards:' + i + '" aria-label="Delete">' + ic('trash', 16) + '</button></td></tr>').join('') + '</tbody></table><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="ed-add:rewards">' + ic('plus', 16) + 'Add reward</button><span class="sp"></span>' + btnSave('rewards') + '</div>', { cls: 'c7', sub: 'Services a customer can claim free using points' });
-  const pas = card('Look Revived Pass', '<div class="tw"><table class="tbl ed-t"><thead><tr><th>Name</th><th class="r">Price ₹</th><th class="r">Days</th><th class="r">Discount %</th><th class="r">Points ×</th><th>Perks (shown to customers)</th><th>On</th><th></th></tr></thead><tbody>' + S.cfg.passes.map((p, i) => '<tr><td>' + fld('passes', i, 'name', 'text', p.name, { label: 'Pass name' }) + '</td><td>' + fld('passes', i, 'price', 'number', p.price, { label: 'Price' }) + '</td><td>' + fld('passes', i, 'days', 'number', p.days, { label: 'Days valid' }) + '</td><td>' + fld('passes', i, 'disc', 'number', p.disc, { label: 'Discount %' }) + '</td><td>' + fld('passes', i, 'mult', 'number', p.mult, { step: 0.5, label: 'Points multiplier' }) + '</td><td>' + fld('passes', i, 'perk', 'text', p.perk, { label: 'Perks' }) + '</td><td>' + fld('passes', i, 'active', 'check', p.active, { label: 'Active' }) + '</td><td><button class="ib" data-act="ed-del:passes:' + i + '" aria-label="Delete">' + ic('trash', 16) + '</button></td></tr>').join('') + '</tbody></table></div><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="ed-add:passes">' + ic('plus', 16) + 'Add pass</button><span class="sp"></span>' + btnSave('passes') + '</div>', { cls: 'c12', sub: 'A paid membership: discount on every service + faster points. Customers add it at checkout or you sell it from the customer list.' });
-  const bun = card('Packages & bundles', '<div class="tw"><table class="tbl ed-t"><thead><tr><th>Name</th><th>Services included</th><th class="r">Separately</th><th class="r">Package price ₹</th><th class="r">Customer saves</th><th>On</th><th></th></tr></thead><tbody>' + S.cfg.bundles.map(bundleRow).join('') + '</tbody></table></div><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="ed-add:bundles">' + ic('plus', 16) + 'Add package</button><span class="sp"></span>' + btnSave('bundles') + '</div>', { cls: 'c12', sub: 'Services sold together at one price. Shown on the customer app under Packages.' });
-  const off = card('Offers', '<div class="tw"><table class="tbl ed-t"><thead><tr><th>Name</th><th>Type</th><th class="r">Value</th><th>Days</th><th>From</th><th>To</th><th class="r">Min spend ₹</th><th>On</th><th></th></tr></thead><tbody>' + S.cfg.offers.map((o, i) => '<tr><td>' + fld('offers', i, 'name', 'text', o.name, { label: 'Offer name' }) + '</td><td>' + fld('offers', i, 'kind', 'select', o.kind, { opts: [['pct', '% off'], ['flat', '₹ off']], label: 'Type' }) + '</td><td>' + fld('offers', i, 'value', 'number', o.value, { label: 'Value' }) + '</td><td><div class="days">' + dayN.map((d, n) => '<label><input type="checkbox" data-sec="offers" data-i="' + i + '" data-k="days" data-t="day" data-d="' + n + '"' + ((o.days.length === 0 || o.days.includes(n)) ? ' checked' : '') + ' aria-label="' + DOWL[n] + '">' + d + '</label>').join('') + '</div></td><td>' + fld('offers', i, 'from', 'time', o.from, { label: 'From' }) + '</td><td>' + fld('offers', i, 'to', 'time', o.to, { label: 'To' }) + '</td><td>' + fld('offers', i, 'min', 'number', o.min, { label: 'Minimum spend' }) + '</td><td>' + fld('offers', i, 'active', 'check', o.active, { label: 'Active' }) + '</td><td><button class="ib" data-act="ed-del:offers:' + i + '" aria-label="Delete">' + ic('trash', 16) + '</button></td></tr>').join('') + '</tbody></table></div><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="ed-add:offers">' + ic('plus', 16) + 'Add offer</button><span class="sp"></span>' + btnSave('offers') + '</div>', { cls: 'c12', sub: 'Applied automatically at booking when the day, time and spend match. Ticking all days = every day.' });
+    '<p class="insight">' + ic('sparkle', 16) + '<span>Example: a <b>₹1,000</b> bill earns <b>' + Math.floor(1000 / 100 * L.earnPer100) + ' points</b> (worth ' + inr(Math.floor(1000 / 100 * L.earnPer100) * L.redeemValue) + '). Passes multiply the points.</span></p><div class="md-f">' + btnSave('loyalty') + '</div>', { cls: 'c5', fold: true, open: true, sub: 'Customers earn when payment is collected' });
+  const rew = card('Free add-on rewards', '<table class="tbl ed-t"><thead><tr><th>Service</th><th class="r">Points</th><th></th></tr></thead><tbody>' + L.rewards.map((r, i) => '<tr><td>' + fld('rewards', i, 'svc', 'select', r.svc, { opts: svcOpts, label: 'Service' }) + '</td><td class="r">' + fld('rewards', i, 'pts', 'number', r.pts, { label: 'Points' }) + '</td><td><button class="ib" data-act="ed-del:rewards:' + i + '" aria-label="Delete">' + ic('trash', 16) + '</button></td></tr>').join('') + '</tbody></table><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="ed-add:rewards">' + ic('plus', 16) + 'Add reward</button><span class="sp"></span>' + btnSave('rewards') + '</div>', { cls: 'c7', fold: true, sub: 'Services a customer can claim free using points' });
+  const pas = card('Look Revived Pass', '<div class="tw"><table class="tbl ed-t"><thead><tr><th>Name</th><th class="r">Price ₹</th><th class="r">Days</th><th class="r">Discount %</th><th class="r">Points ×</th><th>Perks (shown to customers)</th><th>On</th><th></th></tr></thead><tbody>' + S.cfg.passes.map((p, i) => '<tr><td>' + fld('passes', i, 'name', 'text', p.name, { label: 'Pass name' }) + '</td><td>' + fld('passes', i, 'price', 'number', p.price, { label: 'Price' }) + '</td><td>' + fld('passes', i, 'days', 'number', p.days, { label: 'Days valid' }) + '</td><td>' + fld('passes', i, 'disc', 'number', p.disc, { label: 'Discount %' }) + '</td><td>' + fld('passes', i, 'mult', 'number', p.mult, { step: 0.5, label: 'Points multiplier' }) + '</td><td>' + fld('passes', i, 'perk', 'text', p.perk, { label: 'Perks' }) + '</td><td>' + fld('passes', i, 'active', 'check', p.active, { label: 'Active' }) + '</td><td><button class="ib" data-act="ed-del:passes:' + i + '" aria-label="Delete">' + ic('trash', 16) + '</button></td></tr>').join('') + '</tbody></table></div><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="ed-add:passes">' + ic('plus', 16) + 'Add pass</button><span class="sp"></span>' + btnSave('passes') + '</div>', { cls: 'c12', fold: true, sub: 'A paid membership: discount on every service + faster points. Customers add it at checkout or you sell it from the customer list.' });
+  const bun = card('Packages & bundles', '<div class="tw"><table class="tbl ed-t"><thead><tr><th>Name</th><th>Services included</th><th class="r">Separately</th><th class="r">Package price ₹</th><th class="r">Customer saves</th><th>On</th><th></th></tr></thead><tbody>' + S.cfg.bundles.map(bundleRow).join('') + '</tbody></table></div><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="ed-add:bundles">' + ic('plus', 16) + 'Add package</button><span class="sp"></span>' + btnSave('bundles') + '</div>', { cls: 'c12', fold: true, sub: 'Services sold together at one price. Shown on the customer app under Packages.' });
+  const off = card('Offers', '<div class="tw"><table class="tbl ed-t"><thead><tr><th>Name</th><th>Type</th><th class="r">Value</th><th>Days</th><th>From</th><th>To</th><th class="r">Min spend ₹</th><th>On</th><th></th></tr></thead><tbody>' + S.cfg.offers.map((o, i) => '<tr><td>' + fld('offers', i, 'name', 'text', o.name, { label: 'Offer name' }) + '</td><td>' + fld('offers', i, 'kind', 'select', o.kind, { opts: [['pct', '% off'], ['flat', '₹ off']], label: 'Type' }) + '</td><td>' + fld('offers', i, 'value', 'number', o.value, { label: 'Value' }) + '</td><td><div class="days">' + dayN.map((d, n) => '<label><input type="checkbox" data-sec="offers" data-i="' + i + '" data-k="days" data-t="day" data-d="' + n + '"' + ((o.days.length === 0 || o.days.includes(n)) ? ' checked' : '') + ' aria-label="' + DOWL[n] + '">' + d + '</label>').join('') + '</div></td><td>' + fld('offers', i, 'from', 'time', o.from, { label: 'From' }) + '</td><td>' + fld('offers', i, 'to', 'time', o.to, { label: 'To' }) + '</td><td>' + fld('offers', i, 'min', 'number', o.min, { label: 'Minimum spend' }) + '</td><td>' + fld('offers', i, 'active', 'check', o.active, { label: 'Active' }) + '</td><td><button class="ib" data-act="ed-del:offers:' + i + '" aria-label="Delete">' + ic('trash', 16) + '</button></td></tr>').join('') + '</tbody></table></div><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="ed-add:offers">' + ic('plus', 16) + 'Add offer</button><span class="sp"></span>' + btnSave('offers') + '</div>', { cls: 'c12', fold: true, sub: 'Applied automatically at booking when the day, time and spend match. Ticking all days = every day.' });
   const q = O.custQ.trim().toLowerCase();
   let cs = Object.keys(S.customers).map(ph => Object.assign({ ph }, S.customers[ph]));
   if (q) cs = cs.filter(c => (c.name + ' ' + c.ph).toLowerCase().includes(q));
   cs.sort((a, b) => b.pts - a.pts);
-  const cust = card('Customers · ' + cs.length, '<label class="search">' + ic('search', 16) + '<input id="cust-q" type="search" placeholder="Search name or phone" value="' + esc(O.custQ) + '" autocomplete="off"></label><div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr><th>Customer</th><th class="r">Points</th><th>Pass</th><th class="r">Visits</th><th></th></tr></thead><tbody>' + cs.slice(0, 25).map(c => { const p = passOf(c.ph); return '<tr><td><b>' + esc(c.name) + '</b><small>' + fmtPhone(c.ph) + '</small></td><td class="r"><b>' + c.pts + '</b><small>' + inr(c.pts * L.redeemValue) + '</small></td><td>' + (p ? '<span class="chip live">' + ic('crown', 14) + esc(p.def.name.replace('Look Revived Pass · ', '')) + '</span><small>till ' + esc(dayShort(p.until)) + '</small>' : '<span class="muted">—</span>') + '</td><td class="r">' + (c.visits || 0) + '</td><td class="act"><button class="btn btn-ghost btn-xs" data-act="cust:' + c.ph + '">Manage</button></td></tr>'; }).join('') + '</tbody></table></div>' + (cs.length > 25 ? '<p class="muted">Showing top 25 by points — search to find others.</p>' : ''), { cls: 'c12', sub: 'Adjust points or sell a pass' });
+  const cust = card('Customers · ' + cs.length, '<label class="search">' + ic('search', 16) + '<input id="cust-q" type="search" placeholder="Search name or phone" value="' + esc(O.custQ) + '" autocomplete="off"></label><div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr><th>Customer</th><th class="r">Points</th><th>Pass</th><th class="r">Visits</th><th></th></tr></thead><tbody>' + cs.slice(0, 25).map(c => { const p = passOf(c.ph); return '<tr><td><b>' + esc(c.name) + '</b><small>' + fmtPhone(c.ph) + '</small></td><td class="r"><b>' + c.pts + '</b><small>' + inr(c.pts * L.redeemValue) + '</small></td><td>' + (p ? '<span class="chip live">' + ic('crown', 14) + esc(p.def.name.replace('Look Revived Pass · ', '')) + '</span><small>till ' + esc(dayShort(p.until)) + '</small>' : '<span class="muted">—</span>') + '</td><td class="r">' + (c.visits || 0) + '</td><td class="act"><button class="btn btn-ghost btn-xs" data-act="cust:' + c.ph + '">Manage</button></td></tr>'; }).join('') + '</tbody></table></div>' + (cs.length > 25 ? '<p class="muted">Showing top 25 by points — search to find others.</p>' : ''), { cls: 'c12', fold: true, sub: 'Adjust points or sell a pass' });
   return '<div class="grid">' + loy + rew + pas + bun + off + cust + '</div>';
 }
 
@@ -3425,7 +3587,7 @@ function setPay() {
     card('Incentive, tips & discounts', '<div class="fgrid"><label><span>Target incentive (% of net revenue)</span>' + fld('pay', 0, 'incentive', 'number', P.incentive, { step: 0.5 }) + '</label><label><span>Tips that go to employees (%)</span>' + fld('pay', 0, 'tipStaff', 'number', P.tipStaff) + '</label><label class="chk"><span>Customer discounts also reduce the employee\'s base</span>' + fld('pay', 0, 'discShared', 'check', P.discShared) + '</label></div>' +
     '<p class="muted">When an employee reaches their <b>monthly target</b> (set in Targets / Team), they earn the incentive on all their net revenue that month. Tips are split among the employees who did the service in proportion to their service value.</p><div class="md-f">' + btnSave('pay') + '</div>', { cls: 'c7', sub: 'Owner decides every rule' }) +
     card('Try the calculation', '<div class="fgrid"><label><span>Customer pays (₹)</span><input id="ex-a" type="number" value="' + ex.a + '"></label><label><span>Disposable cost (₹)</span><input id="ex-d" type="number" value="' + ex.d + '"></label></div>' +
-    '<div class="split" id="ex-out">' + exOut(sp, P) + '</div>', { cls: 'c12', sub: 'Example: ₹1,000 service, ₹60 disposable → ₹940 is shared between the employee (by slab) and the salon' }) + '</div>';
+    '<div class="split" id="ex-out">' + exOut(sp, P) + '</div>', { cls: 'c12', fold: true, sub: 'Example: ₹1,000 service, ₹60 disposable → ₹940 is shared between the employee (by slab) and the salon' }) + '</div>';
 }
 function exOut(sp, P) {
   return '<div class="sp-r"><span>Customer pays</span><b>' + inr(sp.amount) + '</b></div><div class="sp-r"><span>− Disposable cost</span><b>−' + inr(sp.disp) + '</b></div><div class="sp-r"><span>= Revenue to share</span><b>' + inr(sp.net) + '</b></div>' +
@@ -3453,8 +3615,8 @@ function setSheet() {
     '<div class="fgrid"><label class="wide"><span>Web-app URL</span>' + fld('sheet', 0, 'url', 'text', sh.url, { ph: 'https://script.google.com/macros/s/…/exec' }) + '</label><label><span>Secret word</span>' + fld('sheet', 0, 'key', 'text', sh.key, { ph: 'same as in the script' }) + '</label><label class="chk"><span>Send every new invoice automatically</span>' + fld('sheet', 0, 'auto', 'check', sh.auto) + '</label></div>' +
     '<div class="md-f wrap">' + btnSave('sheet', 'Save') + '<button class="btn btn-ghost btn-sm" data-act="sheet-test">Test</button><button class="btn btn-primary btn-sm" data-act="sheet-sync">' + ic('sheet', 16) + 'Sync all tabs now</button></div>' +
     (sh.status ? '<p class="insight">' + ic('info', 16) + '<span>' + esc(sh.status) + (sh.last ? ' · ' + esc(sh.last) : '') + '<br><small>Google does not confirm back to the browser — check your sheet for the new tabs.</small></span></p>' : ''), { cls: 'c7', sub: 'Each kind of data goes to its own tab: ' + tabs.join(', ') }) +
-    card('Apps Script', '<textarea class="code" readonly rows="14" id="apps-script">' + esc(APPS_SCRIPT) + '</textarea><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="copy-script">Copy script</button></div>', { cls: 'c5', sub: 'Paste into your sheet. Change CHANGE-ME to your secret word.' }) +
-    card('Export without connecting', '<p class="muted">Download any tab as a CSV and import it into Google Sheets (File → Import).</p><div class="exp">' + tabs.map(t => '<button class="btn btn-ghost btn-sm" data-act="csv:' + t + '">' + ic('download', 14) + t + '</button>').join('') + '</div>', { cls: 'c7' }) +
+    card('Apps Script', '<textarea class="code" readonly rows="14" id="apps-script">' + esc(APPS_SCRIPT) + '</textarea><div class="md-f"><button class="btn btn-ghost btn-sm" data-act="copy-script">Copy script</button></div>', { cls: 'c5', fold: true, sub: 'Paste into your sheet. Change CHANGE-ME to your secret word.' }) +
+    card('Export without connecting', '<p class="muted">Download any tab as a CSV and import it into Google Sheets (File → Import).</p><div class="exp">' + tabs.map(t => '<button class="btn btn-ghost btn-sm" data-act="csv:' + t + '">' + ic('download', 14) + t + '</button>').join('') + '</div>', { cls: 'c7', fold: true }) +
     card('Chrome reminders', '<p class="muted">Get a browser notification when an appointment is about to start, when a booking is auto-cancelled and when stock runs low. Reminders appear while Look Revived is open in Chrome.</p><p>Status: <span class="chip ' + (S.cfg.notifOn ? 'good' : perm === 'denied' ? 'bad' : 'neutral') + '">' + (S.cfg.notifOn ? 'On' : perm === 'denied' ? 'Blocked in browser settings' : perm === 'unsupported' ? 'Not supported' : 'Off') + '</span></p><div class="md-f">' + (S.cfg.notifOn ? '<button class="btn btn-ghost btn-sm" data-act="notif-test">Send a test</button>' : '<button class="btn btn-primary btn-sm" data-act="notif-on">' + ic('bell', 16) + 'Turn on notifications</button>') + '</div><p class="muted"><small>Reminders when the browser is closed need a server and push messages — that comes with the live version.</small></p>', { cls: 'c5' }) + '</div>';
 }
 
@@ -3489,6 +3651,7 @@ function owner2Click(e) {
     }
     case 'bn-rm': { readAll(); const p = v.split(':'); const b = S.cfg.bundles[+p[0]]; b.svc = b.svc.filter(id => id !== p[1]); save(); renderOwner(); break; }
     case 'inv-add': readAll(); S.inv.products.push({ id: 'p_' + Date.now(), name: 'New product', unit: 'pcs', cost: 0, stock: 0, reorder: 10, restock: 50, supplier: '', phone: '' }); save(); renderOwner(); break;
+    case 'inv-all': readAll(); O.invAll = !O.invAll; renderOwner(); break;
     case 'inv-del': readAll(); S.inv.products.splice(+v, 1); save(); renderOwner(); break;
     case 'restock': readAll(); restock(v); toast('Restocked ' + prodOf(v).name, 'box'); renderOwner(); break;
     case 'invscope': O.invScope = v; O.invLimit = 40; renderOwner(); break;
@@ -3572,7 +3735,7 @@ function navigate(mode, tab, silent) {
 }
 function route() {
   const m = (location.hash || '').match(/^#\/owner(?:\/(\w+))?/);
-  if (m) { UI.mode = 'owner'; if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; if (O.tab === 'appointments') UI.unread = 0; }
+  if (m) { UI.mode = 'owner'; if (m[1] && (m[1] === 'more' || OTABS.some(t => t[0] === m[1]))) O.tab = m[1]; if (O.tab === 'appointments') UI.unread = 0; }
   else UI.mode = 'customer';
 }
 function renderAll(opts) {
@@ -3607,6 +3770,11 @@ document.addEventListener('keydown', e => {
   else if (O.drawer) { O.drawer = null; document.body.classList.remove('lock'); renderOwner(); }
   else if (C.acct) { C.acct = false; renderCustomer(); }
 });
+document.addEventListener('toggle', e => {          // remember which folds are open; redraw charts when insights open
+  const d = e.target; if (!d || !d.classList) return;
+  if (d.classList.contains('more-ins')) { O.insOpen = d.open; if (d.open) drawCharts(); }
+  else if (d.getAttribute && d.getAttribute('data-ft')) O.open[d.getAttribute('data-ft')] = d.open;
+}, true);
 window.addEventListener('hashchange', () => { route(); renderAll({ top: true }); });
 let rz = null;
 window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (UI.mode === 'owner') drawCharts(); }, 140); });
@@ -3627,7 +3795,7 @@ function toolAction(a) {
   }
   if (p[0] === 'reset') {
     resetDemo(); UI.newIds.clear(); UI.mine.clear(); UI.unread = 0; UI.tools = false; O.modal = null;
-    Object.assign(O, { scope: 'today', q: '', status: 'all', limit: 40, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } });
+    Object.assign(O, { scope: 'today', q: '', status: 'all', limit: 15, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } });
     cReset(false); toast('Demo data reset', 'refresh'); renderAll({ top: true });
   }
 }

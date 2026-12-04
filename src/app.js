@@ -40,7 +40,7 @@ function navigate(mode, tab, silent) {
 }
 function route() {
   const m = (location.hash || '').match(/^#\/owner(?:\/(\w+))?/);
-  if (m) { UI.mode = 'owner'; if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; if (O.tab === 'appointments') UI.unread = 0; }
+  if (m) { UI.mode = 'owner'; if (m[1] && (m[1] === 'more' || OTABS.some(t => t[0] === m[1]))) O.tab = m[1]; if (O.tab === 'appointments') UI.unread = 0; }
   else UI.mode = 'customer';
 }
 function renderAll(opts) {
@@ -75,6 +75,11 @@ document.addEventListener('keydown', e => {
   else if (O.drawer) { O.drawer = null; document.body.classList.remove('lock'); renderOwner(); }
   else if (C.acct) { C.acct = false; renderCustomer(); }
 });
+document.addEventListener('toggle', e => {          // remember which folds are open; redraw charts when insights open
+  const d = e.target; if (!d || !d.classList) return;
+  if (d.classList.contains('more-ins')) { O.insOpen = d.open; if (d.open) drawCharts(); }
+  else if (d.getAttribute && d.getAttribute('data-ft')) O.open[d.getAttribute('data-ft')] = d.open;
+}, true);
 window.addEventListener('hashchange', () => { route(); renderAll({ top: true }); });
 let rz = null;
 window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (UI.mode === 'owner') drawCharts(); }, 140); });
@@ -95,7 +100,7 @@ function toolAction(a) {
   }
   if (p[0] === 'reset') {
     resetDemo(); UI.newIds.clear(); UI.mine.clear(); UI.unread = 0; UI.tools = false; O.modal = null;
-    Object.assign(O, { scope: 'today', q: '', status: 'all', limit: 40, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } });
+    Object.assign(O, { scope: 'today', q: '', status: 'all', limit: 15, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } });
     cReset(false); toast('Demo data reset', 'refresh'); renderAll({ top: true });
   }
 }
