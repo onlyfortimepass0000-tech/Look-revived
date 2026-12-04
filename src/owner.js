@@ -1,460 +1,356 @@
 /* =====================================================================
-   OWNER DASHBOARD · Overview · Appointments · Team · Targets & projection
+   OWNER · Today · Calendar · Insights · Settings
+   Live data comes from the server (polled every few seconds). "Sample view"
+   swaps in clearly-labelled fake data so the dashboard can be shown fully
+   populated — it never touches the live database.
    ===================================================================== */
+const O = {
+  tab: 'today', authed: false, pin: S.pin, checking: false, loginErr: '',
+  live: new Map(), cfg: null, since: 0, cfgv: -1, seen: new Set(), firstLoad: true,
+  sample: false, sdata: null,
+  calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
+};
+const OTABS = [['today', 'Today', 'home'], ['cal', 'Calendar', 'cal'], ['insights', 'Insights', 'chart'], ['settings', 'Settings', 'gear']];
 
-const O = { tab: 'overview', scope: 'today', q: '', status: 'all', limit: 15, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } };
-const OPRIMARY = ['overview', 'appointments', 'team', 'inventory'];
-const OTABS = [['overview', 'Overview', 'grid'], ['appointments', 'Bookings', 'list'], ['team', 'Team', 'users'], ['inventory', 'Stock', 'box'], ['billing', 'Billing', 'receipt'], ['rewards', 'Rewards', 'gift'], ['targets', 'Targets', 'target'], ['settings', 'Settings', 'sliders']];
+/* ---------- data access (live or sample) ---------- */
+const oCfg = () => O.sample ? O.sdata.cfg : (O.cfg || DEFAULTS);
+const oAll = () => Array.from((O.sample ? O.sdata.map : O.live).values());
+const oStaff = id => (oCfg().staff.find(s => s.id === id) || {}).name || '';
+function oOn(date) { return oAll().filter(b => b.date === date); }
+function oSortT(a, b) { return a.start - b.start || a.created - b.created; }
 
-const TONE_ICON = { ahead: 'trendUp', on: 'checkCircle', warn: 'alert', bad: 'trendDown' };
-function toneOf(ratio, lowerBetter) {
-  if (lowerBetter) return ratio <= 1 ? 'ahead' : ratio <= 1.3 ? 'warn' : 'bad';
-  return ratio >= 1 ? 'ahead' : ratio >= 0.94 ? 'on' : ratio >= 0.85 ? 'warn' : 'bad';
+/* ---------- polling ---------- */
+let pollT = null;
+async function oPoll() {
+  if (O.sample || !O.authed || document.hidden) return;
+  try {
+    const d = await api('/api/owner/state?since=' + Math.max(0, O.since - 1) + '&cfgv=' + O.cfgv, { pin: O.pin });
+    if (d.cfg) { O.cfg = d.cfg; O.cfgv = d.cfgv; }
+    const fresh = [];
+    d.bookings.forEach(b => {
+      if (b.updated > O.since) O.since = b.updated;
+      if (b.status === 'new' && !O.seen.has(b.id)) fresh.push(b);
+      O.seen.add(b.id); O.live.set(b.id, b);
+    });
+    const changed = d.bookings.length || d.cfg;
+    if (fresh.length && !O.firstLoad) oAlert(fresh);
+    O.firstLoad = false;
+    oUpdatePending();
+    if (changed && UI.view === 'owner' && !O.modal && !oEditing()) renderOwner();
+    else if (UI.view === 'owner') oUpdateBadges();
+  } catch (e) {
+    if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (UI.view === 'owner') renderOwner(); }
+    else oUpdateBadges();
+  }
 }
-const TONE_LABEL = { ahead: 'Ahead', on: 'On track', warn: 'Slightly behind', bad: 'Behind' };
-function toneChip(t, label) { return '<span class="chip ' + (t === 'ahead' || t === 'on' ? 'good' : t) + '">' + ic(TONE_ICON[t], 14) + (label || TONE_LABEL[t]) + '</span>'; }
-function fmtPhone(p) { return '+91 ' + p.slice(0, 5) + ' ' + p.slice(5); }
-function greeting() { return S.clock < 720 ? 'Good morning' : S.clock < 1020 ? 'Good afternoon' : 'Good evening'; }
+function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && O.tab === 'settings'; }
+function oStartPolling() { clearInterval(pollT); pollT = setInterval(oPoll, 3000); }
+function oUpdatePending() {
+  O.pending = oAll().filter(b => b.status === 'new').length;
+  document.title = (O.pending && UI.view === 'owner' ? '(' + O.pending + ') New inquiry · ' : '') + (S.cfg ? S.cfg.salon.name : 'Look Revived');
+}
+function oUpdateBadges() {
+  const dot = $('#net'); if (dot) dot.className = 'net ' + (S.net === 'ok' ? 'ok' : 'down');
+  const nb = $('#nav-badge'); if (nb) { nb.textContent = O.pending; nb.hidden = !O.pending; }
+}
+
+/* ---------- alerts for a new inquiry ---------- */
+let actx = null;
+function oUnlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { /* no audio */ } }
+function oChime() {
+  try {
+    if (!actx) return; const t0 = actx.currentTime;
+    [[880, 0], [1175, 0.16], [1480, 0.32]].forEach(p => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = p[0]; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t0 + p[1]); g.gain.exponentialRampToValueAtTime(0.18, t0 + p[1] + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + p[1] + 0.3); o.start(t0 + p[1]); o.stop(t0 + p[1] + 0.32); });
+  } catch (e) { /* ignore */ }
+}
+function oAlert(list) {
+  oChime(); try { if (navigator.vibrate) navigator.vibrate([120, 80, 120]); } catch (e) { /* ignore */ }
+  list.forEach(b => {
+    toast('New inquiry · ' + b.name + ' · ' + relDay(b.date) + ' ' + fmtTime(b.start) + ' · ' + inr(b.total), 'inquiry', 9000, { act: 'o-open-req', arg: b.id, label: 'View' });
+    try { if (window.Notification && Notification.permission === 'granted') new Notification('New inquiry — ' + b.name, { body: relDay(b.date) + ' ' + fmtTime(b.start) + ' · ' + itemsText(b), tag: b.id }); } catch (e) { /* ignore */ }
+  });
+}
+
+/* ---------- login ---------- */
+function renderLogin() {
+  $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic">' + ic('user', 26) + '</div><h1>Owner sign-in</h1><p class="muted">Enter your 4-digit PIN to see bookings.</p>' +
+    '<input id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="4-digit PIN">' +
+    (O.loginErr ? '<div class="alert bad">' + esc(O.loginErr) + '</div>' : '') +
+    '<button class="btn btn-primary btn-lg btn-block" data-act="o-login">' + (O.checking ? 'Checking…' : 'Open dashboard') + '</button>' +
+    '<p class="fine">Demo PIN is <b>1234</b>. You can change it in Settings.</p>' +
+    '<button class="linkb" data-act="o-sample-login">Or preview with sample data</button></section></div>';
+  const p = $('#pin'); if (p) p.focus({ preventScroll: true });
+}
+async function oLogin() {
+  const pin = ($('#pin') || {}).value || ''; if (pin.length !== 4) { O.loginErr = 'Enter the 4-digit PIN.'; renderLogin(); return; }
+  oUnlockAudio(); O.checking = true; O.loginErr = ''; renderLogin();
+  try {
+    O.pin = pin; O.since = 0; O.cfgv = -1; O.live = new Map(); O.firstLoad = true;
+    const d = await api('/api/owner/state?since=0&cfgv=-1', { pin });
+    O.authed = true; O.checking = false; lsSet('lr.pin', pin); S.pin = pin;
+    O.cfg = d.cfg; O.cfgv = d.cfgv; d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
+    O.firstLoad = false; oUpdatePending(); oStartPolling(); renderOwner();
+  } catch (e) { O.checking = false; O.authed = false; O.loginErr = e.status === 401 ? 'That PIN is not right.' : e.message; renderLogin(); }
+}
 
 /* ---------- shell ---------- */
-function renderOwner(opts) {
-  opts = opts || {};
-  const root = $('#view'), sy = window.scrollY, p = projection();
-  let content;
-  if (O.tab === 'overview') content = ovHTML(p);
-  else if (O.tab === 'appointments') content = apHTML();
-  else if (O.tab === 'team') content = teamHTML(p);
-  else if (O.tab === 'inventory') content = inventoryHTML();
-  else if (O.tab === 'billing') content = billingHTML();
-  else if (O.tab === 'rewards') content = rewardsHTML();
-  else if (O.tab === 'settings') content = settingsHTML();
-  else if (O.tab === 'more') content = moreHTML();
-  else content = targetsHTML(p);
-  const titles = {
-    overview: [greeting() + ', owner', 'Here is how ' + SALON.name + ' is doing · ' + dayLong(S.today)],
-    appointments: ['Bookings', 'Everyone who booked — when, with whom, and what has been collected'],
-    team: ['Team performance', 'Work done by each employee this month against their monthly target'],
-    targets: ['Targets & projection', 'Where the business stands against the targets you set'],
-    more: ['More', 'Billing, rewards, targets and settings'],
-    inventory: ['Inventory', 'Products, stock used by each service and low-stock alerts'],
-    billing: ['Billing & invoices', 'Every invoice number, GST and payment — export to your Google Sheet'],
-    rewards: ['Rewards, passes & offers', 'What customers earn and redeem — every rule is yours to edit'],
-    settings: ['Settings', 'You control every rule: prices, costs, commission slabs, policies and integrations']
-  }[O.tab];
-  const moreOn = O.tab === 'more' || !OPRIMARY.includes(O.tab);
-  const nav = OTABS.map(t => '<button class="ni' + (OPRIMARY.includes(t[0]) ? '' : ' sec') + (O.tab === t[0] ? ' on' : '') + '" data-act="tab:' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 22) + '<span>' + t[1] + '</span>' +
-    (t[0] === 'appointments' && UI.unread ? '<em class="bdg">' + UI.unread + '</em>' : '') + '</button>').join('') +
-    '<button class="ni more-btn' + (moreOn ? ' on' : '') + '" data-act="tab:more" aria-current="' + moreOn + '">' + ic('more', 22) + '<span>More</span></button>';
-  root.innerHTML = '<div class="own"><nav class="own-nav" aria-label="Owner sections"><div class="own-brand"><span class="mono">LR</span><div><b>' + SALON.name + '</b><small>Owner dashboard</small></div></div>' + nav +
-    '<div class="own-clock">' + ic('clock', 16) + '<div><small>Demo time</small><b>' + fmtTime(S.clock) + '</b></div></div></nav>' +
-    '<section class="own-main"><header class="own-head"><div><h1>' + esc(titles[0]) + '</h1><p>' + esc(titles[1]) + '</p></div>' +
-    '<div class="own-act"><button class="btn btn-ghost btn-sm" data-act="sim">' + ic('plus', 16) + 'Simulate a booking</button></div></header>' + content + '</section></div>' +
-    (O.drawer ? drawerHTML() : '') + modalHTML();
-  drawCharts();
-  if (opts.top) window.scrollTo({ top: 0, behavior: 'auto' }); else window.scrollTo({ top: sy, behavior: 'auto' });
+function renderOwner() {
+  if (!O.authed && !O.sample) { renderLogin(); return; }
+  const cfg = oCfg();
+  const nav = '<nav class="onav" aria-label="Owner sections">' + OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="o-tab" data-arg="' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 20) + '<span>' + t[1] + '</span>' + (t[0] === 'today' && O.pending ? '<em class="nb" id="nav-badge">' + O.pending + '</em>' : '') + '</button>').join('') + '</nav>';
+  const body = O.tab === 'today' ? todayHTML() : O.tab === 'cal' ? calHTML() : O.tab === 'insights' ? insightsHTML() : settingsHTML();
+  $('#view').innerHTML = '<div class="shell o-shell">' + (O.sample ? '<div class="sample-bar">' + ic('eye', 16) + '<span><b>Sample view</b> — made-up data to show how the dashboard looks. Nothing here is real.</span><button class="btn btn-ghost btn-xs" data-act="o-sample-off">Back to live</button></div>' : '') +
+    '<div class="o-head"><div><h1>' + esc(cfg.salon.name) + '</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + (O.sample ? 'Sample data' : S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' +
+    '<div class="o-head-r">' + (O.sample ? '' : '<button class="btn btn-ghost btn-sm" data-act="o-sample-on">' + ic('eye', 16) + '<span class="hide-s"> Sample view</span></button>') +
+    (window.Notification && Notification.permission === 'default' && !O.sample ? '<button class="btn btn-ghost btn-sm" data-act="o-notify">' + ic('bell', 16) + '<span class="hide-s"> Alerts</span></button>' : '') + '</div></div>' +
+    nav + '<div class="o-body">' + body + '</div></div><div id="modal-host">' + modalHTML() + '</div>';
+  if (O.tab === 'cal') { const a = $('.dstrip .on'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 }
 
-O.open = {};
-function card(title, body, o) {
-  o = o || {};
-  if (o.fold) return '<details class="card cd fold ' + (o.cls || '') + '" data-ft="' + esc(title) + '"' + (o.open || O.open[title] ? ' open' : '') + '><summary><span><b>' + title + '</b>' + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</span>' + ic('chevD', 18) + '</summary><div class="fold-b">' + body + '</div></details>';
-  return '<section class="card cd ' + (o.cls || '') + '"><header class="cd-h"><div><h2>' + title + '</h2>' + (o.sub ? '<p>' + o.sub + '</p>' : '') + '</div>' + (o.right || '') + '</header>' + body + '</section>';
+/* ---------- Today ---------- */
+function kpi(label, val, sub, hot) { return '<div class="kpi' + (hot ? ' hot' : '') + '"><small>' + label + '</small><b>' + val + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
+function freeStaff(b) { const busy = oAll().filter(x => x.id !== b.id && x.status === 'confirmed' && x.date === b.date && x.start < b.start + b.dur && x.start + x.dur > b.start).map(x => x.staff); return oCfg().staff.filter(s => !busy.includes(s.id)); }
+function ago(ms) { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
+function reqCard(b) {
+  const free = freeStaff(b), sel = O.pick[b.id] !== undefined ? O.pick[b.id] : ((b.pref && free.some(s => s.id === b.pref)) ? b.pref : (free[0] || {}).id || '');
+  const extras = [b.pref ? 'Prefers ' + esc(oStaff(b.pref)) : '', (b.drinks || []).length ? 'Drink: ' + esc(b.drinks.join(', ')) : '', b.note ? '“' + esc(b.note) + '”' : ''].filter(Boolean);
+  return '<article class="rq" id="rq-' + esc(b.id) + '"><div class="rq-top"><b>' + esc(b.name) + '</b><span class="ago">' + ago(b.created) + '</span></div>' +
+    '<div class="rq-when">' + ic('cal', 16) + ' <b>' + relDay(b.date) + ' · ' + fmtTime(b.start) + '</b><small>' + dur(b.dur) + ' · ' + inr(b.total) + '</small></div>' +
+    '<p class="rq-items">' + esc(itemsText(b)) + '</p>' + (extras.length ? '<p class="rq-x">' + extras.join(' · ') + '</p>' : '') +
+    '<div class="rq-contact"><a href="tel:+91' + esc(b.phone) + '">' + ic('phone', 15) + ' ' + esc(b.phone) + '</a></div>' +
+    '<div class="rq-act"><label class="sel"><span>Stylist</span><select data-act="o-pick" data-arg="' + esc(b.id) + '">' + oCfg().staff.map(s => '<option value="' + esc(s.id) + '"' + (s.id === sel ? ' selected' : '') + (free.some(f => f.id === s.id) ? '' : ' disabled') + '>' + esc(s.name) + (free.some(f => f.id === s.id) ? '' : ' (busy)') + '</option>').join('') + '</select></label>' +
+    '<button class="btn btn-primary" data-act="o-confirm" data-arg="' + esc(b.id) + '">' + ic('check', 16) + ' Confirm</button><button class="btn btn-ghost danger" data-act="o-decline" data-arg="' + esc(b.id) + '">Decline</button></div></article>';
 }
-function deltaChip(cur, prev, mode, label) {
-  if (!prev) return '';
-  const d = mode === 'pp' ? cur - prev : (cur - prev) / prev * 100;
-  const up = d >= 0, cls = Math.abs(d) < 0.5 ? 'flat' : up ? 'up' : 'down';
-  return '<span class="dl ' + cls + '">' + ic(up ? 'trendUp' : 'trendDown', 13) + (up ? '+' : '') + (Math.round(d * 10) / 10) + (mode === 'pp' ? ' pts' : '%') + ' <i>vs ' + label + '</i></span>';
+function schRow(b) {
+  const done = b.status === 'done', conf = b.status === 'confirmed';
+  return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
+    '<p>' + esc(itemsText(b)) + '</p><small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) : inr(b.total)) + '</small>' +
+    '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
+    (conf || done ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
+    '<a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div></div></article>';
 }
-function kpi(label, value, sub, extra) { return '<div class="kpi"><div class="kpi-l">' + label + '</div><div class="kpi-v">' + value + '</div><div class="kpi-s">' + sub + '</div>' + (extra || '') + '</div>'; }
-
-/* =====================================================================
-   OVERVIEW
-   ===================================================================== */
-function ovParts(p) {
-  const A = agg(), ms = p.ms, lm = monthStats(addMonths(p.ym, -1)), lmLabel = MON[+addMonths(p.ym, -1).slice(5, 7) - 1];
-  const pct = p.target ? p.rev / p.target * 100 : 0;
-  const tone = p.status;
-
-  /* hero */
-  const hero = '<section class="card hero-t"><div class="ht-top"><div><p class="eyebrow">' + monthName(p.ym) + ' revenue · month to date</p><div class="hero-fig">' + inr(p.rev) + '</div>' +
-    '<p class="ht-sub">of <b>' + inr(p.target) + '</b> target · <b>' + pctStr(pct, 1) + '</b> achieved · ' + plural(p.D - p.dayNum, 'day') + ' left after today</p></div>' +
-    '<div class="ht-status ' + tone + '">' + ic(TONE_ICON[tone] || 'checkCircle', 22) + '<div><b>' + p.label + '</b><small>Projected ' + inr(p.projected) + ' · ' + pctStr(p.projPct, 0) + ' of target</small></div></div></div>' +
-    '<div class="hmeter" role="img" aria-label="' + pctStr(pct) + ' of target collected"><span class="hm-proj" style="width:' + clamp(p.projected / p.target * 100, 0, 100) + '%"></span><span class="hm-fill" style="width:' + clamp(pct, 0, 100) + '%"></span><span class="hm-tick" style="left:' + clamp(p.elapsed * 100, 0, 100) + '%"></span></div>' +
-    '<div class="hm-legend"><span><i class="sw act"></i>Revenue so far</span><span><i class="sw proj"></i>Projected month-end</span><span><i class="sw tick"></i>Where you should be today (' + inrShort(p.pace) + ')</span></div>' +
-    '<div class="ht-grid"><div><small>Gap to target</small><b>' + inr(p.gap) + '</b></div><div><small>Needed per day from here</small><b>' + inrShort(p.need) + '</b><em>vs ' + inrShort(p.avg14) + ' recent avg</em></div>' +
-    '<div><small>Projected month-end</small><b>' + inr(p.projected) + '</b><em>' + (p.projected >= p.target ? '+' + inrShort(p.projected - p.target) + ' over' : inrShort(p.target - p.projected) + ' short') + '</em></div>' +
-    '<div><small>Booked ahead (rest of month)</small><b>' + inrShort(p.pipeFuture + p.pipeToday) + '</b><em>already confirmed</em></div></div></section>';
-
-  /* today */
-  const tb = bookingsOn(S.today).filter(b => b.status !== 'cancelled');
-  let done = 0, inSvc = 0, upc = 0, collected = 0, pending = 0, toCome = 0;
-  tb.forEach(b => {
-    const st = statusOf(b);
-    if (st === 'completed') { done++; if (b.pay.status === 'paid') collected += b.total; else pending += b.total; }
-    else if (st === 'inservice') { inSvc++; toCome += b.total; } else if (st === 'upcoming') { upc++; toCome += b.total; }
-  });
-  const series = f => { const o = []; for (let i = 13; i >= 0; i--) o.push(f(A.get(addDays(S.today, -i)))); return o; };
-  const kpis = '<div class="kpis">' +
-    kpi('Today’s appointments', tb.length, done + ' done · ' + inSvc + ' in chair · ' + upc + ' to come', '<div class="kpi-sp">' + sparkline(series(o => o.appts + o.pipeN)) + '</div>') +
-    kpi('Collected today', inr(collected), (pending ? '<b class="warn-t">' + inr(pending) + ' to collect at desk</b> · ' : '') + inrShort(toCome) + ' still to come', '<div class="kpi-sp">' + sparkline(series(o => o.coll)) + '</div>') +
-    kpi('Average ticket', inr(ms.avgTicket), 'Target ' + inr(S.targets.ticket), deltaChip(ms.avgTicket, lm.avgTicket, 'pct', lmLabel)) +
-    kpi('Chair utilisation', pctStr(ms.util, 0), 'Target ' + S.targets.util + '% of staff hours', deltaChip(ms.util, lm.util, 'pp', lmLabel)) +
-    kpi('Repeat clients', pctStr(ms.repeatPct, 0), ms.newN + ' new clients this month', deltaChip(ms.repeatPct, lm.repeatPct, 'pp', lmLabel)) +
-    kpi('Drink pre-orders', ms.bevN, pctStr(ms.bevAttach, 0) + ' of visits · ' + inr(ms.bevRev), deltaChip(ms.bevAttach, lm.bevAttach, 'pp', lmLabel)) + '</div>';
-
-  /* charts */
-  const cumCard = card('Revenue vs target path', chartSlot('cum', { type: 'cum', p }) +
-    '<div class="legend lg"><span><i class="ln act"></i>Actual</span><span><i class="ln proj"></i>Projected</span><span><i class="ln tgt"></i>Target pace</span></div>' + tableView(p),
-    { sub: 'Cumulative this month · projection = confirmed bookings + same-weekday averages of the last 4 weeks', cls: 'c7' });
-  const dailyCard = card('Daily revenue', chartSlot('daily', { type: 'daily', p }) +
-    '<div class="legend lg"><span><i class="sw bar-act"></i>Completed</span><span><i class="sw bar-pipe"></i>Booked ahead</span></div>', { sub: monthName(p.ym) + ' · hover a day for details', cls: 'c5' });
-
-  /* live floor + up next */
-  const fl = floorNow(), cnt = st => fl.filter(x => x.state === st).length;
-  const floorCardHTML = card('Right now', '<div class="fl-sum"><span class="chip live">' + ic('bolt', 14) + cnt('busy') + ' with clients</span><span class="chip good">' + ic('check', 14) + cnt('free') + ' free</span><span class="chip neutral">' + ic('coffee', 14) + cnt('break') + ' on break</span></div><details class="tv" data-ft="floor"' + (O.open.floor ? ' open' : '') + '><summary>See who is where</summary><div class="ofloor">' + ownerFloor() + '</div></details>', { sub: 'Demo time ' + fmtTime(S.clock), cls: 'c5' });
-  const next = S.bookings.filter(b => b.status !== 'cancelled' && (statusOf(b) === 'upcoming' || statusOf(b) === 'inservice')).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).slice(0, 4);
-  const nextHTML = next.length ? '<ul class="upnext">' + next.map(b => '<li><div class="un-t"><b>' + fmtTime(b.start) + '</b><small>' + relDay(b.date) + '</small></div><div class="un-b"><b>' + esc(b.customer.name) + (b.customer.isNew ? ' <span class="badge">New</span>' : '') + '</b><span>' +
-    b.items.map(i => esc(SVC[i.svc].name) + ' · ' + esc(firstName(STF[i.staff].name))).join(' + ') + '</span></div><div class="un-r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<span title="' + esc(bevText(b.bev)) + '">' + ic('cup', 14) + '</span>' : '') + '</div></li>').join('') + '</ul>' : '<p class="muted">No upcoming appointments.</p>';
-  const nextCard = card('Up next', nextHTML, { sub: 'Next appointments across the salon', cls: 'c7', right: '<button class="link" data-act="tab:appointments">All bookings ' + ic('arrowR', 14) + '</button>' });
-
-  /* service mix */
-  const cats = CATS.map(c => ({ label: c.name, value: ms.cat[c.id] || 0, sub: pctStr((ms.cat[c.id] || 0) / Math.max(1, ms.svcRev) * 100, 0) + ' of service revenue' })).sort((a, b) => b.value - a.value);
-  const top = Object.keys(ms.svcCount).map(id => ({ label: SVC[id].name, value: ms.svcCount[id], sub: inr(ms.svcRevBy[id]) + ' revenue' })).sort((a, b) => b.value - a.value).slice(0, 5);
-  const mixCard = card('Where revenue comes from', '<h3 class="mini">By category</h3>' + hbars(cats, inrShort) + '<h3 class="mini">Most booked services</h3>' + hbars(top, v => v + '×'), { sub: monthName(p.ym) + ' · completed services', cls: 'c5' });
-
-  /* busiest hours */
-  const hc = hourCounts();
-  let pk = { v: -1, d: 0, h: 0 }, quiet = { v: 1e9, d: 0 };
-  hc.forEach((row, dw) => { row.forEach((v, i) => { if (v > pk.v) pk = { v, d: dw, h: i + 10 }; }); if (dw >= 1 && dw <= 4) { const m = (row[0] + row[1] + row[2]) / 3; if (m < quiet.v) quiet = { v: m, d: dw }; } });
-  const heatCard = card('Busiest hours', heatmap(hc) + '<div class="heat-leg"><span>Quiet</span><i></i><span>Busy</span></div>' +
-    '<p class="insight">' + ic('bolt', 16) + '<span><b>Peak:</b> ' + DOWL[pk.d] + 's around ' + fmtTime(pk.h * 60) + ' (~' + (Math.round(pk.v * 10) / 10) + ' starts/hour). <b>Quietest:</b> ' + DOWL[quiet.d] + ' mornings — a good window for a morning-only offer.</span></p>',
-    { sub: 'Average appointments starting each hour · last 4 weeks', cls: 'c7' });
-
-  /* money collected + pantry */
-  const mm = { upi: 0, card: 0, cash: 0 }; let pendAll = 0, pendN = 0;
-  S.bookings.forEach(b => { if (b.date.slice(0, 7) !== p.ym || statusOf(b) !== 'completed') return; if (b.pay.status === 'paid') mm[b.pay.method] = (mm[b.pay.method] || 0) + b.total; else { pendAll += b.total; pendN++; } });
-  const tot = mm.upi + mm.card + mm.cash || 1;
-  const mlist = [['upi', 'UPI'], ['card', 'Card'], ['cash', 'Cash']];
-  const moneyCard = card('Money collected', '<div class="mc-wrap"><div class="mc-top"><div><b class="mc-v">' + inr(ms.coll) + '</b><small>collected this month</small></div>' + (pendAll ? '<div class="mc-p"><b>' + inr(pendAll) + '</b><small>' + plural(pendN, 'bill') + ' pending at the desk</small></div>' : '<div class="mc-p ok"><b>All clear</b><small>nothing pending</small></div>') + '</div>' +
-    '<div class="mc-m"><div class="segbar" role="img" aria-label="Payment methods">' + mlist.map((m, i) => '<span class="s' + (i + 1) + '" style="width:' + (mm[m[0]] / tot * 100) + '%" data-tip="' + esc('<div class="tt-h">' + m[1] + '</div><div class="tt-r"><b>' + inr(mm[m[0]]) + '</b><i>' + pctStr(mm[m[0]] / tot * 100, 0) + '</i></div>') + '"></span>').join('') + '</div>' +
-    '<ul class="seg-leg">' + mlist.map((m, i) => '<li><i class="sw s' + (i + 1) + '"></i>' + m[1] + '<b>' + inr(mm[m[0]]) + '</b><small>' + pctStr(mm[m[0]] / tot * 100, 0) + '</small></li>').join('') + '</ul>' +
-    (pendAll ? '<button class="btn btn-ghost btn-sm" data-act="collect-all">' + ic('wallet', 16) + 'Mark all pending as collected</button>' : '') + '</div></div>', { sub: 'Completed visits · pay-at-salon · by payment method', cls: 'c7' });
-
-  const pantry = S.bookings.filter(b => b.date === S.today && b.bev && (statusOf(b) === 'upcoming' || statusOf(b) === 'inservice')).sort((a, b) => a.start - b.start);
-  const pantryAll = S.bookings.filter(b => b.date === S.today && b.bev && b.status !== 'cancelled');
-  const pantryRev = pantryAll.reduce((a, b) => a + bevTotal(b.bev), 0);
-  const pantryCard = card('Pantry queue', pantry.length ? '<ul class="pantry">' + pantry.slice(0, 7).map(b => '<li><span class="pt">' + fmtTime(Math.max(S.clock, b.start - 5)) + '</span><span class="pb"><b>' + esc(bevText(b.bev)) + '</b><small>for ' + esc(b.customer.name) + ' · sits at ' + fmtTime(b.start) + '</small></span></li>').join('') + '</ul>' + (pantry.length > 7 ? '<p class="muted">+' + (pantry.length - 7) + ' more later today</p>' : '') : '<p class="muted">No drink orders waiting.</p>',
-    { sub: plural(pantryAll.length, 'drink order') + ' today · ' + inr(pantryRev) + ' · prepared 5 min before the customer sits', cls: 'c5' });
-
-  return { tb, done, inSvc, upc, collected, pending, toCome, cumCard, dailyCard, floorCardHTML, nextCard, pantryCard, heatCard, mixCard, moneyCard, flow: ovFlow(p) };
+function todayHTML() {
+  const t = nowIST().date, all = oAll(), today = all.filter(b => b.date === t);
+  const reqs = all.filter(b => b.status === 'new').sort((a, b) => a.created - b.created);
+  const sch = today.filter(b => ['confirmed', 'done', 'noshow'].includes(b.status)).sort(oSortT);
+  const collected = today.filter(b => b.status === 'done').reduce((a, b) => a + b.collected, 0);
+  const expected = today.filter(b => b.status === 'confirmed').reduce((a, b) => a + b.total, 0);
+  return '<div class="kpis">' + kpi('New requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue today', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
+    '<div class="o-cols"><section><h2 class="sec-h">New requests' + (reqs.length ? ' <em class="pill hot">' + reqs.length + '</em>' : '') + '</h2>' +
+    (reqs.length ? reqs.map(reqCard).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('bell', 24) + '</div><b>No new requests</b><p>' + (O.sample ? '' : 'When a customer books, it pops up here instantly with a sound.') + '</p></div>') + '</section>' +
+    '<section><h2 class="sec-h">Today’s schedule' + (sch.length ? ' <em class="pill">' + sch.length + '</em>' : '') + '</h2>' +
+    (sch.length ? sch.map(schRow).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>Nothing scheduled today</b><p>Confirmed bookings for today appear here.</p></div>') + '</section></div>';
 }
 
-function hourCounts() {
-  const counts = [0, 1, 2, 3, 4, 5, 6].map(() => Array(10).fill(0)), weeks = [0, 0, 0, 0, 0, 0, 0];
-  const from = addDays(S.today, -28), to = addDays(S.today, -1);
-  for (let d = from; d <= to; d = addDays(d, 1)) weeks[dowOf(d)]++;
-  S.bookings.forEach(b => {
-    if (b.date < from || b.date > to || b.status === 'cancelled') return;
-    const hr = Math.floor(b.start / 60); if (hr < 10 || hr > 19) return;
-    counts[dowOf(b.date)][hr - 10]++;
-  });
-  return counts.map((row, dw) => row.map(v => weeks[dw] ? v / weeks[dw] : 0));
-}
-function tableView(p) {
-  const rows = p.days.map(r => '<tr><td>' + esc(dayShort(r.date)) + '</td><td>' + (r.actual != null ? inr(r.actual) : '—') + '</td><td>' + (r.d > p.dayNum ? inr(r.proj) : '—') + '</td><td>' + inr(r.target) + '</td><td>' + inr(r.dayRev) + '</td><td>' + inr(r.dayPipe) + '</td></tr>').join('');
-  return '<details class="tv"><summary>View as table</summary><div class="tv-w"><table class="tbl mini-t"><thead><tr><th>Day</th><th>Actual (cum.)</th><th>Projected</th><th>Target pace</th><th>Day revenue</th><th>Booked ahead</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
-}
-function itemNow(st, id) {
-  const b = BID.get(id); if (!b) return null;
-  return { b, it: b.items.find(i => i.staff === st.id && i.start <= S.clock && S.clock < i.end) || b.items.find(i => i.staff === st.id) };
-}
-function ownerFloor() {
-  return floorNow().map(x => {
-    const st = x.st; let chip = '', line = '';
-    const todays = [];
-    bookingsOn(S.today).forEach(b => { if (b.status === 'cancelled') return; b.items.forEach(i => { if (i.staff === st.id) todays.push({ i, b }); }); });
-    todays.sort((a, b) => a.i.start - b.i.start);
-    if (x.state === 'busy') {
-      const cur = itemNow(st, x.bid);
-      chip = '<span class="chip live">' + ic('bolt', 14) + 'With client</span>';
-      line = cur ? esc(SVC[cur.it.svc].name) + ' · ' + esc(firstName(cur.b.customer.name)) + ' · free ~' + fmtTime(x.until) : 'Free ~' + fmtTime(x.until);
-    } else if (x.state === 'free') {
-      const nx = todays.find(t => t.i.start > S.clock);
-      chip = '<span class="chip good">' + ic('check', 14) + 'Free now</span>';
-      line = nx ? 'Next: ' + fmtTime(nx.i.start) + ' · ' + esc(SVC[nx.i.svc].name) : 'No more bookings today';
-    } else if (x.state === 'break') { chip = '<span class="chip neutral">' + ic('coffee', 14) + 'On break</span>'; line = 'Back at ' + fmtTime(x.until); }
-    else if (x.state === 'off') { chip = '<span class="chip mute">Day off</span>'; line = 'Weekly off · ' + DOWL[st.off]; }
-    else { chip = '<span class="chip mute">Off shift</span>'; line = ''; }
-    const doneN = todays.filter(t => t.i.end <= S.clock).length;
-    return '<div class="ofr">' + avatar(st, 38) + '<div class="ofr-b"><b>' + esc(st.name) + '</b><span>' + line + '</span></div><div class="ofr-r">' + chip + '<small>' + doneN + ' done · ' + (todays.length - doneN) + ' to go</small></div></div>';
-  }).join('');
+/* ---------- Calendar ---------- */
+function calHTML() {
+  const t = nowIST().date; if (!O.calDate) O.calDate = t;
+  const days = Array.from({ length: 14 }, (_, i) => addDays(t, i - 1));
+  const list = oOn(O.calDate).sort(oSortT), active = list.filter(b => ['new', 'confirmed', 'done', 'noshow'].includes(b.status)), gone = list.filter(b => ['declined', 'cancelled'].includes(b.status));
+  return '<div class="dstrip scroll">' + days.map(d => { const n = oOn(d).filter(b => ['new', 'confirmed', 'done'].includes(b.status)).length; return '<button class="dchip' + (d === O.calDate ? ' on' : '') + '" data-act="o-day" data-arg="' + d + '"><small>' + (d === t ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><i>' + (n ? n : '·') + '</i></button>'; }).join('') + '</div>' +
+    '<div class="cal-h"><h2 class="sec-h">' + longDay(O.calDate) + ' <em class="pill">' + active.length + '</em></h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
+    (active.length ? active.map(b => b.status === 'new' ? reqCard(b) : schRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No bookings this day</b><p>Use “Add booking” for walk-ins and phone calls.</p></div>') +
+    (gone.length ? '<details class="fold"><summary>Cancelled / declined (' + gone.length + ')</summary>' + gone.map(b => '<div class="gone"><b>' + fmtTime(b.start) + ' · ' + esc(b.name) + '</b><small>' + esc(itemsText(b)) + '</small>' + chip(b.status) + '</div>').join('') + '</details>' : '');
 }
 
-/* =====================================================================
-   APPOINTMENTS
-   ===================================================================== */
-function apFiltered() {
-  const t = S.today, d1 = addDays(t, 1);
-  let list = S.bookings.slice();
-  if (O.scope === 'today') list = list.filter(b => b.date === t);
-  else if (O.scope === 'tomorrow') list = list.filter(b => b.date === d1);
-  else if (O.scope === 'upcoming') list = list.filter(b => b.date > t);
-  else if (O.scope === 'past7') list = list.filter(b => b.date < t && b.date >= addDays(t, -7));
-  else if (O.scope === 'month') list = list.filter(b => b.date.slice(0, 7) === ymOf(t));
-  if (O.status !== 'all') list = list.filter(b => {
-    const st = statusOf(b);
-    if (O.status === 'pay') return (st === 'completed' || st === 'inservice') && b.pay.status !== 'paid';
-    if (O.status === 'closed') return st === 'cancelled' || st === 'noshow';
-    return st === O.status;
-  });
-  const q = O.q.trim().toLowerCase();
-  if (q) list = list.filter(b => (b.customer.name + ' ' + b.customer.phone + ' ' + b.id + ' ' + b.items.map(i => STF[i.staff].name + ' ' + SVC[i.svc].name).join(' ')).toLowerCase().includes(q));
-  const desc = O.scope === 'past7' || O.scope === 'month';
-  list.sort((a, b) => (a.date.localeCompare(b.date) || a.start - b.start) * (desc ? -1 : 1));
-  return list;
+/* ---------- Insights ---------- */
+function monthData() {
+  const t = nowIST().date, m = ym(t), all = oAll().filter(b => ym(b.date) === m), done = all.filter(b => b.status === 'done');
+  const day = dNum(t), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
+  const rev = done.reduce((a, b) => a + b.collected, 0);
+  return { t, m, all, done, rev, day, dim, pace: day ? rev / day * dim : 0 };
 }
-function apHTML() {
-  const scopes = [['today', 'Today'], ['tomorrow', 'Tomorrow'], ['upcoming', 'Upcoming'], ['past7', 'Past 7 days'], ['month', 'This month']];
-  const sts = [['all', 'All'], ['upcoming', 'Upcoming'], ['inservice', 'In service'], ['completed', 'Completed'], ['pay', 'Payment pending'], ['closed', 'Cancelled / no-show']];
-  return '<div class="ap-tools"><div class="seg sm" role="group" aria-label="Date range">' + scopes.map(s => '<button data-act="scope:' + s[0] + '" class="' + (O.scope === s[0] ? 'on' : '') + '">' + s[1] + '</button>').join('') + '</div>' +
-    '<div class="ap-f"><label class="search">' + ic('search', 16) + '<input id="ap-q" type="search" placeholder="Search name, phone, ID, stylist" value="' + esc(O.q) + '" autocomplete="off"></label>' +
-    '<select id="ap-s" aria-label="Status">' + sts.map(s => '<option value="' + s[0] + '"' + (O.status === s[0] ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select></div></div>' +
-    '<div id="ap-list">' + apList() + '</div>';
+function barChart(vals, fmt) {
+  const W = 640, H = 200, pl = 8, pr = 8, pt = 14, pb = 26, max = Math.max.apply(null, vals.map(v => v.v).concat([1])), step = niceStep(max);
+  const top = Math.ceil(max / step) * step, bw = (W - pl - pr) / vals.length;
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const y = pt + (H - pt - pb) * (1 - i / 4); g += '<line class="gl" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '"/>' + '<text class="gt" x="' + (W - pr) + '" y="' + (y - 3) + '" text-anchor="end">' + (i ? fmt(top * i / 4) : '') + '</text>'; }
+  const bars = vals.map((v, i) => { const h = (H - pt - pb) * v.v / top, x = pl + i * bw + bw * 0.18, w = bw * 0.64, y = H - pb - h;
+    return '<g><title>' + esc(v.label) + ': ' + fmt(v.v) + '</title><rect class="bar-r' + (v.hi ? ' hi' : '') + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(h, v.v ? 2 : 0).toFixed(1) + '" rx="4"/>' + (vals.length <= 16 || i % 2 === 0 ? '<text class="xt" x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(v.tick) + '</text>' : '') + '</g>'; }).join('');
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Bar chart">' + g + bars + '</svg>';
 }
-function apList() {
-  const all = apFiltered(), list = all.slice(0, O.limit);
-  let bill = 0, coll = 0, pend = 0;
-  all.forEach(b => { const st = statusOf(b); if (st === 'cancelled' || st === 'noshow') return; bill += b.total; if (b.pay.status === 'paid') coll += b.total; else if (st === 'completed' || st === 'inservice') pend += b.total; });
-  const sum = '<div class="ap-sum"><div><small>Bookings</small><b>' + all.length + '</b></div><div><small>Billed value</small><b>' + inr(bill) + '</b></div><div><small>Money collected</small><b class="ok-t">' + inr(coll) + '</b></div><div><small>Pending at desk</small><b class="' + (pend ? 'warn-t' : '') + '">' + inr(pend) + '</b></div>' +
-    (pend ? '<button class="btn btn-ghost btn-sm" data-act="collect-all">' + ic('wallet', 16) + 'Collect all</button>' : '') + '</div>';
-  if (!all.length) return sum + '<div class="empty card">' + ic('calendar', 28) + '<p>No bookings match these filters.</p></div>';
-  return sum + '<div class="card tw ap-tw"><table class="tbl ap-t"><thead><tr><th>Booking</th><th>Date &amp; slot</th><th>Customer</th><th>Services · stylist · drink</th><th class="r">Amount</th><th>Status &amp; payment</th><th></th></tr></thead><tbody>' + list.map(apRow).join('') + '</tbody></table></div>' +
-    '<div class="ap-cards">' + list.map(apCard).join('') + '</div>' +
-    (all.length > list.length ? '<div class="more"><button class="btn btn-ghost" data-act="more">Show ' + Math.min(15, all.length - list.length) + ' more <small>(' + (all.length - list.length) + ' left)</small></button></div>' : '');
-}
-function apActions(b) {
-  const st = statusOf(b);
-  if (st === 'cancelled' || st === 'noshow') return '';
-  let h = '';
-  if ((st === 'completed' || st === 'inservice') && b.pay.status !== 'paid') h += '<button class="btn btn-primary btn-xs" data-act="collect:' + b.id + '">' + ic('wallet', 14) + 'Collect</button>';
-  if (b.pay.status === 'paid') h += '<button class="ib" data-act="inv:' + b.id + '" title="View invoice" aria-label="View invoice">' + ic('receipt', 16) + '</button><a class="ib wa" href="' + esc(waUrl(b.customer.phone, waPay(b))) + '" target="_blank" rel="noopener" title="Send payment message on WhatsApp" aria-label="WhatsApp payment message">' + ic('chat', 16) + '</a>';
-  else if (st === 'upcoming' || st === 'inservice') h += '<a class="ib wa" href="' + esc(waUrl(b.customer.phone, waBook(b))) + '" target="_blank" rel="noopener" title="Send booking confirmation on WhatsApp" aria-label="WhatsApp booking message">' + ic('chat', 16) + '</a>';
-  if (b.status === 'booked' && !b.arrived && b.date === S.today && b.start - S.clock <= 30) h += '<button class="btn btn-ghost btn-xs" data-act="checkin:' + b.id + '">Check in</button>';
-  if (st === 'upcoming' || st === 'inservice') h += '<button class="ib" data-act="noshow:' + b.id + '" title="Mark no-show" aria-label="Mark no-show">' + ic('alert', 16) + '</button><button class="ib" data-act="cancelb:' + b.id + '" title="Cancel booking" aria-label="Cancel booking">' + ic('ban', 16) + '</button>';
-  return h;
-}
-function arrivalNote(b) {
-  let h = '';
-  if (b.wa === 'verified') h += ' · <span class="ok-t">WhatsApp ✓</span>';
-  if (b.status === 'booked' && !b.arrived && b.date === S.today && S.clock >= b.start - 15) h += '<small class="late">' + (S.clock >= b.start ? 'Not arrived · auto-cancels ' + fmtTime(b.start + S.cfg.policy.autoMin) : 'Arrives ' + fmtTime(b.start)) + '</small>';
-  else if (b.arrived && b.date === S.today && statusOf(b) !== 'completed') h += '<small class="ok-t">Checked in</small>';
-  return h ? (h.indexOf('<small') === 0 ? h : '<small>' + h.replace(/^ · /, '') + '</small>') : '';
-}
-function bkChip(b) {
-  const st = statusOf(b);
-  if (st === 'cancelled' || st === 'noshow') return statusChip(st, b);
-  if (b.pay.status === 'paid') return '<span class="chip good">' + ic('checkCircle', 14) + 'Paid · ' + (METHOD[b.pay.method] || '') + '</span>';
-  if (st === 'completed') return '<span class="chip warn">' + ic('wallet', 14) + 'Collect ' + inr(b.total) + '</span>';
-  return statusChip(st, b);
-}
-function apSvc(b) { return b.items.map(i => '<span class="sv">' + esc(SVC[i.svc].name) + '<i>' + esc(firstName(STF[i.staff].name)) + '</i></span>').join(''); }
-function isNewRow(b) { return UI.newIds.has(b.id) ? '<span class="badge new">NEW</span>' : ''; }
-function apRow(b) {
-  return '<tr class="' + (UI.newIds.has(b.id) ? 'hl' : '') + '"><td><b>' + esc(b.id) + '</b> ' + isNewRow(b) + '</td>' +
-    '<td><b>' + esc(relDay(b.date)) + '</b><small>' + fmtRange(b.start, b.end) + '</small></td>' +
-    '<td><b>' + esc(b.customer.name) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small>' + arrivalNote(b) + '</td>' +
-    '<td class="svs-c"><div class="svs">' + apSvc(b) + '</div>' + (b.bev ? '<div class="bv" title="' + esc(bevText(b.bev)) + '">' + ic('cup', 15) + esc(bevText(b.bev)) + '</div>' : '') + '</td>' +
-    '<td class="r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<small>incl. ' + inr(bevTotal(b.bev)) + ' drink</small>' : '') + '</td><td class="stp">' + bkChip(b) + '</td><td class="act">' + apActions(b) + '</td></tr>';
-}
-function apCard(b) {
-  return '<article class="ap' + (UI.newIds.has(b.id) ? ' hl' : '') + '"><div class="ap-t1"><div><b>' + esc(relDay(b.date)) + ' · ' + fmtTime(b.start) + '</b><small>' + fmtRange(b.start, b.end) + '</small></div>' + bkChip(b) + '</div>' +
-    '<div class="ap-n"><b>' + esc(b.customer.name) + ' ' + isNewRow(b) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small>' + arrivalNote(b) + '</div>' +
-    '<div class="svs">' + apSvc(b) + '</div>' + (b.bev ? '<div class="bv">' + ic('cup', 15) + esc(bevText(b.bev)) + '</div>' : '') +
-    '<div class="ap-f1"><div><b>' + inr(b.total) + '</b></div><div class="ap-a">' + apActions(b) + '</div></div></article>';
+function niceStep(max) { const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw || 1))), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+const short = n => n >= 100000 ? '₹' + (n / 100000).toFixed(n % 100000 ? 1 : 0) + 'L' : n >= 1000 ? '₹' + Math.round(n / 100) / 10 + 'k' : '₹' + Math.round(n);
+function insightsHTML() {
+  const md = monthData(), cfg = oCfg(), t = md.t, target = cfg.salon.target || 0;
+  const days = Array.from({ length: 14 }, (_, i) => addDays(t, i - 13));
+  const rev = d => oAll().filter(b => b.date === d && b.status === 'done').reduce((a, b) => a + b.collected, 0);
+  const vals = days.map(d => ({ v: rev(d), label: longDay(d), tick: dNum(d) + '', hi: d === t }));
+  const has = md.done.length > 0 || vals.some(v => v.v);
+  const pct = target ? Math.min(100, Math.round(md.rev / target * 100)) : 0, ppct = target ? Math.min(100, Math.round(md.pace / target * 100)) : 0;
+  const need = target && md.day < md.dim ? Math.max(0, Math.round((target - md.rev) / (md.dim - md.day))) : 0;
+  const from30 = addDays(t, -29), last30 = oAll().filter(b => b.date >= from30 && b.date <= t), done30 = last30.filter(b => b.status === 'done');
+  const svc = {}; done30.forEach(b => b.items.forEach(i => { svc[i.name] = (svc[i.name] || 0) + 1; }));
+  const top = Object.entries(svc).sort((a, b) => b[1] - a[1]).slice(0, 5), topMax = top.length ? top[0][1] : 1;
+  const hrs = {}; last30.filter(b => ['confirmed', 'done'].includes(b.status)).forEach(b => { const h = Math.floor(b.start / 60); hrs[h] = (hrs[h] || 0) + 1; });
+  const hMax = Math.max.apply(null, Object.values(hrs).concat([1]));
+  const staff = cfg.staff.map(s => { const mine = md.done.filter(b => b.staff === s.id), r = mine.reduce((a, b) => a + b.collected, 0); const pace = md.day ? r / md.day * md.dim : 0; return { s, n: mine.length, r, pace, p: s.target ? Math.min(100, Math.round(r / s.target * 100)) : 0, pp: s.target ? Math.min(100, Math.round(pace / s.target * 100)) : 0 }; });
+  const noData = '<div class="empty sm"><div class="empty-ic">' + ic('chart', 24) + '</div><b>No completed bookings yet</b><p>Charts fill in as you mark bookings “Done”. Use <b>Sample view</b> to preview.</p></div>';
+  return '<div class="ins-grid">' +
+    '<section class="card span2"><div class="card-h"><h2>This month</h2><small>' + mName(t) + ' ' + t.slice(0, 4) + '</small></div>' +
+    '<div class="big"><b>' + inr(md.rev) + '</b><span>collected so far' + (target ? ' of ' + inr(target) + ' target' : '') + '</span></div>' +
+    (target ? '<div class="meter" role="img" aria-label="' + pct + '% of target"><i style="width:' + pct + '%"></i><u style="left:' + ppct + '%" title="On pace for ' + inr(md.pace) + '"></u></div>' +
+      '<p class="meter-n">' + (md.rev ? 'On pace for <b>' + inr(md.pace) + '</b> by month end — ' + (md.pace >= target ? '<span class="good-t">on track ✓</span>' : 'about <b>' + inr(need) + '/day</b> needed to hit target') : 'Set your monthly target in Settings. Progress starts once you complete bookings.') + '</p>' : '<p class="meter-n">Set a monthly target in Settings to track progress.</p>') +
+    '<div class="mini3"><div><small>Bookings done</small><b>' + md.done.length + '</b></div><div><small>Average bill</small><b>' + (md.done.length ? inr(md.rev / md.done.length) : '—') + '</b></div><div><small>No-shows</small><b>' + md.all.filter(b => b.status === 'noshow').length + '</b></div></div></section>' +
+    '<section class="card span2"><div class="card-h"><h2>Revenue · last 14 days</h2></div>' + (has ? barChart(vals, short) : noData) + '</section>' +
+    '<section class="card"><div class="card-h"><h2>Top services</h2><small>last 30 days</small></div>' + (top.length ? top.map(x => '<div class="hb"><span>' + esc(x[0]) + '</span><div><i style="width:' + Math.round(x[1] / topMax * 100) + '%"></i></div><b>' + x[1] + '</b></div>').join('') : '<p class="muted pad">Appears after your first completed booking.</p>') + '</section>' +
+    '<section class="card"><div class="card-h"><h2>Busiest hours</h2><small>last 30 days</small></div>' + (Object.keys(hrs).length ? '<div class="hours">' + Array.from({ length: Math.ceil((cfg.salon.close - cfg.salon.open) / 60) }, (_, i) => Math.floor(cfg.salon.open / 60) + i).map(h => '<div title="' + fmtTime(h * 60) + ': ' + (hrs[h] || 0) + ' bookings"><i style="height:' + Math.round((hrs[h] || 0) / hMax * 100) + '%"></i><small>' + ((h % 12) || 12) + '</small></div>').join('') + '</div>' : '<p class="muted pad">Shows when you get busy once bookings come in.</p>') + '</section>' +
+    '<section class="card span2"><div class="card-h"><h2>Team vs monthly target</h2><small>marker = on pace for month end</small></div>' + staff.map(x => '<div class="tm"><div class="tm-n"><b>' + esc(x.s.name) + '</b><small>' + x.n + ' services · ' + inr(x.r) + (x.s.target ? ' of ' + inr(x.s.target) : '') + '</small></div><div class="meter sm"><i style="width:' + x.p + '%"></i>' + (x.s.target && x.r ? '<u style="left:' + x.pp + '%" title="On pace for ' + inr(x.pace) + '"></u>' : '') + '</div><span class="tm-p">' + (x.s.target ? x.p + '%' : '—') + '</span></div>').join('') + '</section>' +
+    '</div>' + (O.sample ? '' : '<div class="center pad"><button class="btn btn-ghost" data-act="o-csv">' + ic('download', 16) + ' Export all bookings (CSV)</button></div>');
 }
 
-/* =====================================================================
-   TEAM
-   ===================================================================== */
-function teamMonth() { return O.tm === 'last' ? addMonths(ymOf(S.today), -1) : ymOf(S.today); }
-function teamHTML(p) {
-  const ym = teamMonth(), isNow = ym === ymOf(S.today), D = daysInMonth(ym), stats = staffStats(ym), pr = payroll(ym);
-  const elapsed = isNow ? p.elapsed : 1;
-  const rows = STAFF.map(s => {
-    const x = stats[s.id], t = S.staffTargets[s.id], pr = t.rev ? x.rev / t.rev : 0, sr = t.svc ? x.svc / t.svc : 0;
-    const pace = elapsed ? pr / elapsed : pr;
-    return { s, x, t, pr, sr, pace };
-  }).sort((a, b) => b.pr - a.pr);
-  const tr = rows.reduce((a, r) => a + r.x.rev, 0), tt = rows.reduce((a, r) => a + r.t.rev, 0), ts = rows.reduce((a, r) => a + r.x.svc, 0), tts = rows.reduce((a, r) => a + r.t.svc, 0);
-  const ahead = rows.filter(r => r.pace >= 1.0).length, behind = rows.filter(r => r.pace < 0.9).length;
-  const head = '<div class="ap-tools"><div class="seg sm" role="group" aria-label="Month"><button data-act="tm:this" class="' + (isNow ? 'on' : '') + '">' + monthName(ymOf(S.today)) + ' (so far)</button><button data-act="tm:last" class="' + (!isNow ? 'on' : '') + '">' + monthName(addMonths(ymOf(S.today), -1)) + '</button></div>' +
-    '<p class="muted tm-note">Revenue = value of services the employee completed. Tick on each bar = where they should be today.</p></div>' +
-    '<div class="team-sum card"><div><small>Team services done</small><b>' + ts + '</b><em>of ' + tts + ' target</em></div><div><small>Team revenue from services</small><b>' + inr(tr) + '</b><em>' + pctStr(tt ? tr / tt * 100 : 0, 0) + ' of ' + inrShort(tt) + ' target</em></div><div><small>' + (isNow ? 'Ahead of pace' : 'Hit their target') + '</small><b class="ok-t">' + (isNow ? ahead : rows.filter(r => r.pr >= 1).length) + ' of ' + STAFF.length + '</b></div><div><small>' + (isNow ? 'Need attention' : 'Missed by 10%+') + '</small><b class="' + ((isNow ? behind : rows.filter(r => r.pr < 0.9).length) ? 'warn-t' : '') + '">' + (isNow ? behind : rows.filter(r => r.pr < 0.9).length) + '</b></div></div>';
-  const floor = {}; if (isNow) floorNow().forEach(f => { floor[f.st.id] = f; });
-  const cards = rows.map((r, i) => {
-    const { s, x, t } = r;
-    let tone = r.pace >= 1.05 ? 'ahead' : r.pace >= 0.95 ? 'on' : r.pace >= 0.85 ? 'warn' : 'bad';
-    let label = isNow ? (tone === 'ahead' ? 'Ahead of pace' : tone === 'on' ? 'On pace' : tone === 'warn' ? 'Slightly behind' : 'Behind pace') : (r.pr >= 1 ? 'Target hit' : r.pr >= 0.9 ? 'Just short' : 'Missed target');
-    if (!isNow) tone = r.pr >= 1 ? 'ahead' : r.pr >= 0.9 ? 'warn' : 'bad';
-    const f = floor[s.id]; let st = '';
-    if (f) st = '<span class="chip ' + (f.state === 'busy' ? 'live' : f.state === 'free' ? 'good' : 'mute') + '">' + ({ busy: 'With client', free: 'Free now', break: 'On break', off: 'Day off', soon: 'Not in yet', done: 'Off shift' }[f.state]) + '</span>';
-    if (O.editStaff === s.id) {
-      return '<article class="sc edit"><header>' + avatar(s, 46) + '<div><b>' + esc(s.name) + '</b><span>Set monthly target</span></div></header>' +
-        '<div class="tf"><label><span>Revenue target (₹)</span><input id="t-rev" type="number" min="0" step="2500" value="' + t.rev + '"></label><label><span>Services target (count)</span><input id="t-svc" type="number" min="0" step="1" value="' + t.svc + '"></label></div>' +
-        '<footer><button class="btn btn-ghost btn-sm" data-act="tcancel">Cancel</button><button class="btn btn-primary btn-sm" data-act="tsave:' + s.id + '">Save target</button></footer></article>';
-    }
-    return '<article class="sc"><header>' + avatar(s, 46) + '<div><b>' + esc(s.name) + '</b><span>' + esc(s.role) + '</span></div>' + (st || '<span class="rank">#' + (i + 1) + '</span>') + '</header>' +
-      '<div class="sc-fig"><div><b>' + inr(x.rev) + '</b><span>of ' + inr(t.rev) + ' monthly target</span></div><div class="pct ' + tone + '">' + pctStr(r.pr * 100, 0) + '</div></div>' +
-      meter(r.pr * 100, isNow ? elapsed * 100 : null, tone) +
-      '<p class="sc-line"><b>' + x.svc + '</b> of ' + t.svc + ' services · ' + x.clients + ' clients</p>' + '<footer>' + toneChip(tone, label) + '<span class="sp"></span><button class="link" data-act="tedit:' + s.id + '">' + ic('edit', 14) + 'Target</button><button class="btn btn-ghost btn-xs" data-act="staff:' + s.id + '">Work log ' + ic('chevR', 14) + '</button></footer></article>';
-  }).join('');
-  return head + '<div class="sc-grid">' + cards + '</div><div style="margin-top:16px">' + payrollHTML(ym) + '</div>';
+/* ---------- Settings ---------- */
+function oDraft() { if (!O.draft) { const c = oCfg(); O.draft = JSON.parse(JSON.stringify({ salon: c.salon, staff: c.staff, services: c.services })); O.dirty = false; } return O.draft; }
+function timeOpts(sel, from, to) { let h = ''; for (let m = from; m <= to; m += 30) h += '<option value="' + m + '"' + (m === sel ? ' selected' : '') + '>' + fmtTime(m) + '</option>'; return h; }
+function settingsHTML() {
+  if (O.sample) return '<div class="empty"><div class="empty-ic">' + ic('gear', 28) + '</div><b>Settings are live-only</b><p>Switch back to live data to edit your menu, team and targets.</p><button class="btn btn-primary" data-act="o-sample-off">Back to live</button></div>';
+  const d = oDraft();
+  const svc = d.services.map((s, i) => ({ s, i })).sort((a, b) => (Object.keys(CATS).indexOf(a.s.cat) - Object.keys(CATS).indexOf(b.s.cat)));
+  let lastCat = '';
+  return '<div class="set-grid">' +
+    '<section class="card"><div class="card-h"><h2>Salon</h2></div>' +
+    '<label class="fld"><span>Salon name</span><input data-set="salon.name" value="' + esc(d.salon.name) + '" maxlength="40"></label>' +
+    '<div class="two"><label class="fld"><span>Opens</span><select data-set="salon.open" data-num="1">' + timeOpts(d.salon.open, 360, 840) + '</select></label><label class="fld"><span>Closes</span><select data-set="salon.close" data-num="1">' + timeOpts(d.salon.close, 720, 1380) + '</select></label></div>' +
+    '<label class="fld"><span>Monthly revenue target (₹)</span><input inputmode="numeric" data-set="salon.target" data-num="1" value="' + (d.salon.target || '') + '" placeholder="e.g. 400000"></label>' +
+    '<label class="fld"><span>Owner PIN (4 digits)</span><input inputmode="numeric" maxlength="4" data-set="salon.pin" value="' + esc(d.salon.pin) + '"></label></section>' +
+    '<section class="card"><div class="card-h"><h2>Team</h2><small>' + d.staff.length + ' stylists · each can take one customer at a time</small></div>' +
+    d.staff.map((s, i) => '<div class="trow"><input aria-label="Stylist name" data-set="staff.' + i + '.name" value="' + esc(s.name) + '" maxlength="24"><label class="mini"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (s.target || '') + '"></label><button class="icon-b" aria-label="Remove ' + esc(s.name) + '" data-act="o-rm-staff" data-arg="' + i + '">' + ic('trash', 18) + '</button></div>').join('') +
+    '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 16) + ' Add stylist</button></section>' +
+    '<details class="card fold-card span2"><summary><h2>Services &amp; prices</h2><small>' + d.services.filter(s => s.on).length + ' of ' + d.services.length + ' shown to customers</small></summary>' +
+    svc.map(x => { const s = x.s, i = x.i, head = s.cat !== lastCat ? '<h3 class="cat-h">' + esc(CATS[s.cat] || s.cat) + '</h3>' : ''; lastCat = s.cat;
+      return head + '<div class="srow' + (s.on ? '' : ' off') + '"><input class="sn" aria-label="Service name" data-set="services.' + i + '.name" value="' + esc(s.name) + '" maxlength="48">' +
+        '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="services.' + i + '.price" data-num="1" value="' + s.price + '"></label>' +
+        '<label class="mini"><span>min</span><input inputmode="numeric" data-set="services.' + i + '.mins" data-num="1" value="' + s.mins + '"></label>' +
+        '<select aria-label="For" data-set="services.' + i + '.g"><option value="w"' + (s.g === 'w' ? ' selected' : '') + '>Women</option><option value="m"' + (s.g === 'm' ? ' selected' : '') + '>Men</option><option value="u"' + (s.g === 'u' ? ' selected' : '') + '>Both</option></select>' +
+        '<label class="sw"><input type="checkbox" data-set="services.' + i + '.on" data-bool="1"' + (s.on ? ' checked' : '') + '><i></i><span>' + (s.on ? 'On' : 'Off') + '</span></label></div>'; }).join('') +
+    '<button class="btn btn-ghost btn-sm" data-act="o-add-svc">' + ic('plus', 16) + ' Add service</button></details>' +
+    '</div><div class="savebar' + (O.dirty ? ' show' : '') + '" id="savebar"><span>Unsaved changes</span><button class="btn btn-ghost btn-sm" data-act="o-discard">Discard</button><button class="btn btn-primary" data-act="o-save">' + (O.saving ? 'Saving…' : 'Save changes') + '</button></div>' +
+    '<div class="center pad"><button class="linkb" data-act="o-logout">Sign out</button></div>';
 }
-function drawerHTML() {
-  const s = STF[O.drawer], ym = teamMonth(), D = daysInMonth(ym), x = staffStats(ym)[s.id], t = S.staffTargets[s.id];
-  const days = []; for (let d = 1; d <= D; d++) days.push({ date: ym + '-' + pad(d), rev: 0, n: 0 });
-  x.log.forEach(l => { const r = days[+l.date.slice(8) - 1]; r.rev += l.price; r.n++; });
-  const log = x.log.slice().sort((a, b) => b.date.localeCompare(a.date) || b.start - a.start);
-  const lim = log.slice(0, O.dlimit || 25);
-  const mix = Object.keys(x.bySvc).map(id => ({ label: SVC[id].name, value: x.bySvc[id], sub: inr(x.bySvc[id] * SVC[id].price) })).sort((a, b) => b.value - a.value).slice(0, 5);
-  return '<div class="drawer-bg" data-act="drawer:close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Work log for ' + esc(s.name) + '"><header class="dr-h">' + avatar(s, 52) + '<div><b>' + esc(s.name) + '</b><span>' + esc(s.role) + ' · ' + monthLabel(ym) + '</span></div><button class="ib" data-act="drawer:close" aria-label="Close">' + ic('x', 20) + '</button></header>' +
-    '<div class="dr-b"><div class="dr-k"><div><small>Revenue</small><b>' + inr(x.rev) + '</b><em>' + pctStr(t.rev ? x.rev / t.rev * 100 : 0, 0) + ' of target</em></div><div><small>Services</small><b>' + x.svc + '</b><em>' + pctStr(t.svc ? x.svc / t.svc * 100 : 0, 0) + ' of ' + t.svc + '</em></div><div><small>Clients</small><b>' + x.clients + '</b><em>' + (x.clients ? (Math.round(x.svc / x.clients * 10) / 10) : 0) + ' per client</em></div></div>' +
-    '<h3 class="mini">Revenue by day</h3>' + chartSlot('sd', { type: 'staffDaily', days }) +
-    (mix.length ? '<h3 class="mini">Most performed</h3>' + hbars(mix, v => v + '×') : '') +
-    '<h3 class="mini">Work log <small>' + log.length + ' services</small></h3>' +
-    (lim.length ? '<div class="tw"><table class="tbl log-t"><thead><tr><th>Date</th><th>Time</th><th>Service</th><th>Customer</th><th class="r">Amount</th></tr></thead><tbody>' + lim.map(l => '<tr><td>' + esc(dayShort(l.date)) + '</td><td>' + fmtTimeShort(l.start) + '</td><td>' + esc(SVC[l.svc].name) + '</td><td>' + esc(l.cust) + '</td><td class="r">' + inr(l.price) + '</td></tr>').join('') + '</tbody></table></div>' +
-      (log.length > lim.length ? '<div class="more"><button class="btn btn-ghost btn-sm" data-act="dmore">Show more</button></div>' : '') : '<p class="muted">No completed services yet.</p>') + '</div></aside>';
+function setPath(obj, path, val) { const p = path.split('.'); let o = obj; for (let i = 0; i < p.length - 1; i++) o = o[p[i]]; o[p[p.length - 1]] = val; }
+
+/* ---------- modals ---------- */
+function modalHTML() {
+  const m = O.modal; if (!m) return '';
+  if (m.type === 'collect') { const b = O.sample ? O.sdata.map.get(m.id) : O.live.get(m.id); if (!b) return '';
+    return '<div class="modal-bg" data-act="o-close"><div class="modal" role="dialog" aria-label="Collect payment" data-stop="1"><h2>Collect ' + esc(b.name.split(' ')[0]) + '’s payment</h2><p class="muted">Record what the customer paid at the salon. No payment is taken through this app.</p>' +
+      '<label class="fld"><span>Amount collected (₹)</span><input id="m-amt" inputmode="numeric" value="' + b.total + '"></label><div class="fld"><span>Paid by</span><div class="chips">' + ['cash', 'upi', 'card'].map(x => '<button class="chip-b' + (m.method === x ? ' on' : '') + '" data-act="o-method" data-arg="' + x + '">' + x.toUpperCase() + '</button>').join('') + '</div></div>' +
+      '<div class="m-act"><button class="btn btn-ghost" data-act="o-close">Cancel</button><button class="btn btn-primary" data-act="o-done" data-arg="' + esc(b.id) + '">Mark done</button></div></div></div>'; }
+  if (m.type === 'add') { const a = O.add, t = nowIST().date, cfg = oCfg(), days = Array.from({ length: 8 }, (_, i) => addDays(t, i));
+    const picked = cfg.services.filter(s => a.sel.has(s.id)), mins = picked.reduce((x, s) => x + s.mins, 0), total = picked.reduce((x, s) => x + s.price, 0), slots = addSlots(a.date, mins || 30, a.staff);
+    return '<div class="modal-bg" data-act="o-close"><div class="modal wide" role="dialog" aria-label="Add booking" data-stop="1"><h2>Add a booking</h2><p class="muted">For walk-ins and phone calls — it is confirmed straight away.</p>' +
+      '<div class="two"><label class="fld"><span>Name</span><input id="a-name" value="' + esc(a.name) + '" maxlength="40"></label><label class="fld"><span>Mobile</span><input id="a-phone" inputmode="numeric" maxlength="10" value="' + esc(a.phone) + '"></label></div>' +
+      '<div class="fld"><span>Services <em>' + (picked.length ? picked.length + ' · ' + dur(mins) + ' · ' + inr(total) : '') + '</em></span><div class="pick-list">' + cfg.services.filter(s => s.on).map(s => '<label class="pk' + (a.sel.has(s.id) ? ' on' : '') + '"><input type="checkbox" data-act="o-a-svc" data-arg="' + esc(s.id) + '"' + (a.sel.has(s.id) ? ' checked' : '') + '><span>' + esc(s.name) + '</span><small>' + inr(s.price) + '</small></label>').join('') + '</div></div>' +
+      '<div class="two"><label class="fld"><span>Day</span><select id="a-date" data-act="o-a-date">' + days.map(d => '<option value="' + d + '"' + (d === a.date ? ' selected' : '') + '>' + relDay(d) + '</option>').join('') + '</select></label>' +
+      '<label class="fld"><span>Time</span><select id="a-time" data-act="o-a-time">' + (slots.length ? slots.map(s => '<option value="' + s + '"' + (s === a.time ? ' selected' : '') + '>' + fmtTime(s) + '</option>').join('') : '<option value="">No free slot</option>') + '</select></label></div>' +
+      '<label class="fld"><span>Stylist</span><select id="a-staff" data-act="o-a-staff"><option value="">Any</option>' + cfg.staff.map(s => '<option value="' + esc(s.id) + '"' + (s.id === a.staff ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></label>' +
+      (a.err ? '<div class="alert bad">' + esc(a.err) + '</div>' : '') +
+      '<div class="m-act"><button class="btn btn-ghost" data-act="o-close">Cancel</button><button class="btn btn-primary" data-act="o-a-save">Add booking</button></div></div></div>'; }
+  return '';
 }
-
-/* =====================================================================
-   TARGETS & PROJECTION
-   ===================================================================== */
-function targetRows(p) {
-  const ms = p.ms, T = S.targets, D = p.D, dn = p.dayNum;
-  const projAppts = p.projAppts;
-  const projTicket = projAppts ? p.projected / projAppts : ms.avgTicket;
-  const projNew = Math.round(ms.newN / Math.max(1, dn - 1 + clamp((S.clock - SALON.open) / (SALON.close - SALON.open), 0, 1)) * D);
-  return [
-    { k: 'revenue', name: 'Revenue', unit: '₹', t: T.revenue, now: ms.rev, proj: p.projected, f: inr, step: 25000 },
-    { k: 'appts', name: 'Appointments', unit: '', t: T.appts, now: ms.appts, proj: projAppts, f: v => Math.round(v), step: 10 },
-    { k: 'ticket', name: 'Average ticket', unit: '₹', t: T.ticket, now: ms.avgTicket, proj: projTicket, f: inr, step: 50 },
-    { k: 'util', name: 'Chair utilisation', unit: '%', t: T.util, now: ms.util, proj: ms.util, f: v => pctStr(v, 0), step: 1 },
-    { k: 'repeat', name: 'Repeat clients', unit: '%', t: T.repeat, now: ms.repeatPct, proj: ms.repeatPct, f: v => pctStr(v, 0), step: 1 },
-    { k: 'newc', name: 'New clients', unit: '', t: T.newc, now: ms.newN, proj: projNew, f: v => Math.round(v), step: 5 },
-    { k: 'bev', name: 'Drink pre-order rate', unit: '%', t: T.bev, now: ms.bevAttach, proj: ms.bevAttach, f: v => pctStr(v, 0), step: 1 },
-    { k: 'noshow', name: 'No-show rate', unit: '%', t: T.noshow, now: ms.noshowPct, proj: ms.noshowPct, f: v => pctStr(v, 1), step: 0.5, lower: true }
-  ];
-}
-function targetsHTML(p) {
-  const rows = targetRows(p), T = S.targets;
-  const hero = '<section class="card tg-hero"><div class="tg-l"><p class="eyebrow">' + monthName(p.ym) + ' revenue target</p><div class="tg-in"><span>₹</span><input id="tg-rev" type="number" min="0" step="25000" value="' + T.revenue + '" aria-label="Monthly revenue target in rupees"></div>' +
-    '<p class="muted" id="tg-fmt">= ' + inr(T.revenue) + '</p><div class="tg-q"><button class="btn btn-ghost btn-xs" data-act="tgq:-5">-5%</button><button class="btn btn-ghost btn-xs" data-act="tgq:5">+5%</button><button class="btn btn-ghost btn-xs" data-act="tgq:10">+10%</button></div></div>' +
-    '<div class="tg-r"><div class="tgs ' + p.status + '">' + ic(TONE_ICON[p.status], 22) + '<div><b>' + p.label + '</b><small>Projected ' + inr(p.projected) + ' (' + pctStr(p.projPct, 0) + ')</small></div></div>' +
-    '<p class="tg-need">To reach the target you need <b>' + inr(p.need) + '</b> a day for the next <b>' + (Math.round(p.remDays * 10) / 10) + ' days</b> — recent average is <b>' + inr(p.avg14) + '</b>.</p></div></section>';
-
-  const table = '<div class="card tw"><table class="tbl sc-t"><thead><tr><th>Metric</th><th class="r">Target</th><th class="r">So far</th><th class="r">Projected month-end</th><th>Status</th></tr></thead><tbody>' + rows.map(r => {
-    const ratio = r.t ? r.proj / r.t : 0, ratioNow = r.t ? r.now / r.t : 0;
-    const tone = r.lower ? toneOf(r.proj / (r.t || 1), true) : toneOf(ratio, false);
-    const isRatio = ['util', 'repeat', 'bev', 'noshow', 'ticket'].includes(r.k);
-    return '<tr><td><b>' + r.name + '</b></td><td class="r"><label class="ti"><input data-tk="' + r.k + '" type="number" min="0" step="' + r.step + '" value="' + r.t + '" aria-label="' + r.name + ' target">' + (r.unit === '%' ? '<i>%</i>' : '') + '</label></td>' +
-      '<td class="r"><b>' + r.f(r.now) + '</b>' + (r.lower ? '' : '<small>' + pctStr(ratioNow * 100, 0) + ' of target</small>') + '</td><td class="r"><b>' + r.f(r.proj) + '</b><small>' + (isRatio ? 'at current rate' : pctStr(ratio * 100, 0) + ' of target') + '</small></td><td>' + toneChip(tone) + '</td></tr>';
-  }).join('') + '</tbody></table><div class="tbl-f"><span class="muted">Edit any target, then save — every dashboard number updates.</span><button class="btn btn-primary btn-sm" data-act="tgsave">' + ic('check', 16) + 'Save targets</button></div></div>';
-
-  /* what it takes */
-  const short = Math.max(0, p.target - p.projected), tk = p.ms.avgTicket || 1, remExp = Math.max(1, p.projected - p.rev);
-  const xtra = short / Math.max(0.5, p.remDays) / tk, upl = short / remExp * 100;
-  const takes = '<div class="takes">' + (short <= 0 ? '<p class="ok-p">' + ic('trendUp', 18) + 'You are on course to beat this target by <b>' + inr(p.projected - p.target) + '</b>. Consider a stretch goal next month.</p>' :
-    '<p>You are projected <b>' + inr(short) + '</b> short. Any one of these closes it:</p><ul class="levers"><li>' + ic('users', 18) + '<span><b>' + (p.remDays < 4 ? Math.ceil(short / tk) + ' extra appointments before month-end' : (Math.round(xtra * 10) / 10) + ' extra appointments a day for the rest of the month') + '</b> at today’s average ticket of ' + inr(tk) + '</span></li>' +
-      '<li>' + ic('sparkle', 18) + '<span><b>' + pctStr(upl, 1) + ' higher average ticket</b> on everything still to come (upsell a spa or a drink)</span></li>' +
-      '<li>' + ic('calendar', 18) + '<span>Fill quiet slots: utilisation is <b>' + pctStr(p.ms.util, 0) + '</b> against a ' + T.util + '% target</span></li></ul>') + '</div>';
-  const wi = whatIf(p, O.wi.extra, O.wi.ticket);
-  const whatCard = card('What if…', takes + '<div class="wi"><label><span>Extra appointments per day <b id="wi-e">+' + O.wi.extra + '</b></span><input id="wi-extra" type="range" min="0" max="10" step="1" value="' + O.wi.extra + '"></label>' +
-    '<label><span>Average ticket uplift <b id="wi-t">+' + O.wi.ticket + '%</b></span><input id="wi-ticket" type="range" min="0" max="25" step="1" value="' + O.wi.ticket + '"></label>' +
-    '<div class="wi-out"><small>Projected month-end</small><b id="wi-v">' + inr(wi) + '</b><span id="wi-p" class="chip ' + (wi >= p.target ? 'good' : 'warn') + '">' + pctStr(wi / p.target * 100, 0) + ' of target</span></div></div>', { sub: 'Try levers and see where the month lands', cls: 'c5', fold: true });
-
-  const rem = p.projected - p.rev;
-  const scen = [['Cautious', 0.9], ['Expected', 1], ['Strong', 1.1]].map(s => { const v = p.rev + rem * s[1]; return '<li><span>' + s[0] + '<small>remaining days ' + (s[1] === 1 ? 'as forecast' : (s[1] < 1 ? '10% weaker' : '10% stronger')) + '</small></span><b>' + inr(v) + '</b>' + toneChip(toneOf(v / p.target, false), pctStr(v / p.target * 100, 0)) + '</li>'; }).join('');
-  const scenCard = card('Month-end scenarios', '<ul class="scen">' + scen + '</ul>', { sub: 'Based on revenue still expected from here', fold: true });
-  const pathCard = card('Path to target', chartSlot('cum', { type: 'cum', p }) + '<div class="legend lg"><span><i class="ln act"></i>Actual</span><span><i class="ln proj"></i>Projected</span><span><i class="ln tgt"></i>Target pace</span></div>', { sub: 'Cumulative revenue · ' + monthName(p.ym), fold: true });
-  return hero + table + '<div class="grid"><div class="c7 col">' + pathCard + scenCard + '</div>' + whatCard + '</div>';
-}
-
-/* =====================================================================
-   EVENTS
-   ===================================================================== */
-function ownerClick(e) {
-  const el = e.target.closest('[data-act]');
-  if (!el) return false;
-  const a = el.getAttribute('data-act').split(':'), act = a[0], v = a.slice(1).join(':');
-  switch (act) {
-    case 'tab': O.tab = v; O.collect = null; O.editStaff = null; if (v === 'appointments') UI.unread = 0; navigate('owner', v, true); renderOwner({ top: true }); refreshChrome(); break;
-    case 'scope': O.scope = v; O.limit = 15; O.collect = null; renderOwner(); break;
-    case 'more': O.limit += 15; renderOwner(); break;
-    case 'collect': O.modal = { type: 'collect', id: v }; O.cm = { method: 'upi', tip: 0 }; document.body.classList.add('lock'); renderOwner(); break;
-    case 'pay': { const p = v.split(':'); collectPayment(p[0], p[1]); O.collect = null; toast('Collected ' + inr(BID.get(p[0]).total) + ' via ' + METHOD[p[1]], 'wallet'); renderOwner(); break; }
-    case 'collect-all': { const n = collectAllPending(); toast(n ? n + ' pending bills marked as collected' : 'Nothing pending', 'wallet'); renderOwner(); break; }
-    case 'noshow': markNoShow(v); toast('Marked as no-show', 'alert'); renderOwner(); break;
-    case 'cancelb': cancelBooking(v); toast('Booking cancelled — slot released', 'ban'); renderOwner(); break;
-    case 'sim': {
-      const b = simulateBooking();
-      if (b) { UI.newIds.add(b.id); UI.unread = (UI.unread || 0) + 1; toast('New booking · ' + b.customer.name + ' · ' + relDay(b.date) + ' ' + fmtTime(b.start) + ' · ' + inr(b.total), 'bell', 4200); renderOwner(); refreshChrome(); }
-      else toast('No free slots found to simulate', 'alert');
-      break;
-    }
-    case 'tm': O.tm = v; O.editStaff = null; renderOwner(); break;
-    case 'staff': O.drawer = v; O.dlimit = 25; renderOwner(); document.body.classList.add('lock'); break;
-    case 'dmore': O.dlimit = (O.dlimit || 25) + 25; renderOwner(); break;
-    case 'drawer': O.drawer = null; document.body.classList.remove('lock'); renderOwner(); break;
-    case 'tedit': O.editStaff = v; renderOwner(); break;
-    case 'tcancel': O.editStaff = null; renderOwner(); break;
-    case 'tsave': {
-      const rev = +($('#t-rev').value), svc = +($('#t-svc').value);
-      if (!(rev > 0) || !(svc > 0)) { toast('Enter targets greater than zero', 'alert'); break; }
-      S.staffTargets[v] = { rev: Math.round(rev), svc: Math.round(svc) }; save(); O.editStaff = null; toast('Target updated for ' + STF[v].name, 'target'); renderOwner(); break;
-    }
-    case 'tgq': { const cur = +($('#tg-rev').value) || S.targets.revenue; S.targets.revenue = roundTo(cur * (1 + (+v) / 100), 5000); save(); toast('Revenue target set to ' + inr(S.targets.revenue), 'target'); renderOwner(); break; }
-    case 'tgsave': {
-      const nv = {};
-      $$('[data-tk]').forEach(i => { nv[i.getAttribute('data-tk')] = +i.value; });
-      nv.revenue = +($('#tg-rev').value);
-      if (!(nv.revenue > 0)) { toast('Revenue target must be greater than zero', 'alert'); break; }
-      Object.assign(S.targets, nv); save(); toast('Targets saved — dashboard updated', 'target'); renderOwner(); break;
-    }
-    default: return owner2Click(e);
+function addSlots(date, mins, staff) {
+  const cfg = oCfg(), now = nowIST(), out = [], busy = oAll().filter(b => b.date === date && ['new', 'confirmed'].includes(b.status));
+  for (let t = cfg.salon.open; t + mins <= cfg.salon.close; t += cfg.salon.step || 30) {
+    if (date === now.date && t < now.min - 30) continue;
+    const over = busy.filter(b => b.start < t + mins && b.start + b.dur > t);
+    if (over.length < cfg.staff.length && !(staff && over.some(b => (b.staff || b.pref) === staff))) out.push(t);
   }
-  return true;
+  return out;
+}
+function oRefreshModal() { const host = $('#modal-host'); if (host) host.innerHTML = modalHTML(); else renderOwner(); }
+
+/* ---------- actions ---------- */
+async function oStatus(id, status, extra) {
+  if (O.sample) { const b = O.sdata.map.get(id); if (!b) return null; Object.assign(b, { status, updated: Date.now() }, extra || {}); if (status === 'done' && b.collected == null) b.collected = b.total; if (status === 'confirmed' && !b.staff) b.staff = (extra && extra.staff) || b.pref || null; return b; }
+  const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status }, extra || {}) });
+  O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; return d.booking;
+}
+async function ownerAct(a, arg, el) {
+  if (a === 'o-login') { oLogin(); return true; }
+  if (a === 'o-sample-login' || a === 'o-sample-on') { startSample(); return true; }
+  if (a === 'o-sample-off') { O.sample = false; O.sdata = null; O.draft = null; if (!O.authed) renderLogin(); else { oPoll(); renderOwner(); } return true; }
+  if (a === 'o-tab') { O.tab = arg; if (arg !== 'settings') { O.draft = null; O.dirty = false; } history.replaceState(null, '', '#/owner/' + arg); renderOwner(); window.scrollTo(0, 0); return true; }
+  if (a === 'o-day') { O.calDate = arg; renderOwner(); return true; }
+  if (a === 'o-open-req') { O.tab = 'today'; renderOwner(); const c = $('#rq-' + arg); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('flash'); } return true; }
+  if (a === 'o-notify') { oUnlockAudio(); try { Notification.requestPermission().then(() => renderOwner()); } catch (e) { /* ignore */ } return true; }
+  if (a === 'o-confirm') {
+    const sel = $('select[data-arg="' + arg + '"]'), staff = sel ? sel.value : undefined;
+    try { const b = await oStatus(arg, 'confirmed', { staff }); toast('Confirmed — tell ' + b.name.split(' ')[0] + ' on WhatsApp', 'good', 8000, { act: 'o-wa', arg: b.id, label: 'WhatsApp' }); delete O.pick[arg]; oUpdatePending(); renderOwner(); }
+    catch (e) { toast(e.message, 'bad', 5000); }
+    return true;
+  }
+  if (a === 'o-wa') { const b = O.sample ? O.sdata.map.get(arg) : O.live.get(arg); if (b) window.open(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff))), '_blank', 'noopener'); return true; }
+  if (a === 'o-decline') {
+    try { const b = await oStatus(arg, 'declined'); toast('Declined — let ' + b.name.split(' ')[0] + ' know?', 'info', 8000, { act: 'o-wa-no', arg: b.id, label: 'WhatsApp' }); oUpdatePending(); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); }
+    return true;
+  }
+  if (a === 'o-wa-no') { const b = O.sample ? O.sdata.map.get(arg) : O.live.get(arg); if (b) window.open(waLink(b.phone, waDeclineText(b, oCfg().salon.name)), '_blank', 'noopener'); return true; }
+  if (a === 'o-collect') { O.modal = { type: 'collect', id: arg, method: 'cash' }; renderOwner(); return true; }
+  if (a === 'o-method') { O.modal.method = arg; oRefreshModal(); return true; }
+  if (a === 'o-done') {
+    const amt = Math.round(+(($('#m-amt') || {}).value) || 0);
+    try { await oStatus(arg, 'done', { collected: amt, method: O.modal.method }); O.modal = null; toast('Done — ' + inr(amt) + ' recorded', 'good'); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); }
+    return true;
+  }
+  if (a === 'o-noshow') { try { await oStatus(arg, 'noshow'); toast('Marked as no-show', 'info'); renderOwner(); } catch (e) { toast(e.message, 'bad'); } return true; }
+  if (a === 'o-close') { O.modal = null; renderOwner(); return true; }
+  if (a === 'o-add') { const t = nowIST().date; O.add = { name: '', phone: '', sel: new Set(), date: O.calDate && O.calDate >= t ? O.calDate : t, time: null, staff: '', err: '' }; O.modal = { type: 'add' }; renderOwner(); return true; }
+  if (a === 'o-a-save') {
+    const x = O.add; x.name = ($('#a-name') || {}).value || x.name; x.phone = ($('#a-phone') || {}).value || x.phone;
+    if (O.sample) { toast('Sample view — switch to live to add real bookings.', 'info'); return true; }
+    try { const d = await api('/api/owner/book', { pin: O.pin, body: { name: x.name, phone: x.phone, items: Array.from(x.sel), date: x.date, start: x.time, staff: x.staff || undefined } }); O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; O.modal = null; O.calDate = d.booking.date; toast('Booking added', 'good'); renderOwner(); }
+    catch (e) { x.err = e.message; oRefreshModal(); }
+    return true;
+  }
+  if (a === 'o-csv') { oCsv(); return true; }
+  if (a === 'o-logout') { O.authed = false; O.pin = ''; lsDel('lr.pin'); clearInterval(pollT); O.live = new Map(); O.draft = null; renderLogin(); return true; }
+  /* settings */
+  if (a === 'o-add-staff') { oDraft().staff.push({ id: 's' + Date.now().toString(36), name: 'New stylist', target: 100000 }); O.dirty = true; renderOwner(); return true; }
+  if (a === 'o-rm-staff') { const d = oDraft(); if (d.staff.length > 1) { d.staff.splice(+arg, 1); O.dirty = true; renderOwner(); } else toast('Keep at least one stylist.', 'info'); return true; }
+  if (a === 'o-add-svc') { oDraft().services.push({ id: 'x' + Date.now().toString(36), name: 'New service', cat: 'hair', g: 'u', mins: 30, price: 500, on: true }); O.dirty = true; renderOwner(); const rows = $$('.srow .sn'); if (rows.length) { const last = rows[rows.length - 1]; last.focus(); last.select(); } return true; }
+  if (a === 'o-discard') { O.draft = null; O.dirty = false; renderOwner(); return true; }
+  if (a === 'o-save') {
+    if (O.saving) return true; const d = oDraft(); O.saving = true; renderOwner();
+    try { const r = await api('/api/owner/config', { pin: O.pin, body: { salon: d.salon, staff: d.staff, services: d.services } }); O.cfg = r.config; O.cfgv = r.config.v; if (/^\d{4}$/.test(d.salon.pin)) { O.pin = d.salon.pin; lsSet('lr.pin', O.pin); } O.draft = null; O.dirty = false; O.saving = false; toast('Saved — customers see the changes now.', 'good'); }
+    catch (e) { O.saving = false; toast(e.message, 'bad', 5000); }
+    renderOwner(); return true;
+  }
+  return false;
+}
+function ownerClick(e) {
+  const el = e.target.closest('[data-act]'); if (!el) return false;
+  const a = el.getAttribute('data-act'); if (!a.startsWith('o-')) return false;
+  if (el.classList.contains('modal-bg') && e.target.closest('[data-stop]')) return true;     // click inside the dialog
+  if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff'].includes(a)) return false;   // handled on change
+  ownerAct(a, el.getAttribute('data-arg'), el); return true;
+}
+function ownerChange(e) {
+  const t = e.target, a = t.getAttribute && t.getAttribute('data-act');
+  if (a === 'o-pick') { O.pick[t.getAttribute('data-arg')] = t.value; return; }
+  if (a === 'o-a-svc') { const id = t.getAttribute('data-arg'); t.checked ? O.add.sel.add(id) : O.add.sel.delete(id); O.add.time = null; oRefreshModal(); return; }
+  if (a === 'o-a-date') { O.add.date = t.value; O.add.time = null; oRefreshModal(); return; }
+  if (a === 'o-a-time') { O.add.time = +t.value; return; }
+  if (a === 'o-a-staff') { O.add.staff = t.value; O.add.time = null; oRefreshModal(); return; }
+  if (t.hasAttribute && t.hasAttribute('data-set')) {
+    const v = t.hasAttribute('data-bool') ? t.checked : t.hasAttribute('data-num') ? (t.value === '' ? 0 : +t.value) : t.value;
+    setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
+    if (t.hasAttribute('data-bool')) { const row = t.closest('.srow'); if (row) { row.classList.toggle('off', !v); const sp = t.parentNode.querySelector('span'); if (sp) sp.textContent = v ? 'On' : 'Off'; } }
+    if (t.getAttribute('data-set') === 'salon.open' || t.getAttribute('data-set') === 'salon.close') renderOwner();
+  }
 }
 function ownerInput(e) {
   const t = e.target;
-  owner2Input(e);
-  if (t.id === 'ap-q') { O.q = t.value; O.limit = 15; clearTimeout(ownerInput.t); ownerInput.t = setTimeout(() => { const box = $('#ap-list'); if (box) box.innerHTML = apList(); }, 120); }
-  else if (t.id === 'tg-rev') { const f = $('#tg-fmt'); if (f) f.textContent = '= ' + inr(+t.value || 0); }
-  else if (t.id === 'wi-extra' || t.id === 'wi-ticket') {
-    O.wi.extra = +$('#wi-extra').value; O.wi.ticket = +$('#wi-ticket').value;
-    const p = projection(), v = whatIf(p, O.wi.extra, O.wi.ticket);
-    $('#wi-e').textContent = '+' + O.wi.extra; $('#wi-t').textContent = '+' + O.wi.ticket + '%'; $('#wi-v').textContent = inr(v);
-    const c = $('#wi-p'); c.textContent = pctStr(v / p.target * 100, 0) + ' of target'; c.className = 'chip ' + (v >= p.target ? 'good' : 'warn');
+  if (t.hasAttribute && t.hasAttribute('data-set') && t.tagName === 'INPUT' && t.type !== 'checkbox') {
+    if (t.hasAttribute('data-num')) t.value = t.value.replace(/\D/g, '');
+    if (t.getAttribute('data-set') === 'salon.pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
+    const v = t.hasAttribute('data-num') ? (t.value === '' ? 0 : +t.value) : t.value; setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
   }
+  if (t.id === 'pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
+  if (t.id === 'a-name' && O.add) O.add.name = t.value; if (t.id === 'a-phone' && O.add) { t.value = t.value.replace(/\D/g, '').slice(0, 10); O.add.phone = t.value; }
 }
-function ownerChange(e) {
-  owner2Change(e);
-  if (e.target.id === 'ap-s') { O.status = e.target.value; O.limit = 15; const box = $('#ap-list'); if (box) box.innerHTML = apList(); }
-}
-
-/* Today view: only what the owner acts on. Everything else lives under "More insights". */
-function ovHTML(p) {
-  const x = ovParts(p), pct = p.target ? p.rev / p.target * 100 : 0, tone = p.status;
-  const hero = '<section class="card hero-t hero-s"><div class="ht-top"><div><p class="eyebrow">' + monthName(p.ym) + ' so far</p><div class="hero-fig">' + inr(p.rev) + '</div><p class="ht-sub"><b>' + pctStr(pct, 0) + '</b> of your <b>' + inr(p.target) + '</b> target</p></div>' +
-    '<div class="ht-status ' + tone + '">' + ic(TONE_ICON[tone] || 'checkCircle', 22) + '<div><b>' + p.label + '</b><small>' + (p.projected >= p.target ? 'On course to finish ' + inrShort(p.projected - p.target) + ' over' : 'Heading for ' + inrShort(p.projected) + ' · ' + inrShort(p.target - p.projected) + ' short') + '</small></div></div></div>' +
-    '<div class="hmeter" role="img" aria-label="' + pctStr(pct) + ' of target"><span class="hm-proj" style="width:' + clamp(p.projected / p.target * 100, 0, 100) + '%"></span><span class="hm-fill" style="width:' + clamp(pct, 0, 100) + '%"></span><span class="hm-tick" style="left:' + clamp(p.elapsed * 100, 0, 100) + '%"></span></div></section>';
-  const tiles = '<div class="kpis kpis3">' + kpi('Today’s appointments', x.tb.length, x.done + ' done · ' + x.inSvc + ' in chair · ' + x.upc + ' to come') + kpi('Collected today', inr(x.collected), inrShort(x.toCome) + ' still to come') +
-    kpi('Bills to collect', inr(x.pending), x.pending ? '<button class="link" data-act="collect-all">Mark all as collected</button>' : 'All clear') + '</div>';
-  const insights = '<details class="more-ins card"' + (O.insOpen ? ' open' : '') + '><summary><span><b>More insights</b><small>Revenue path, daily revenue, busiest hours, what sells, money flow</small></span>' + ic('chevD', 18) + '</summary><div class="grid">' +
-    x.cumCard + x.dailyCard + x.heatCard + x.mixCard + x.moneyCard + x.flow + x.pantryCard + '</div></details>';
-  return ovAlerts() + hero + tiles + '<div class="grid">' + x.nextCard + x.floorCardHTML + '</div>' + insights;
-}
-function moreHTML() {
-  const items = [['billing', 'receipt', 'Billing & invoices', 'Invoice numbers, GST, payments'], ['rewards', 'gift', 'Rewards & offers', 'Coins, Pass, packages, offers'], ['targets', 'target', 'Targets', 'Targets vs where you are'], ['settings', 'sliders', 'Settings', 'Prices, costs, slabs, policies, Google Sheet']];
-  return '<div class="more-grid">' + items.map(i => '<button class="card more-i" data-act="tab:' + i[0] + '">' + ic(i[1], 26) + '<span><b>' + i[2] + '</b><small>' + i[3] + '</small></span>' + ic('chevR', 18) + '</button>').join('') + '</div>';
+function oCsv() {
+  const rows = [['ID', 'Date', 'Time', 'Name', 'Phone', 'Services', 'Stylist', 'Status', 'Total', 'Collected', 'Paid by']].concat(oAll().sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1).map(b => [b.id, b.date, fmtTime(b.start), b.name, b.phone, itemsText(b), oStaff(b.staff), b.status, b.total, b.collected || 0, b.method || '']));
+  const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'look-revived-bookings.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
