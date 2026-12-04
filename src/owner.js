@@ -2,7 +2,8 @@
    OWNER DASHBOARD · Overview · Appointments · Team · Targets & projection
    ===================================================================== */
 
-const O = { tab: 'overview', scope: 'today', q: '', status: 'all', limit: 40, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } };
+const O = { tab: 'overview', scope: 'today', q: '', status: 'all', limit: 15, tm: 'this', drawer: null, collect: null, editStaff: null, wi: { extra: 0, ticket: 0 } };
+const OPRIMARY = ['overview', 'appointments', 'team', 'inventory'];
 const OTABS = [['overview', 'Overview', 'grid'], ['appointments', 'Bookings', 'list'], ['team', 'Team', 'users'], ['inventory', 'Stock', 'box'], ['billing', 'Billing', 'receipt'], ['rewards', 'Rewards', 'gift'], ['targets', 'Targets', 'target'], ['settings', 'Settings', 'sliders']];
 
 const TONE_ICON = { ahead: 'trendUp', on: 'checkCircle', warn: 'alert', bad: 'trendDown' };
@@ -27,19 +28,23 @@ function renderOwner(opts) {
   else if (O.tab === 'billing') content = billingHTML();
   else if (O.tab === 'rewards') content = rewardsHTML();
   else if (O.tab === 'settings') content = settingsHTML();
+  else if (O.tab === 'more') content = moreHTML();
   else content = targetsHTML(p);
   const titles = {
     overview: [greeting() + ', owner', 'Here is how ' + SALON.name + ' is doing · ' + dayLong(S.today)],
     appointments: ['Bookings', 'Everyone who booked — when, with whom, and what has been collected'],
     team: ['Team performance', 'Work done by each employee this month against their monthly target'],
     targets: ['Targets & projection', 'Where the business stands against the targets you set'],
+    more: ['More', 'Billing, rewards, targets and settings'],
     inventory: ['Inventory', 'Products, stock used by each service and low-stock alerts'],
     billing: ['Billing & invoices', 'Every invoice number, GST and payment — export to your Google Sheet'],
     rewards: ['Rewards, passes & offers', 'What customers earn and redeem — every rule is yours to edit'],
     settings: ['Settings', 'You control every rule: prices, costs, commission slabs, policies and integrations']
   }[O.tab];
-  const nav = OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="tab:' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 22) + '<span>' + t[1] + '</span>' +
-    (t[0] === 'appointments' && UI.unread ? '<em class="bdg">' + UI.unread + '</em>' : '') + '</button>').join('');
+  const moreOn = O.tab === 'more' || !OPRIMARY.includes(O.tab);
+  const nav = OTABS.map(t => '<button class="ni' + (OPRIMARY.includes(t[0]) ? '' : ' sec') + (O.tab === t[0] ? ' on' : '') + '" data-act="tab:' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 22) + '<span>' + t[1] + '</span>' +
+    (t[0] === 'appointments' && UI.unread ? '<em class="bdg">' + UI.unread + '</em>' : '') + '</button>').join('') +
+    '<button class="ni more-btn' + (moreOn ? ' on' : '') + '" data-act="tab:more" aria-current="' + moreOn + '">' + ic('more', 22) + '<span>More</span></button>';
   root.innerHTML = '<div class="own"><nav class="own-nav" aria-label="Owner sections"><div class="own-brand"><span class="mono">LR</span><div><b>' + SALON.name + '</b><small>Owner dashboard</small></div></div>' + nav +
     '<div class="own-clock">' + ic('clock', 16) + '<div><small>Demo time</small><b>' + fmtTime(S.clock) + '</b></div></div></nav>' +
     '<section class="own-main"><header class="own-head"><div><h1>' + esc(titles[0]) + '</h1><p>' + esc(titles[1]) + '</p></div>' +
@@ -49,8 +54,10 @@ function renderOwner(opts) {
   if (opts.top) window.scrollTo({ top: 0, behavior: 'auto' }); else window.scrollTo({ top: sy, behavior: 'auto' });
 }
 
+O.open = {};
 function card(title, body, o) {
   o = o || {};
+  if (o.fold) return '<details class="card cd fold ' + (o.cls || '') + '" data-ft="' + esc(title) + '"' + (o.open || O.open[title] ? ' open' : '') + '><summary><span><b>' + title + '</b>' + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</span>' + ic('chevD', 18) + '</summary><div class="fold-b">' + body + '</div></details>';
   return '<section class="card cd ' + (o.cls || '') + '"><header class="cd-h"><div><h2>' + title + '</h2>' + (o.sub ? '<p>' + o.sub + '</p>' : '') + '</div>' + (o.right || '') + '</header>' + body + '</section>';
 }
 function deltaChip(cur, prev, mode, label) {
@@ -64,7 +71,7 @@ function kpi(label, value, sub, extra) { return '<div class="kpi"><div class="kp
 /* =====================================================================
    OVERVIEW
    ===================================================================== */
-function ovHTML(p) {
+function ovParts(p) {
   const A = agg(), ms = p.ms, lm = monthStats(addMonths(p.ym, -1)), lmLabel = MON[+addMonths(p.ym, -1).slice(5, 7) - 1];
   const pct = p.target ? p.rev / p.target * 100 : 0;
   const tone = p.status;
@@ -104,8 +111,9 @@ function ovHTML(p) {
     '<div class="legend lg"><span><i class="sw bar-act"></i>Completed</span><span><i class="sw bar-pipe"></i>Booked ahead</span></div>', { sub: monthName(p.ym) + ' · hover a day for details', cls: 'c5' });
 
   /* live floor + up next */
-  const floorCardHTML = card('Live on the floor', '<div class="ofloor">' + ownerFloor() + '</div>', { sub: 'Demo time ' + fmtTime(S.clock) + ' · who is with a client, who is free, who is on break', cls: 'c12' });
-  const next = S.bookings.filter(b => b.status !== 'cancelled' && (statusOf(b) === 'upcoming' || statusOf(b) === 'inservice')).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).slice(0, 6);
+  const fl = floorNow(), cnt = st => fl.filter(x => x.state === st).length;
+  const floorCardHTML = card('Right now', '<div class="fl-sum"><span class="chip live">' + ic('bolt', 14) + cnt('busy') + ' with clients</span><span class="chip good">' + ic('check', 14) + cnt('free') + ' free</span><span class="chip neutral">' + ic('coffee', 14) + cnt('break') + ' on break</span></div><details class="tv" data-ft="floor"' + (O.open.floor ? ' open' : '') + '><summary>See who is where</summary><div class="ofloor">' + ownerFloor() + '</div></details>', { sub: 'Demo time ' + fmtTime(S.clock), cls: 'c5' });
+  const next = S.bookings.filter(b => b.status !== 'cancelled' && (statusOf(b) === 'upcoming' || statusOf(b) === 'inservice')).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start).slice(0, 4);
   const nextHTML = next.length ? '<ul class="upnext">' + next.map(b => '<li><div class="un-t"><b>' + fmtTime(b.start) + '</b><small>' + relDay(b.date) + '</small></div><div class="un-b"><b>' + esc(b.customer.name) + (b.customer.isNew ? ' <span class="badge">New</span>' : '') + '</b><span>' +
     b.items.map(i => esc(SVC[i.svc].name) + ' · ' + esc(firstName(STF[i.staff].name))).join(' + ') + '</span></div><div class="un-r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<span title="' + esc(bevText(b.bev)) + '">' + ic('cup', 14) + '</span>' : '') + '</div></li>').join('') + '</ul>' : '<p class="muted">No upcoming appointments.</p>';
   const nextCard = card('Up next', nextHTML, { sub: 'Next appointments across the salon', cls: 'c7', right: '<button class="link" data-act="tab:appointments">All bookings ' + ic('arrowR', 14) + '</button>' });
@@ -139,7 +147,7 @@ function ovHTML(p) {
   const pantryCard = card('Pantry queue', pantry.length ? '<ul class="pantry">' + pantry.slice(0, 7).map(b => '<li><span class="pt">' + fmtTime(Math.max(S.clock, b.start - 5)) + '</span><span class="pb"><b>' + esc(bevText(b.bev)) + '</b><small>for ' + esc(b.customer.name) + ' · sits at ' + fmtTime(b.start) + '</small></span></li>').join('') + '</ul>' + (pantry.length > 7 ? '<p class="muted">+' + (pantry.length - 7) + ' more later today</p>' : '') : '<p class="muted">No drink orders waiting.</p>',
     { sub: plural(pantryAll.length, 'drink order') + ' today · ' + inr(pantryRev) + ' · prepared 5 min before the customer sits', cls: 'c5' });
 
-  return ovAlerts() + hero + kpis + '<div class="grid">' + cumCard + dailyCard + floorCardHTML + nextCard + pantryCard + heatCard + mixCard + moneyCard + ovFlow(p) + '</div>';
+  return { tb, done, inSvc, upc, collected, pending, toCome, cumCard, dailyCard, floorCardHTML, nextCard, pantryCard, heatCard, mixCard, moneyCard, flow: ovFlow(p) };
 }
 
 function hourCounts() {
@@ -223,7 +231,7 @@ function apList() {
   if (!all.length) return sum + '<div class="empty card">' + ic('calendar', 28) + '<p>No bookings match these filters.</p></div>';
   return sum + '<div class="card tw ap-tw"><table class="tbl ap-t"><thead><tr><th>Booking</th><th>Date &amp; slot</th><th>Customer</th><th>Services · stylist · drink</th><th class="r">Amount</th><th>Status &amp; payment</th><th></th></tr></thead><tbody>' + list.map(apRow).join('') + '</tbody></table></div>' +
     '<div class="ap-cards">' + list.map(apCard).join('') + '</div>' +
-    (all.length > list.length ? '<div class="more"><button class="btn btn-ghost" data-act="more">Show ' + Math.min(40, all.length - list.length) + ' more <small>(' + (all.length - list.length) + ' left)</small></button></div>' : '');
+    (all.length > list.length ? '<div class="more"><button class="btn btn-ghost" data-act="more">Show ' + Math.min(15, all.length - list.length) + ' more <small>(' + (all.length - list.length) + ' left)</small></button></div>' : '');
 }
 function apActions(b) {
   const st = statusOf(b);
@@ -243,20 +251,27 @@ function arrivalNote(b) {
   else if (b.arrived && b.date === S.today && statusOf(b) !== 'completed') h += '<small class="ok-t">Checked in</small>';
   return h ? (h.indexOf('<small') === 0 ? h : '<small>' + h.replace(/^ · /, '') + '</small>') : '';
 }
+function bkChip(b) {
+  const st = statusOf(b);
+  if (st === 'cancelled' || st === 'noshow') return statusChip(st, b);
+  if (b.pay.status === 'paid') return '<span class="chip good">' + ic('checkCircle', 14) + 'Paid · ' + (METHOD[b.pay.method] || '') + '</span>';
+  if (st === 'completed') return '<span class="chip warn">' + ic('wallet', 14) + 'Collect ' + inr(b.total) + '</span>';
+  return statusChip(st, b);
+}
 function apSvc(b) { return b.items.map(i => '<span class="sv">' + esc(SVC[i.svc].name) + '<i>' + esc(firstName(STF[i.staff].name)) + '</i></span>').join(''); }
 function isNewRow(b) { return UI.newIds.has(b.id) ? '<span class="badge new">NEW</span>' : ''; }
 function apRow(b) {
-  return '<tr class="' + (UI.newIds.has(b.id) ? 'hl' : '') + '"><td><b>' + esc(b.id) + '</b> ' + isNewRow(b) + '<small>' + (b.source === 'app' ? 'Booked in app' : 'Walk-in') + '</small></td>' +
+  return '<tr class="' + (UI.newIds.has(b.id) ? 'hl' : '') + '"><td><b>' + esc(b.id) + '</b> ' + isNewRow(b) + '</td>' +
     '<td><b>' + esc(relDay(b.date)) + '</b><small>' + fmtRange(b.start, b.end) + '</small></td>' +
     '<td><b>' + esc(b.customer.name) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small>' + arrivalNote(b) + '</td>' +
     '<td class="svs-c"><div class="svs">' + apSvc(b) + '</div>' + (b.bev ? '<div class="bv" title="' + esc(bevText(b.bev)) + '">' + ic('cup', 15) + esc(bevText(b.bev)) + '</div>' : '') + '</td>' +
-    '<td class="r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<small>incl. ' + inr(bevTotal(b.bev)) + ' drink</small>' : '') + '</td><td class="stp">' + statusChip(statusOf(b), b) + payChip(b) + '</td><td class="act">' + apActions(b) + '</td></tr>';
+    '<td class="r"><b>' + inr(b.total) + '</b>' + (b.bev ? '<small>incl. ' + inr(bevTotal(b.bev)) + ' drink</small>' : '') + '</td><td class="stp">' + bkChip(b) + '</td><td class="act">' + apActions(b) + '</td></tr>';
 }
 function apCard(b) {
-  return '<article class="ap' + (UI.newIds.has(b.id) ? ' hl' : '') + '"><div class="ap-t1"><div><b>' + esc(relDay(b.date)) + ' · ' + fmtTime(b.start) + '</b><small>' + fmtRange(b.start, b.end) + ' · ' + esc(b.id) + '</small></div>' + statusChip(statusOf(b), b) + '</div>' +
+  return '<article class="ap' + (UI.newIds.has(b.id) ? ' hl' : '') + '"><div class="ap-t1"><div><b>' + esc(relDay(b.date)) + ' · ' + fmtTime(b.start) + '</b><small>' + fmtRange(b.start, b.end) + '</small></div>' + bkChip(b) + '</div>' +
     '<div class="ap-n"><b>' + esc(b.customer.name) + ' ' + isNewRow(b) + '</b><small>' + fmtPhone(b.customer.phone) + (b.customer.isNew ? ' · <span class="newc">New client</span>' : '') + '</small>' + arrivalNote(b) + '</div>' +
     '<div class="svs">' + apSvc(b) + '</div>' + (b.bev ? '<div class="bv">' + ic('cup', 15) + esc(bevText(b.bev)) + '</div>' : '') +
-    '<div class="ap-f1"><div><b>' + inr(b.total) + '</b></div>' + payChip(b) + '</div><div class="ap-a">' + apActions(b) + '</div></article>';
+    '<div class="ap-f1"><div><b>' + inr(b.total) + '</b></div><div class="ap-a">' + apActions(b) + '</div></div></article>';
 }
 
 /* =====================================================================
@@ -292,9 +307,7 @@ function teamHTML(p) {
     return '<article class="sc"><header>' + avatar(s, 46) + '<div><b>' + esc(s.name) + '</b><span>' + esc(s.role) + '</span></div>' + (st || '<span class="rank">#' + (i + 1) + '</span>') + '</header>' +
       '<div class="sc-fig"><div><b>' + inr(x.rev) + '</b><span>of ' + inr(t.rev) + ' monthly target</span></div><div class="pct ' + tone + '">' + pctStr(r.pr * 100, 0) + '</div></div>' +
       meter(r.pr * 100, isNow ? elapsed * 100 : null, tone) +
-      '<div class="sc-sv"><span><b>' + x.svc + '</b> services <i>of ' + t.svc + ' target</i></span><span class="mini-m">' + meter(r.sr * 100, isNow ? elapsed * 100 : null, tone) + '</span></div>' +
-      '<dl class="sc-st"><div><dt>Clients</dt><dd>' + x.clients + '</dd></div><div><dt>Avg / service</dt><dd>' + inr(x.svc ? x.rev / x.svc : 0) + '</dd></div><div><dt>Hours worked</dt><dd>' + (Math.round(x.min / 6) / 10) + ' h</dd></div></dl>' +
-      slabLine(pr.by[s.id], t) + '<footer>' + toneChip(tone, label) + '<span class="sp"></span><button class="link" data-act="tedit:' + s.id + '">' + ic('edit', 14) + 'Target</button><button class="btn btn-ghost btn-xs" data-act="staff:' + s.id + '">Work log ' + ic('chevR', 14) + '</button></footer></article>';
+      '<p class="sc-line"><b>' + x.svc + '</b> of ' + t.svc + ' services · ' + x.clients + ' clients</p>' + '<footer>' + toneChip(tone, label) + '<span class="sp"></span><button class="link" data-act="tedit:' + s.id + '">' + ic('edit', 14) + 'Target</button><button class="btn btn-ghost btn-xs" data-act="staff:' + s.id + '">Work log ' + ic('chevR', 14) + '</button></footer></article>';
   }).join('');
   return head + '<div class="sc-grid">' + cards + '</div><div style="margin-top:16px">' + payrollHTML(ym) + '</div>';
 }
@@ -358,12 +371,12 @@ function targetsHTML(p) {
   const wi = whatIf(p, O.wi.extra, O.wi.ticket);
   const whatCard = card('What if…', takes + '<div class="wi"><label><span>Extra appointments per day <b id="wi-e">+' + O.wi.extra + '</b></span><input id="wi-extra" type="range" min="0" max="10" step="1" value="' + O.wi.extra + '"></label>' +
     '<label><span>Average ticket uplift <b id="wi-t">+' + O.wi.ticket + '%</b></span><input id="wi-ticket" type="range" min="0" max="25" step="1" value="' + O.wi.ticket + '"></label>' +
-    '<div class="wi-out"><small>Projected month-end</small><b id="wi-v">' + inr(wi) + '</b><span id="wi-p" class="chip ' + (wi >= p.target ? 'good' : 'warn') + '">' + pctStr(wi / p.target * 100, 0) + ' of target</span></div></div>', { sub: 'Try levers and see where the month lands', cls: 'c5' });
+    '<div class="wi-out"><small>Projected month-end</small><b id="wi-v">' + inr(wi) + '</b><span id="wi-p" class="chip ' + (wi >= p.target ? 'good' : 'warn') + '">' + pctStr(wi / p.target * 100, 0) + ' of target</span></div></div>', { sub: 'Try levers and see where the month lands', cls: 'c5', fold: true });
 
   const rem = p.projected - p.rev;
   const scen = [['Cautious', 0.9], ['Expected', 1], ['Strong', 1.1]].map(s => { const v = p.rev + rem * s[1]; return '<li><span>' + s[0] + '<small>remaining days ' + (s[1] === 1 ? 'as forecast' : (s[1] < 1 ? '10% weaker' : '10% stronger')) + '</small></span><b>' + inr(v) + '</b>' + toneChip(toneOf(v / p.target, false), pctStr(v / p.target * 100, 0)) + '</li>'; }).join('');
-  const scenCard = card('Month-end scenarios', '<ul class="scen">' + scen + '</ul>', { sub: 'Based on revenue still expected from here' });
-  const pathCard = card('Path to target', chartSlot('cum', { type: 'cum', p }) + '<div class="legend lg"><span><i class="ln act"></i>Actual</span><span><i class="ln proj"></i>Projected</span><span><i class="ln tgt"></i>Target pace</span></div>', { sub: 'Cumulative revenue · ' + monthName(p.ym) });
+  const scenCard = card('Month-end scenarios', '<ul class="scen">' + scen + '</ul>', { sub: 'Based on revenue still expected from here', fold: true });
+  const pathCard = card('Path to target', chartSlot('cum', { type: 'cum', p }) + '<div class="legend lg"><span><i class="ln act"></i>Actual</span><span><i class="ln proj"></i>Projected</span><span><i class="ln tgt"></i>Target pace</span></div>', { sub: 'Cumulative revenue · ' + monthName(p.ym), fold: true });
   return hero + table + '<div class="grid"><div class="c7 col">' + pathCard + scenCard + '</div>' + whatCard + '</div>';
 }
 
@@ -376,8 +389,8 @@ function ownerClick(e) {
   const a = el.getAttribute('data-act').split(':'), act = a[0], v = a.slice(1).join(':');
   switch (act) {
     case 'tab': O.tab = v; O.collect = null; O.editStaff = null; if (v === 'appointments') UI.unread = 0; navigate('owner', v, true); renderOwner({ top: true }); refreshChrome(); break;
-    case 'scope': O.scope = v; O.limit = 40; O.collect = null; renderOwner(); break;
-    case 'more': O.limit += 40; renderOwner(); break;
+    case 'scope': O.scope = v; O.limit = 15; O.collect = null; renderOwner(); break;
+    case 'more': O.limit += 15; renderOwner(); break;
     case 'collect': O.modal = { type: 'collect', id: v }; O.cm = { method: 'upi', tip: 0 }; document.body.classList.add('lock'); renderOwner(); break;
     case 'pay': { const p = v.split(':'); collectPayment(p[0], p[1]); O.collect = null; toast('Collected ' + inr(BID.get(p[0]).total) + ' via ' + METHOD[p[1]], 'wallet'); renderOwner(); break; }
     case 'collect-all': { const n = collectAllPending(); toast(n ? n + ' pending bills marked as collected' : 'Nothing pending', 'wallet'); renderOwner(); break; }
@@ -415,7 +428,7 @@ function ownerClick(e) {
 function ownerInput(e) {
   const t = e.target;
   owner2Input(e);
-  if (t.id === 'ap-q') { O.q = t.value; O.limit = 40; clearTimeout(ownerInput.t); ownerInput.t = setTimeout(() => { const box = $('#ap-list'); if (box) box.innerHTML = apList(); }, 120); }
+  if (t.id === 'ap-q') { O.q = t.value; O.limit = 15; clearTimeout(ownerInput.t); ownerInput.t = setTimeout(() => { const box = $('#ap-list'); if (box) box.innerHTML = apList(); }, 120); }
   else if (t.id === 'tg-rev') { const f = $('#tg-fmt'); if (f) f.textContent = '= ' + inr(+t.value || 0); }
   else if (t.id === 'wi-extra' || t.id === 'wi-ticket') {
     O.wi.extra = +$('#wi-extra').value; O.wi.ticket = +$('#wi-ticket').value;
@@ -426,5 +439,22 @@ function ownerInput(e) {
 }
 function ownerChange(e) {
   owner2Change(e);
-  if (e.target.id === 'ap-s') { O.status = e.target.value; O.limit = 40; const box = $('#ap-list'); if (box) box.innerHTML = apList(); }
+  if (e.target.id === 'ap-s') { O.status = e.target.value; O.limit = 15; const box = $('#ap-list'); if (box) box.innerHTML = apList(); }
+}
+
+/* Today view: only what the owner acts on. Everything else lives under "More insights". */
+function ovHTML(p) {
+  const x = ovParts(p), pct = p.target ? p.rev / p.target * 100 : 0, tone = p.status;
+  const hero = '<section class="card hero-t hero-s"><div class="ht-top"><div><p class="eyebrow">' + monthName(p.ym) + ' so far</p><div class="hero-fig">' + inr(p.rev) + '</div><p class="ht-sub"><b>' + pctStr(pct, 0) + '</b> of your <b>' + inr(p.target) + '</b> target</p></div>' +
+    '<div class="ht-status ' + tone + '">' + ic(TONE_ICON[tone] || 'checkCircle', 22) + '<div><b>' + p.label + '</b><small>' + (p.projected >= p.target ? 'On course to finish ' + inrShort(p.projected - p.target) + ' over' : 'Heading for ' + inrShort(p.projected) + ' · ' + inrShort(p.target - p.projected) + ' short') + '</small></div></div></div>' +
+    '<div class="hmeter" role="img" aria-label="' + pctStr(pct) + ' of target"><span class="hm-proj" style="width:' + clamp(p.projected / p.target * 100, 0, 100) + '%"></span><span class="hm-fill" style="width:' + clamp(pct, 0, 100) + '%"></span><span class="hm-tick" style="left:' + clamp(p.elapsed * 100, 0, 100) + '%"></span></div></section>';
+  const tiles = '<div class="kpis kpis3">' + kpi('Today’s appointments', x.tb.length, x.done + ' done · ' + x.inSvc + ' in chair · ' + x.upc + ' to come') + kpi('Collected today', inr(x.collected), inrShort(x.toCome) + ' still to come') +
+    kpi('Bills to collect', inr(x.pending), x.pending ? '<button class="link" data-act="collect-all">Mark all as collected</button>' : 'All clear') + '</div>';
+  const insights = '<details class="more-ins card"' + (O.insOpen ? ' open' : '') + '><summary><span><b>More insights</b><small>Revenue path, daily revenue, busiest hours, what sells, money flow</small></span>' + ic('chevD', 18) + '</summary><div class="grid">' +
+    x.cumCard + x.dailyCard + x.heatCard + x.mixCard + x.moneyCard + x.flow + x.pantryCard + '</div></details>';
+  return ovAlerts() + hero + tiles + '<div class="grid">' + x.nextCard + x.floorCardHTML + '</div>' + insights;
+}
+function moreHTML() {
+  const items = [['billing', 'receipt', 'Billing & invoices', 'Invoice numbers, GST, payments'], ['rewards', 'gift', 'Rewards & offers', 'Coins, Pass, packages, offers'], ['targets', 'target', 'Targets', 'Targets vs where you are'], ['settings', 'sliders', 'Settings', 'Prices, costs, slabs, policies, Google Sheet']];
+  return '<div class="more-grid">' + items.map(i => '<button class="card more-i" data-act="tab:' + i[0] + '">' + ic(i[1], 26) + '<span><b>' + i[2] + '</b><small>' + i[3] + '</small></span>' + ic('chevR', 18) + '</button>').join('') + '</div>';
 }

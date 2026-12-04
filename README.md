@@ -24,7 +24,7 @@ Switch between the two sides with the toggle at the top: **Customer app** ⇄ **
 
 Everything below is **owner-editable** (Rewards, Stock, Billing and Settings tabs). Defaults are shown; change any of them.
 
-- **Points & Pass** — customers earn **5 points per ₹100**; **1 point = ₹1** to redeem (minimum 50 points) as a discount or a **free add-on service**. The paid **Look Revived Pass** (Silver / Gold) gives a % discount and faster points. Customers see their balance from their mobile number (*My points & bookings*).
+- **Coins & Pass** — customers earn **5 coins per ₹100**; **1 coin = ₹1**. At checkout a **slider lets them choose exactly how many coins to spend** (in steps of 10, capped at 50% of the bill — both editable), or they can claim a **free add-on service** with coins. The wallet and the colourful **packages** carousel sit at the top of the booking screen. The paid **Look Revived Pass** (Silver / Gold) gives a % discount and faster points. Customers see their balance from their mobile number (*My points & bookings*).
 - **Packages, bundles & offers** — bundles sell services together at one price; offers apply automatically by day, time and minimum spend.
 - **Disposable cost + revenue split** — each service has a disposable cost (default ≈ 6%). Example: ₹1,000 service − ₹60 disposable = ₹940 shared between the employee (by slab) and the salon (₹188 / ₹752 at a 20% slab).
 - **Incremental slabs, incentive, tips** — commission is paid per slab on the employee's monthly net revenue (default 20% up to ₹50K → 25% up to ₹1L → 30% above). Hitting the monthly target adds a **10%** incentive on their net revenue. Tips go to the employees who did the service. Payroll table in the Team tab.
@@ -37,6 +37,9 @@ Everything below is **owner-editable** (Rewards, Stock, Billing and Settings tab
 
 ### Assumptions to confirm
 Points are earned on services (not drinks); the 10% incentive is on the employee's net revenue; customer discounts also reduce the employee's base; tips go 100% to employees. All of these are toggles in Settings.
+
+### Owner dashboard layout
+The Overview shows only what the owner acts on: revenue vs target, today's appointments, money collected, bills to collect, what is next and who is free. Charts, busiest hours, revenue mix and money flow sit under a collapsed **More insights**. Secondary areas (Rewards, Settings, Targets, payroll) are collapsible, and on phones the bottom bar has four tabs plus **More**.
 
 ## Demo tools (slider icon, top right)
 Move the salon clock forward (watch chairs free up, services complete, payments fall due), **simulate a new booking** (the owner badge lights up), or **reset all demo data**. Data is generated fresh around today's date and stored in this browser only.
