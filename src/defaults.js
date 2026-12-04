@@ -55,3 +55,12 @@ const DEFAULTS = {
   {"id":"u_body","name":"Full Body Relaxation Massage","cat":"spa","g":"u","mins":60,"price":1799,"on":true}
   ]
 };
+
+/* ---------- rewards: coins, bundles and the Look Revived Pass (all owner-editable in Settings) ---------- */
+DEFAULTS.rewards = { earnPer100: 5, coinValue: 1, maxPct: 50, minRedeem: 10 };      // ₹100 spent = 5 coins; 1 coin = ₹1 off; coins can cover up to 50% of a bill
+DEFAULTS.pass = { on: true, name: 'Look Revived Pass', price: 999, days: 90, pct: 10 };   // 10% off every service for 90 days
+DEFAULTS.bundles = [
+  { id: 'b_glow', name: 'Glow Up', items: ['w_cut', 'w_gold'], price: 1999, on: true },
+  { id: 'b_hands', name: 'Hands & Feet Spa', items: ['u_mani_spa', 'u_pedi_spa'], price: 1799, on: true },
+  { id: 'b_men', name: 'Men’s Grooming', items: ['m_combo', 'm_facial'], price: 1299, on: true }
+];

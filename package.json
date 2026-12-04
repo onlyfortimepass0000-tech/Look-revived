@@ -1,0 +1,10 @@
+{
+  "name": "look-revived",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Look Revived salon booking: static app + Vercel Functions + Postgres (Neon)",
+  "scripts": { "build": "node build.mjs", "local": "node scripts/local.mjs" },
+  "dependencies": { "@neondatabase/serverless": "^1.0.0" },
+  "engines": { "node": ">=20" }
+}

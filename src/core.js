@@ -32,6 +32,7 @@ function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */
 
 /* ---------- shared state ---------- */
 const S = {
+  wallet: { coins: 0, passUntil: null, phone: '' },   // coins + pass for the phone number on this device
   cfg: null,            // public config (customer) or full config (owner)
   net: 'ok',            // ok | down
   mine: (lsGet('lr.mine') || '').split(',').filter(Boolean),   // booking ids made on this device
@@ -77,7 +78,7 @@ const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>', moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
   coffee: '<path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9Z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/>',
   eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
-  back: '<path d="M15 5l-7 7 7 7"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', repeat: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'
+  back: '<path d="M15 5l-7 7 7 7"/>', gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V20h14v-7.5M12 8.5V20M12 8.5C10 8.5 8 7.8 8 6.2 8 4.9 9 4 10.2 4 11.5 4 12 6 12 8.5Zm0 0c2 0 4-.7 4-2.3C16 4.9 15 4 13.8 4 12.5 4 12 6 12 8.5Z"/>', star: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.7 1-5.9L3.5 9.7l5.9-.8L12 3.5Z"/>', coin: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M9.5 10c0-1 1-1.6 2.5-1.6s2.5.6 2.5 1.6-1 1.4-2.5 1.6-2.5.6-2.5 1.6 1 1.6 2.5 1.6 2.5-.6 2.5-1.6"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', repeat: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'
 };
 const ic = (n, s) => '<svg class="ic" width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
 
@@ -98,3 +99,12 @@ function waConfirmText(b, salon, staffName) {
 function waDeclineText(b, salon) {
   return 'Hi ' + b.name.split(' ')[0] + ', sorry — ' + salon + ' can’t take your ' + longDay(b.date) + ' ' + fmtTime(b.start) + ' request. Please pick another time in the app or reply here and we’ll fit you in.';
 }
+
+/* ---------- wallet (coins + pass) ---------- */
+const validPhone = p => /^[6-9]\d{9}$/.test(p || '');
+async function loadWallet(phone) {
+  if (!validPhone(phone)) { S.wallet = { coins: 0, passUntil: null, phone: '' }; return S.wallet; }
+  try { const d = await api('/api/wallet?phone=' + phone); S.wallet = { coins: d.coins, passUntil: d.passUntil, phone }; } catch (e) { /* keep previous */ }
+  return S.wallet;
+}
+const fmtUntil = d => d ? dNum(d) + ' ' + mName(d) + ' ' + d.slice(0, 4) : '';

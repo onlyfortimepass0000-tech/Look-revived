@@ -1,0 +1,223 @@
+/* =====================================================================
+   LOOK REVIVED · API (Vercel Function). One handler, small JSON endpoints.
+   No payment code: the salon collects payment in person; the app only records it.
+   ===================================================================== */
+import { getDb } from './_db.js';
+import { CATS, DEFAULTS, quote } from './_shared.js';
+
+const IST_MIN = 330;                       // salon runs on Indian Standard Time
+const OPEN_STATES = ['new', 'confirmed'];
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const fail = (error, status = 400, extra) => json(Object.assign({ error }, extra || {}), status);
+
+function istNow() { const d = new Date(Date.now() + IST_MIN * 60000); return { date: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), ms: Date.now() }; }
+const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z'));
+const addDays = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const cleanPhone = p => String(p || '').replace(/\D/g, '').slice(-10);
+const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const newId = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); return 'LR-' + Array.from(a, x => ALPHABET[x % ALPHABET.length]).join(''); };
+const num = v => Number(v) || 0;
+
+const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,created,updated';
+const rowOut = r => r && ({ id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
+  subtotal: num(r.subtotal), bundle_disc: num(r.bundle_disc), pass_disc: num(r.pass_disc), coins_used: num(r.coins_used), pass_buy: num(r.pass_buy), total: num(r.total),
+  status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), created: num(r.created), updated: num(r.updated) });
+function parse(v, d) { if (v && typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return d; } }
+
+let ready = false;
+async function ensure(db) {
+  if (ready) return;
+  await db.q('CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, name TEXT, phone TEXT, items JSONB, staff TEXT, pref TEXT, day TEXT, start_min INT, dur INT, subtotal INT DEFAULT 0, bundle_disc INT DEFAULT 0, pass_disc INT DEFAULT 0, coins_used INT DEFAULT 0, pass_buy INT DEFAULT 0, total INT, status TEXT, note TEXT, drinks JSONB, collected INT DEFAULT 0, method TEXT, earned INT DEFAULT 0, created BIGINT, updated BIGINT)');
+  await db.q('CREATE INDEX IF NOT EXISTS b_day ON bookings(day)');
+  await db.q('CREATE INDEX IF NOT EXISTS b_upd ON bookings(updated)');
+  await db.q('CREATE INDEX IF NOT EXISTS b_phone ON bookings(phone)');
+  await db.q('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
+  await db.q('CREATE TABLE IF NOT EXISTS passes (phone TEXT PRIMARY KEY, valid_to TEXT)');
+  ready = true;
+}
+
+async function getConfig(db) {
+  const rows = await db.q('SELECT v FROM kv WHERE k = $1', ['config']);
+  const saved = rows[0] ? parse(rows[0].v, {}) : {};
+  const pick = (k, d) => Array.isArray(d) ? (Array.isArray(saved[k]) && saved[k].length ? saved[k] : d) : Object.assign({}, d, saved[k] || {});
+  const cfg = { salon: pick('salon', DEFAULTS.salon), staff: pick('staff', DEFAULTS.staff), services: pick('services', DEFAULTS.services), rewards: pick('rewards', DEFAULTS.rewards), pass: pick('pass', DEFAULTS.pass),
+    bundles: Array.isArray(saved.bundles) ? saved.bundles : DEFAULTS.bundles };
+  cfg.v = saved.v || 0;
+  return cfg;
+}
+const publicConfig = cfg => ({
+  salon: { name: cfg.salon.name, open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step },
+  staff: cfg.staff.map(s => ({ id: s.id, name: s.name })), services: cfg.services.filter(s => s.on),
+  rewards: cfg.rewards, pass: cfg.pass, bundles: cfg.bundles.filter(b => b.on), v: cfg.v
+});
+
+/* ---------- wallet: coins and pass for a phone number ---------- */
+async function wallet(db, phone, today) {
+  const r = await db.q("SELECT COALESCE(SUM(CASE WHEN status = 'done' THEN earned ELSE 0 END), 0) AS earned, COALESCE(SUM(CASE WHEN status IN ('new','confirmed','done') THEN coins_used ELSE 0 END), 0) AS used FROM bookings WHERE phone = $1", [phone]);
+  const p = await db.q('SELECT valid_to FROM passes WHERE phone = $1', [phone]);
+  const until = p[0] && p[0].valid_to >= today ? p[0].valid_to : null;
+  return { coins: Math.max(0, num(r[0] && r[0].earned) - num(r[0] && r[0].used)), passUntil: until, earned: num(r[0] && r[0].earned) };
+}
+
+async function overlapping(db, date, start, dur, exceptId) {
+  const rows = await db.q("SELECT id, staff, pref FROM bookings WHERE day = $1 AND status IN ('new','confirmed') AND start_min < $2 AND start_min + dur > $3", [date, start + dur, start]);
+  return rows.filter(r => r.id !== exceptId);
+}
+
+/* ---------- create a booking (customer, or owner for walk-ins) ---------- */
+async function createBooking(db, cfg, body, byOwner) {
+  const name = cleanText(body.name, 40), phone = cleanPhone(body.phone);
+  if (name.length < 2) return fail('Please enter your name.');
+  if (!/^[6-9]\d{9}$/.test(phone)) return fail('Please enter a valid 10-digit mobile number.');
+  const ids = Array.isArray(body.items) ? body.items.slice(0, 14) : [];
+  const live = cfg.services.filter(s => s.on);
+  if (!ids.length || ids.length !== new Set(ids).size || !ids.every(id => live.some(s => s.id === id))) return fail('Please choose at least one service.');
+  const now = istNow(), w = await wallet(db, phone, now.date);
+  const q = quote(Object.assign({}, cfg, { services: live }), ids, { passActive: !!w.passUntil, balance: w.coins, coins: byOwner ? 0 : num(body.coins), buyPass: !byOwner && !!body.buyPass });
+  const date = String(body.date || ''), start = Number(body.start), { open, close, step } = cfg.salon;
+  if (!validDate(date) || !Number.isInteger(start)) return fail('Please pick a date and time.');
+  if (date < now.date || date > addDays(now.date, 30)) return fail('That date is not available.');
+  if (start < open || start + q.mins > close || start % step) return fail('That time is outside salon hours.');
+  if (!byOwner && date === now.date && start < now.min + 15) return fail('That time has just passed — please pick a later slot.');
+  const pref = cfg.staff.some(s => s.id === body.staff) ? body.staff : null;
+  if (!byOwner) {
+    const n = await db.q("SELECT COUNT(*) AS n FROM bookings WHERE phone = $1 AND status IN ('new','confirmed') AND day >= $2", [phone, now.date]);
+    if (num(n[0] && n[0].n) >= 5) return fail('You already have several upcoming bookings. Please cancel one first.');
+  }
+  const over = await overlapping(db, date, start, q.mins);
+  if (over.length >= cfg.staff.length) return fail('slot_full', 409, { message: 'Sorry, that slot was just taken. Please pick another time.' });
+  if (pref && over.some(o => (o.staff || o.pref) === pref)) return fail('slot_full', 409, { message: 'That stylist is busy then. Try "Any stylist" or another time.' });
+  const drinks = (Array.isArray(body.drinks) ? body.drinks : []).map(d => cleanText(d, 20)).filter(Boolean).slice(0, 3);
+  const items = q.list.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price }));
+  const status = byOwner ? 'confirmed' : 'new', staff = byOwner ? pref : null;
+  for (let i = 0; i < 5; i++) {
+    const id = newId();
+    try {
+      await db.q('INSERT INTO bookings (id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,created,updated) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,0,$19,$19)',
+        [id, name, phone, JSON.stringify(items), staff, pref, date, start, q.mins, q.subtotal, q.bundleDisc, q.passDisc, q.coins, q.passBuy, q.total, status, cleanText(body.note, 140), JSON.stringify(drinks), now.ms]);
+      const row = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [id]);
+      return json({ ok: true, booking: rowOut(row[0]) });
+    } catch (e) { if (i === 4) return fail('Could not save the booking. Please try again.', 500); }
+  }
+}
+
+/* ---------- owner status changes ---------- */
+const STATUSES = ['new', 'confirmed', 'declined', 'done', 'noshow', 'cancelled'];
+async function setStatus(db, cfg, body) {
+  const rows = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [String(body.id || '')]);
+  const row = rows[0]; if (!row) return fail('Booking not found.', 404);
+  const status = body.status || row.status;
+  if (!STATUSES.includes(status)) return fail('Unknown status.');
+  let staff = row.staff, collected = num(row.collected), method = row.method, earned = num(row.earned);
+  if (body.staff !== undefined) staff = cfg.staff.some(s => s.id === body.staff) ? body.staff : null;
+  if (status === 'confirmed') {
+    if (!staff) staff = row.pref || null;
+    const over = await overlapping(db, row.date, num(row.start), num(row.dur), row.id);
+    if (staff && over.some(o => (o.staff || o.pref) === staff)) return fail('That stylist already has a booking at this time.', 409);
+  }
+  const now = istNow();
+  if (status === 'done') {
+    collected = Number.isFinite(+body.collected) && body.collected !== undefined && body.collected !== '' ? Math.max(0, Math.round(+body.collected)) : num(row.total);
+    method = ['cash', 'upi', 'card'].includes(body.method) ? body.method : (row.method || 'cash');
+    earned = Math.floor(Math.max(0, collected - (num(row.pass_buy) ? cfg.pass.price : 0)) / 100) * num(cfg.rewards.earnPer100);
+    if (num(row.pass_buy) && row.status !== 'done') {
+      const ex = await db.q('SELECT valid_to FROM passes WHERE phone = $1', [row.phone]);
+      const base = ex[0] && ex[0].valid_to > now.date ? ex[0].valid_to : now.date;
+      await db.q('INSERT INTO passes (phone, valid_to) VALUES ($1, $2) ON CONFLICT (phone) DO UPDATE SET valid_to = EXCLUDED.valid_to', [row.phone, addDays(base, num(cfg.pass.days) || 90)]);
+    }
+  } else if (row.status === 'done') { collected = 0; method = null; earned = 0; }
+  await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, updated=$6 WHERE id=$7', [status, staff, collected, method, earned, Date.now(), row.id]);
+  const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [row.id]);
+  return json({ ok: true, booking: rowOut(out[0]) });
+}
+
+/* ---------- config saving ---------- */
+async function saveConfig(db, cfg, body) {
+  const next = { salon: Object.assign({}, cfg.salon), staff: cfg.staff, services: cfg.services, rewards: Object.assign({}, cfg.rewards), pass: Object.assign({}, cfg.pass), bundles: cfg.bundles };
+  const uniq = (list, mk) => { const seen = new Set(); return list.map((x, i) => { const o = mk(x, i); while (seen.has(o.id)) o.id += 'x'; seen.add(o.id); return o; }); };
+  if (body.salon) {
+    const s = body.salon;
+    if (s.name !== undefined) next.salon.name = cleanText(s.name, 40) || cfg.salon.name;
+    const open = Math.round(+s.open), close = Math.round(+s.close);
+    if (Number.isFinite(open) && Number.isFinite(close) && open >= 0 && close <= 1440 && close - open >= 120) { next.salon.open = open; next.salon.close = close; }
+    if (s.target !== undefined) next.salon.target = Math.max(0, Math.round(+s.target) || 0);
+    if (s.pin !== undefined) { if (!/^\d{4}$/.test(String(s.pin))) return fail('PIN must be 4 digits.'); next.salon.pin = String(s.pin); }
+  }
+  if (Array.isArray(body.staff)) {
+    next.staff = uniq(body.staff.slice(0, 20), (s, i) => ({ id: cleanText(s.id, 20) || ('s' + Date.now().toString(36) + i), name: cleanText(s.name, 24) || 'Stylist', target: Math.max(0, Math.round(+s.target) || 0) }));
+    if (!next.staff.length) return fail('Keep at least one stylist.');
+  }
+  if (Array.isArray(body.services)) {
+    next.services = uniq(body.services.slice(0, 120), (s, i) => ({ id: cleanText(s.id, 24) || ('x' + Date.now().toString(36) + i), name: cleanText(s.name, 48) || 'Service', cat: Object.keys(CATS).includes(s.cat) ? s.cat : 'hair', g: ['w', 'm', 'u'].includes(s.g) ? s.g : 'u',
+      mins: Math.min(480, Math.max(5, Math.round(+s.mins) || 30)), price: Math.min(200000, Math.max(0, Math.round(+s.price) || 0)), on: s.on !== false }));
+  }
+  if (body.rewards) { const r = body.rewards; next.rewards = { earnPer100: Math.min(100, Math.max(0, Math.round(+r.earnPer100) || 0)), coinValue: Math.min(100, Math.max(1, Math.round(+r.coinValue) || 1)), maxPct: Math.min(100, Math.max(0, Math.round(+r.maxPct) || 0)), minRedeem: Math.max(0, Math.round(+r.minRedeem) || 0) }; }
+  if (body.pass) { const p = body.pass; next.pass = { on: p.on !== false, name: cleanText(p.name, 30) || 'Look Revived Pass', price: Math.min(100000, Math.max(0, Math.round(+p.price) || 0)), days: Math.min(730, Math.max(1, Math.round(+p.days) || 90)), pct: Math.min(60, Math.max(0, Math.round(+p.pct) || 0)) }; }
+  if (Array.isArray(body.bundles)) {
+    const ok = new Set(next.services.map(s => s.id));
+    next.bundles = uniq(body.bundles.slice(0, 12), (b, i) => ({ id: cleanText(b.id, 24) || ('b' + Date.now().toString(36) + i), name: cleanText(b.name, 32) || 'Bundle', items: (Array.isArray(b.items) ? b.items : []).filter(id => ok.has(id)).slice(0, 8), price: Math.min(200000, Math.max(0, Math.round(+b.price) || 0)), on: b.on !== false })).filter(b => b.items.length > 1);
+  }
+  next.v = Date.now();
+  await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['config', JSON.stringify(next)]);
+  return json({ ok: true, config: next });
+}
+
+/* ---------- router ---------- */
+async function handle(request) {
+  const url = new URL(request.url), method = request.method;
+  let path = url.searchParams.get('route'); path = '/api/' + (path != null ? path : url.pathname.replace(/^\/api\/?/, '')).replace(/^\/+/, '');
+  const db = getDb(); await ensure(db);
+  const cfg = await getConfig(db), now = istNow();
+  let body = {};
+  if (method === 'POST') { try { body = await request.json(); } catch (e) { return fail('Bad request.'); } }
+  const q = k => url.searchParams.get(k);
+
+  if (path === '/api/config') return json({ config: publicConfig(cfg), now });
+  if (path === '/api/wallet') { const ph = cleanPhone(q('phone')); if (ph.length !== 10) return json({ coins: 0, passUntil: null }); const w = await wallet(db, ph, now.date); return json({ coins: w.coins, passUntil: w.passUntil }); }
+  if (path === '/api/busy') {
+    const from = validDate(q('from')) ? q('from') : now.date;
+    const rows = await db.q("SELECT day, start_min, dur, staff, pref FROM bookings WHERE day >= $1 AND day <= $2 AND status IN ('new','confirmed')", [from, addDays(from, 9)]);
+    const days = {}; rows.forEach(r => { (days[r.day] = days[r.day] || []).push({ s: num(r.start_min), e: num(r.start_min) + num(r.dur), p: r.staff || r.pref || null }); });
+    return json({ days, now });
+  }
+  if (path === '/api/book' && method === 'POST') return createBooking(db, cfg, body, false);
+  if (path === '/api/my') {
+    const ids = (q('ids') || '').split(',').map(s => s.trim()).filter(s => /^LR-[A-Z0-9]{6}$/.test(s)).slice(0, 30);
+    if (!ids.length) return json({ bookings: [], now });
+    const rows = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = ANY($1::text[]) ORDER BY day DESC, start_min DESC', [ids]);
+    const nm = Object.fromEntries(cfg.staff.map(s => [s.id, s.name]));
+    return json({ bookings: rows.map(r => Object.assign(rowOut(r), { staffName: nm[r.staff] || null })), now });
+  }
+  if (path === '/api/cancel' && method === 'POST') {
+    const rows = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [String(body.id || '')]); const row = rows[0];
+    if (!row) return fail('Booking not found.', 404);
+    if (!OPEN_STATES.includes(row.status)) return fail('This booking can no longer be cancelled.');
+    const minsAway = (Date.parse(row.date + 'T00:00:00Z') - Date.parse(now.date + 'T00:00:00Z')) / 60000 + num(row.start) - now.min;
+    if (minsAway < 30) return fail('too_late', 400, { message: 'Bookings can be cancelled up to 30 minutes before. Please call the salon.' });
+    await db.q("UPDATE bookings SET status='cancelled', updated=$1 WHERE id=$2", [Date.now(), row.id]);
+    return json({ ok: true });
+  }
+  if (path.startsWith('/api/owner/')) {
+    if ((request.headers.get('x-pin') || '') !== String(cfg.salon.pin)) return fail('Wrong PIN', 401);
+    if (path === '/api/owner/state') {
+      const since = Math.max(0, Number(q('since')) || 0);
+      const rows = await db.q('SELECT ' + BK + ' FROM bookings WHERE updated > $1 ORDER BY updated ASC LIMIT 3000', [since]);
+      return json({ bookings: rows.map(rowOut), now, cfg: Number(q('cfgv')) === cfg.v ? undefined : cfg, cfgv: cfg.v });
+    }
+    if (path === '/api/owner/status' && method === 'POST') return setStatus(db, cfg, body);
+    if (path === '/api/owner/book' && method === 'POST') return createBooking(db, cfg, body, true);
+    if (path === '/api/owner/config' && method === 'POST') return saveConfig(db, cfg, body);
+  }
+  return fail('Unknown endpoint', 404);
+}
+
+async function safe(request) {
+  try { return await handle(request); }
+  catch (e) {
+    if (e && e.code === 'no_db') return json({ error: 'no_db', message: 'The database is not connected yet. In Vercel: Storage → add Neon → connect to this project, then redeploy.' }, 503);
+    return json({ error: 'Server error', detail: String(e && e.message || e) }, 500);
+  }
+}
+export const GET = safe, POST = safe;
+export default { fetch: safe };

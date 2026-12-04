@@ -1,40 +1,35 @@
-# Look Revived — salon booking (live-synced demo)
+# Look Revived — booking + owner dashboard
 
-Simple on purpose: a customer books in under a minute, the owner gets the inquiry instantly and confirms in one tap.
+One small web app for a salon:
 
-**Live app:** https://look-revived.tool-checklist-tracker.workers.dev (public, no login for customers)
-**Owner:** open `/#/owner` → PIN `1234` (change it in Settings)
+- **Customers** book in 4 steps (Services → Date & time → Extras → Confirm), earn **coins**, get **bundle** deals and can add the **Look Revived Pass**. "My bookings" updates live.
+- **Owner** (PIN `1234`, change it in Settings) sees new requests instantly (sound + alert), confirms with a stylist, marks Done, and sees Insights. Settings controls the menu, team, coins, pass and bundles.
+- **No payments in the app.** Customers pay at the salon.
 
-## The flow
-1. **Customer** (`/#/book`) — pick services → day & time → name + mobile → *Request booking*. No payment in the app.
-2. Customer lands on **My bookings** (upcoming + past) with a live tracker: Request sent → Confirmed → Completed.
-3. **Owner** (`/#/owner`) — the inquiry pops up on their device within ~3 s (sound, toast, tab badge). Pick a stylist → **Confirm** (or Decline). A WhatsApp button opens a pre-typed message to the customer; the owner taps send.
-4. Customer's page flips to **Confirmed · with <stylist>** by itself.
-5. At the salon the owner taps **Done · collect**, records the amount and cash/UPI/card → revenue, team targets and projection update.
+## Rewards (all editable in Owner → Settings)
 
-## Owner app — four tabs only
-| Tab | What it does |
-|---|---|
-| Today | New requests (confirm / decline) + today's schedule |
-| Calendar | Next 2 weeks; add walk-in / phone bookings |
-| Insights | Month vs target + projection, 14-day revenue, top services, busiest hours, team vs target |
-| Settings | Name, hours, monthly target, PIN, team, services & prices (all editable) |
+| What | Default |
+| --- | --- |
+| Coins earned | 5 per ₹100, added when a booking is marked **Done** |
+| Coin value | 1 coin = ₹1 off, up to 50% of a bill, minimum 10 coins |
+| Bundles | Owner-defined service sets at a special price, applied automatically |
+| Pass | ₹999 · 90 days · 10% off every service; paid at the salon, starts when that booking is marked Done |
 
-**Sample view** (button at the top) swaps in clearly-labelled made-up data so the dashboard can be shown fully populated. It never touches the live database. Screenshots of it are in `docs/screens/`.
+Price order: bundle → pass % → coins. The same `quote()` runs in the browser (preview) and on the server (the price that counts).
 
-## How it's built
-- `src/` — vanilla JS/CSS app, inlined into one `index.html` by `node build.mjs`.
-- `worker/worker.js` — Cloudflare Worker API (+ serves the app). Data in a Cloudflare **D1** database; the owner app polls every 3 s.
-- Rules enforced on the server: slot capacity = number of stylists, hours, 30-min cancellation cut-off, max 5 open bookings per phone, owner PIN on every owner call.
-- `node worker/local.mjs` runs the real worker locally with an in-memory SQLite stand-in for D1.
-- `./deploy.sh` publishes to Cloudflare (`CF_ACCOUNT`, `D1_ID`).
+## Run on Vercel (always on, no sleeping)
 
-## Payment safety
-The app **never starts, requests or sends a payment**. `build.mjs` fails the build if code that opens UPI / payment apps is added. In production, any payment hand-off must first ask the customer, show payee and amount, and only then open the payment app.
+1. Import this repo in Vercel (framework: Other, no build command needed — `index.html` and `api/` are committed).
+2. In the project → **Storage** → add **Neon (Postgres)** and connect it to the project. This sets `DATABASE_URL`/`POSTGRES_URL`.
+3. Redeploy. Tables are created automatically on the first request.
+4. Turn off *Vercel Authentication* (Settings → Deployment Protection) so customers can open the link.
 
-## Known limits (demo)
-- "My bookings" is tied to the device/browser that made the booking.
-- Owner alerts need the owner page open (sound/vibration/notification while open); closed-app push needs a push service and is a later step.
-- Customer WhatsApp messages are click-to-send from the owner's phone (no WhatsApp Business API yet).
-- 4-digit PIN is demo-grade security.
-- The previous richer version (coins, packages, inventory, payroll) is in git history (PR #3).
+## Develop
+
+```
+npm install
+node build.mjs            # inlines src/* into index.html and api/_shared.js
+node scripts/local.mjs    # local server on :8787 using an in-memory Postgres (PGlite)
+```
+
+Edit files in `src/`, run `node build.mjs`, commit the generated `index.html` and `api/_shared.js`.

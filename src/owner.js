@@ -112,12 +112,16 @@ function renderOwner() {
 function kpi(label, val, sub, hot) { return '<div class="kpi' + (hot ? ' hot' : '') + '"><small>' + label + '</small><b>' + val + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
 function freeStaff(b) { const busy = oAll().filter(x => x.id !== b.id && x.status === 'confirmed' && x.date === b.date && x.start < b.start + b.dur && x.start + x.dur > b.start).map(x => x.staff); return oCfg().staff.filter(s => !busy.includes(s.id)); }
 function ago(ms) { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
+function perks(b) {
+  const p = []; if (b.bundle_disc) p.push('Bundle −' + inr(b.bundle_disc)); if (b.pass_disc) p.push('Pass −' + inr(b.pass_disc)); if (b.coins_used) p.push(b.coins_used + ' coins used'); if (b.pass_buy) p.push('Buying ' + esc(oCfg().pass ? oCfg().pass.name : 'Pass'));
+  return p.length ? '<p class="rq-perk">' + ic('gift', 14) + ' ' + p.join(' · ') + '</p>' : '';
+}
 function reqCard(b) {
   const free = freeStaff(b), sel = O.pick[b.id] !== undefined ? O.pick[b.id] : ((b.pref && free.some(s => s.id === b.pref)) ? b.pref : (free[0] || {}).id || '');
   const extras = [b.pref ? 'Prefers ' + esc(oStaff(b.pref)) : '', (b.drinks || []).length ? 'Drink: ' + esc(b.drinks.join(', ')) : '', b.note ? '“' + esc(b.note) + '”' : ''].filter(Boolean);
   return '<article class="rq" id="rq-' + esc(b.id) + '"><div class="rq-top"><b>' + esc(b.name) + '</b><span class="ago">' + ago(b.created) + '</span></div>' +
     '<div class="rq-when">' + ic('cal', 16) + ' <b>' + relDay(b.date) + ' · ' + fmtTime(b.start) + '</b><small>' + dur(b.dur) + ' · ' + inr(b.total) + '</small></div>' +
-    '<p class="rq-items">' + esc(itemsText(b)) + '</p>' + (extras.length ? '<p class="rq-x">' + extras.join(' · ') + '</p>' : '') +
+    '<p class="rq-items">' + esc(itemsText(b)) + '</p>' + perks(b) + (extras.length ? '<p class="rq-x">' + extras.join(' · ') + '</p>' : '') +
     '<div class="rq-contact"><a href="tel:+91' + esc(b.phone) + '">' + ic('phone', 15) + ' ' + esc(b.phone) + '</a></div>' +
     '<div class="rq-act"><label class="sel"><span>Stylist</span><select data-act="o-pick" data-arg="' + esc(b.id) + '">' + oCfg().staff.map(s => '<option value="' + esc(s.id) + '"' + (s.id === sel ? ' selected' : '') + (free.some(f => f.id === s.id) ? '' : ' disabled') + '>' + esc(s.name) + (free.some(f => f.id === s.id) ? '' : ' (busy)') + '</option>').join('') + '</select></label>' +
     '<button class="btn btn-primary" data-act="o-confirm" data-arg="' + esc(b.id) + '">' + ic('check', 16) + ' Confirm</button><button class="btn btn-ghost danger" data-act="o-decline" data-arg="' + esc(b.id) + '">Decline</button></div></article>';
@@ -125,7 +129,7 @@ function reqCard(b) {
 function schRow(b) {
   const done = b.status === 'done', conf = b.status === 'confirmed';
   return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
-    '<p>' + esc(itemsText(b)) + '</p><small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) : inr(b.total)) + '</small>' +
+    '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
     '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf || done ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
     '<a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div></div></article>';
@@ -201,7 +205,7 @@ function insightsHTML() {
 }
 
 /* ---------- Settings ---------- */
-function oDraft() { if (!O.draft) { const c = oCfg(); O.draft = JSON.parse(JSON.stringify({ salon: c.salon, staff: c.staff, services: c.services })); O.dirty = false; } return O.draft; }
+function oDraft() { if (!O.draft) { const c = oCfg(); O.draft = JSON.parse(JSON.stringify({ salon: c.salon, staff: c.staff, services: c.services, rewards: c.rewards || DEFAULTS.rewards, pass: c.pass || DEFAULTS.pass, bundles: c.bundles || DEFAULTS.bundles })); O.dirty = false; } return O.draft; }
 function timeOpts(sel, from, to) { let h = ''; for (let m = from; m <= to; m += 30) h += '<option value="' + m + '"' + (m === sel ? ' selected' : '') + '>' + fmtTime(m) + '</option>'; return h; }
 function settingsHTML() {
   if (O.sample) return '<div class="empty"><div class="empty-ic">' + ic('gear', 28) + '</div><b>Settings are live-only</b><p>Switch back to live data to edit your menu, team and targets.</p><button class="btn btn-primary" data-act="o-sample-off">Back to live</button></div>';
@@ -217,6 +221,24 @@ function settingsHTML() {
     '<section class="card"><div class="card-h"><h2>Team</h2><small>' + d.staff.length + ' stylists · each can take one customer at a time</small></div>' +
     d.staff.map((s, i) => '<div class="trow"><input aria-label="Stylist name" data-set="staff.' + i + '.name" value="' + esc(s.name) + '" maxlength="24"><label class="mini"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (s.target || '') + '"></label><button class="icon-b" aria-label="Remove ' + esc(s.name) + '" data-act="o-rm-staff" data-arg="' + i + '">' + ic('trash', 18) + '</button></div>').join('') +
     '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 16) + ' Add stylist</button></section>' +
+    '<section class="card"><div class="card-h"><h2>' + ic('coin', 20) + ' Coins</h2><small>customers see this on the booking page</small></div>' +
+    '<div class="two"><label class="fld"><span>Coins per ₹100 spent</span><input inputmode="numeric" data-set="rewards.earnPer100" data-num="1" value="' + d.rewards.earnPer100 + '"></label><label class="fld"><span>1 coin = ₹</span><input inputmode="numeric" data-set="rewards.coinValue" data-num="1" value="' + d.rewards.coinValue + '"></label></div>' +
+    '<div class="two"><label class="fld"><span>Max % of bill payable in coins</span><input inputmode="numeric" data-set="rewards.maxPct" data-num="1" value="' + d.rewards.maxPct + '"></label><label class="fld"><span>Minimum coins to use</span><input inputmode="numeric" data-set="rewards.minRedeem" data-num="1" value="' + d.rewards.minRedeem + '"></label></div>' +
+    '<p class="fine left">Coins are earned when you mark a booking Done and can be used on the next booking.</p></section>' +
+    '<section class="card"><div class="card-h"><h2>' + ic('star', 20) + ' Membership pass</h2><label class="sw"><input type="checkbox" data-set="pass.on" data-bool="1"' + (d.pass.on ? ' checked' : '') + '><i></i><span>' + (d.pass.on ? 'On' : 'Off') + '</span></label></div>' +
+    '<label class="fld"><span>Pass name</span><input data-set="pass.name" value="' + esc(d.pass.name) + '" maxlength="30"></label>' +
+    '<div class="two"><label class="fld"><span>Price ₹</span><input inputmode="numeric" data-set="pass.price" data-num="1" value="' + d.pass.price + '"></label><label class="fld"><span>Valid for (days)</span><input inputmode="numeric" data-set="pass.days" data-num="1" value="' + d.pass.days + '"></label></div>' +
+    '<label class="fld"><span>Discount on every service (%)</span><input inputmode="numeric" data-set="pass.pct" data-num="1" value="' + d.pass.pct + '"></label>' +
+    '<p class="fine left">Customer adds the pass to a booking and pays at the salon. It starts when you mark that booking Done.</p></section>' +
+    '<section class="card span2"><div class="card-h"><h2>' + ic('gift', 20) + ' Bundles</h2><small>' + d.bundles.filter(b => b.on).length + ' live · auto-applied when a customer picks all the services</small></div>' +
+    d.bundles.map((b, i) => { const sum = b.items.reduce((a, id) => a + ((d.services.find(s => s.id === id) || {}).price || 0), 0);
+      return '<div class="brow' + (b.on ? '' : ' off') + '"><div class="brow-h"><input class="sn" aria-label="Bundle name" data-set="bundles.' + i + '.name" value="' + esc(b.name) + '" maxlength="32">' +
+        '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="bundles.' + i + '.price" data-num="1" value="' + b.price + '"></label>' +
+        '<label class="sw"><input type="checkbox" data-set="bundles.' + i + '.on" data-bool="1"' + (b.on ? ' checked' : '') + '><i></i><span>' + (b.on ? 'On' : 'Off') + '</span></label>' +
+        '<button class="icon-b" aria-label="Remove bundle" data-act="o-rm-bundle" data-arg="' + i + '">' + ic('trash', 18) + '</button></div>' +
+        '<small class="b-sum">' + (b.items.length > 1 ? 'Separately ' + inr(sum) + ' → customer saves ' + inr(Math.max(0, sum - b.price)) : 'Pick at least 2 services') + '</small>' +
+        '<details class="b-pick"><summary>Services in this bundle (' + b.items.length + ')</summary><div class="chips wrap">' + d.services.filter(s => s.on).map(s => '<button class="chip-b' + (b.items.includes(s.id) ? ' on' : '') + '" data-act="o-b-item" data-arg="' + i + '|' + esc(s.id) + '">' + esc(s.name) + '</button>').join('') + '</div></details></div>'; }).join('') +
+    '<button class="btn btn-ghost btn-sm" data-act="o-add-bundle">' + ic('plus', 16) + ' Add bundle</button></section>' +
     '<details class="card fold-card span2"><summary><h2>Services &amp; prices</h2><small>' + d.services.filter(s => s.on).length + ' of ' + d.services.length + ' shown to customers</small></summary>' +
     svc.map(x => { const s = x.s, i = x.i, head = s.cat !== lastCat ? '<h3 class="cat-h">' + esc(CATS[s.cat] || s.cat) + '</h3>' : ''; lastCat = s.cat;
       return head + '<div class="srow' + (s.on ? '' : ' off') + '"><input class="sn" aria-label="Service name" data-set="services.' + i + '.name" value="' + esc(s.name) + '" maxlength="48">' +
@@ -309,10 +331,13 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-add-staff') { oDraft().staff.push({ id: 's' + Date.now().toString(36), name: 'New stylist', target: 100000 }); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-rm-staff') { const d = oDraft(); if (d.staff.length > 1) { d.staff.splice(+arg, 1); O.dirty = true; renderOwner(); } else toast('Keep at least one stylist.', 'info'); return true; }
   if (a === 'o-add-svc') { oDraft().services.push({ id: 'x' + Date.now().toString(36), name: 'New service', cat: 'hair', g: 'u', mins: 30, price: 500, on: true }); O.dirty = true; renderOwner(); const rows = $$('.srow .sn'); if (rows.length) { const last = rows[rows.length - 1]; last.focus(); last.select(); } return true; }
+  if (a === 'o-add-bundle') { const d = oDraft(), on = d.services.filter(x => x.on).slice(0, 2).map(x => x.id); d.bundles.push({ id: 'b' + Date.now().toString(36), name: 'New bundle', items: on, price: 0, on: true }); O.dirty = true; renderOwner(); return true; }
+  if (a === 'o-rm-bundle') { oDraft().bundles.splice(+arg, 1); O.dirty = true; renderOwner(); return true; }
+  if (a === 'o-b-item') { const p = arg.split('|'), b = oDraft().bundles[+p[0]]; if (b) { const k = b.items.indexOf(p[1]); k >= 0 ? b.items.splice(k, 1) : b.items.push(p[1]); O.dirty = true; const open = $$('.b-pick').map(x => x.open); renderOwner(); $$('.b-pick').forEach((x, i) => { x.open = !!open[i]; }); } return true; }
   if (a === 'o-discard') { O.draft = null; O.dirty = false; renderOwner(); return true; }
   if (a === 'o-save') {
     if (O.saving) return true; const d = oDraft(); O.saving = true; renderOwner();
-    try { const r = await api('/api/owner/config', { pin: O.pin, body: { salon: d.salon, staff: d.staff, services: d.services } }); O.cfg = r.config; O.cfgv = r.config.v; if (/^\d{4}$/.test(d.salon.pin)) { O.pin = d.salon.pin; lsSet('lr.pin', O.pin); } O.draft = null; O.dirty = false; O.saving = false; toast('Saved — customers see the changes now.', 'good'); }
+    try { const r = await api('/api/owner/config', { pin: O.pin, body: { salon: d.salon, staff: d.staff, services: d.services, rewards: d.rewards, pass: d.pass, bundles: d.bundles } }); O.cfg = r.config; O.cfgv = r.config.v; if (/^\d{4}$/.test(d.salon.pin)) { O.pin = d.salon.pin; lsSet('lr.pin', O.pin); } O.draft = null; O.dirty = false; O.saving = false; toast('Saved — customers see the changes now.', 'good'); }
     catch (e) { O.saving = false; toast(e.message, 'bad', 5000); }
     renderOwner(); return true;
   }
