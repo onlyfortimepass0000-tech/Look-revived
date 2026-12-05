@@ -8,7 +8,10 @@ import { PGlite } from '@electric-sql/pglite';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pg = new PGlite();
-globalThis.__LR_DB = { q: async (text, params) => (await pg.query(text, params || [])).rows };
+globalThis.__LR_DB = {
+  q: async (text, params) => (await pg.query(text, params || [])).rows,
+  tx: async stmts => pg.transaction(async t => { const out = []; for (const s of stmts) out.push((await t.query(s[0], s[1] || [])).rows); return out; })
+};
 const api = (await import(path.join(root, 'api', 'index.js'))).default;
 const port = Number(process.argv[2]) || 8787;
 http.createServer(async (req, res) => {

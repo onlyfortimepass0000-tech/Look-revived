@@ -585,6 +585,94 @@ h1 { font-weight: 400; letter-spacing: -.025em; } h1 em { font-style: italic; co
 .bundles { padding: 16px 16px 30px; margin: -12px -16px -18px; }
 @media (min-width: 900px) { .chart .gt, .chart .xt { font-size: 9.5px; } .c-shell { max-width: 720px; } .hero p { max-width: 60ch; } }
 
+/* =====================================================================
+   MARANELLO — the precision layer.
+   Apple restraint (glass, big calm type, springy motion) + Ferrari rosso clear-coat + Lamborghini cut corners
+   + Koenigsegg machined detail (carbon weave, instrument tick-scales, brushed champagne metal).
+   ===================================================================== */
+:root { --spring: cubic-bezier(.2, .85, .25, 1); --metal: linear-gradient(90deg, transparent, #E8D2AC 18%, #B98B5E 50%, #E8D2AC 82%, transparent); --carbon: repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, rgba(0,0,0,.2) 0 2px, transparent 2px 6px); }
+body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antialiased; }
+
+/* glass chrome */
+.app-hdr { background: color-mix(in srgb, var(--surface) 72%, transparent) !important; backdrop-filter: saturate(1.6) blur(18px); -webkit-backdrop-filter: saturate(1.6) blur(18px); border-bottom: 1px solid color-mix(in srgb, var(--gold) 28%, transparent) !important; box-shadow: 0 1px 0 rgba(255,255,255,.5) inset; }
+.bar { background: color-mix(in srgb, var(--surface) 80%, transparent) !important; backdrop-filter: saturate(1.6) blur(18px); -webkit-backdrop-filter: saturate(1.6) blur(18px); border-top: 1px solid color-mix(in srgb, var(--gold) 30%, transparent) !important; }
+
+/* display type */
+.hero h1, .o-head h1 { font-size: clamp(34px, 9.4vw, 54px); letter-spacing: -.025em; line-height: 1.02; font-variation-settings: "opsz" 144; }
+.hero::after { content: ""; display: block; height: 9px; margin-top: 16px; max-width: 320px; opacity: .55;
+  background: repeating-linear-gradient(90deg, var(--gold) 0 1px, transparent 1px 7px) bottom/100% 4px no-repeat, repeating-linear-gradient(90deg, var(--gold) 0 1px, transparent 1px 35px) bottom/100% 9px no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, #000 30%, transparent); mask-image: linear-gradient(90deg, #000 30%, transparent); }
+
+/* rosso clear-coat buttons */
+.btn-primary { background: linear-gradient(180deg, #B22A41 0%, #8E1B30 52%, #761326 100%) !important; border: 0 !important; letter-spacing: .01em;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 -2px 0 rgba(0,0,0,.2), 0 12px 24px -10px rgba(142,27,48,.7), 0 2px 4px rgba(142,27,48,.3) !important;
+  transition: transform .18s var(--spring), box-shadow .18s var(--spring), filter .18s; position: relative; overflow: hidden; }
+.btn-primary::after { content: ""; position: absolute; inset: 0 0 52% 0; background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,0)); pointer-events: none; }
+.btn-primary:hover { filter: brightness(1.06); } .btn-primary:active { transform: scale(.975); }
+.btn:active { transform: scale(.975); } .btn { transition: transform .18s var(--spring), background .2s, border-color .2s, box-shadow .2s; }
+.btn-primary:disabled, .btn-primary[disabled] { box-shadow: none !important; } .btn-primary:disabled::after { display: none; }
+
+/* machined hero cards: carbon weave, champagne pin-stripe, cut corner */
+.rw, .wallet, .earn-b { background-image: var(--carbon), radial-gradient(120% 90% at 85% -10%, rgba(185,139,94,.38), transparent 55%), linear-gradient(155deg, var(--deep-2), var(--deep)) !important; border: 1px solid rgba(232,210,172,.22) !important; position: relative; overflow: hidden; }
+.rw::before, .wallet::before, .earn-b::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--metal); opacity: .9; }
+.rw, .wallet, .earn-b { clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%); border-radius: 22px 0 22px 22px !important; }
+.rw::after, .wallet::after, .earn-b::after { content: ""; position: absolute; top: 0; right: 28px; width: 40px; height: 1px; background: linear-gradient(90deg, #E8D2AC, #B98B5E); transform-origin: 0 0; transform: rotate(45deg); pointer-events: none; }
+
+/* cards: lift on hover/press, hairline in metal */
+.card { transition: transform .35s var(--spring), box-shadow .35s var(--spring); }
+@media (hover: hover) { .card:hover { transform: translateY(-2px); } }
+.card-h h2, .cx-title { letter-spacing: -.015em; }
+
+/* choreography: elements rise into place in sequence */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.hero, .stepper, .earn-b, .rw, .wallet, .o-head, .onav, .cx-top, .cx-kpis { animation: rise .6s var(--spring) both; }
+.stepper { animation-delay: .06s; } .earn-b, .rw, .wallet { animation-delay: .12s; }
+.svc, .cx, .sch, .rq, .kpi, .bundle, .pass-c { animation: rise .5s var(--spring) both; }
+.svc:nth-child(2), .cx:nth-child(2), .sch:nth-child(2), .kpi:nth-child(2) { animation-delay: .04s; } .svc:nth-child(3), .cx:nth-child(3), .sch:nth-child(3), .kpi:nth-child(3) { animation-delay: .08s; }
+.svc:nth-child(4), .cx:nth-child(4), .sch:nth-child(4), .kpi:nth-child(4) { animation-delay: .12s; } .svc:nth-child(n+5), .cx:nth-child(n+5), .sch:nth-child(n+5) { animation-delay: .16s; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* selected service: an engraved cherry edge */
+.svc.on, .svc[aria-checked="true"], .svc.sel { box-shadow: inset 3px 0 0 var(--brand), 0 10px 26px -14px rgba(142,27,48,.45); }
+
+/* ---------- Customers tab ---------- */
+.cx-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.cx-title { font-family: var(--serif); font-weight: 500; font-size: clamp(28px, 7.5vw, 40px); margin: 2px 0 0; line-height: 1.05; }
+.cx-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+@media (min-width: 760px) { .cx-kpis { grid-template-columns: repeat(4, 1fr); } }
+.cx-kpis .kpi { padding: 14px 16px; min-width: 0; } .cx-kpis .kpi b { font-size: clamp(22px, 6vw, 30px); } .cx-kpis .kpi::after, .cx-kpis .kpi::before { display: none; }
+.cx-bar { display: grid; gap: 10px; margin-bottom: 14px; }
+.cx-q { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 0 14px; height: 48px; color: var(--ink-3); transition: border-color .2s, box-shadow .2s; }
+.cx-q:focus-within { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent); }
+.cx-q input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: var(--ink); outline: none; height: 100%; }
+.cx-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; margin: 0 -16px; padding: 2px 16px; }
+.cx-chips::-webkit-scrollbar { display: none; }
+.chip-b { flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 9px 15px; font: 600 14px var(--sans); cursor: pointer; transition: all .2s var(--spring); white-space: nowrap; }
+.chip-b i { font-style: normal; opacity: .55; margin-left: 4px; font-size: 12px; }
+.chip-b.on { background: var(--deep); color: #F6E9D6; border-color: var(--deep); box-shadow: 0 8px 18px -10px rgba(43,26,21,.7); }
+.cx-sort { display: flex; align-items: center; gap: 10px; justify-content: flex-end; } .cx-sort span { font-size: 13px; color: var(--ink-3); }
+.cx-sort select { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; height: 40px; padding: 0 12px; font: 600 14px var(--sans); color: var(--ink); }
+.cx-list { display: grid; gap: 10px; }
+.cx { background: var(--surface); border: 1px solid color-mix(in srgb, var(--gold) 22%, var(--line)); border-radius: 20px; overflow: hidden; box-shadow: 0 10px 28px -20px rgba(43,26,21,.5); transition: box-shadow .3s var(--spring), border-color .3s; }
+.cx.open { border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); box-shadow: 0 18px 40px -22px rgba(142,27,48,.5); }
+.cx-h { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+.cx-h:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.cx-h > .ic { color: var(--ink-3); transition: transform .3s var(--spring); flex: none; } .cx.open .cx-h > .ic { transform: rotate(90deg); }
+.mono.sm { width: 44px; height: 44px; border-radius: 14px; font-size: 15px; flex: none; display: grid; place-items: center; }
+.cx-m { flex: 1; min-width: 0; display: grid; gap: 1px; } .cx-m b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cx-m small { color: var(--ink-3); }
+.cx-s { text-align: right; display: grid; gap: 1px; } .cx-s b { font-family: var(--serif); font-size: 18px; font-weight: 500; } .cx-s small { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.seg { justify-self: start; font: 700 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px)); margin: 2px 0 3px; background: var(--surface-2); color: var(--ink-2); }
+.seg-regular { background: var(--deep); color: #F1DDB9; } .seg-returning { background: var(--gold-soft); color: #7A5528; } .seg-new { background: var(--brand-soft); color: var(--brand); } .seg-lapsed { background: #EFE3E0; color: #8a5a55; } .seg-notvisitedyet { background: var(--surface-2); color: var(--ink-3); }
+.cx-d { padding: 0 16px 16px; display: grid; gap: 12px; animation: rise .35s var(--spring) both; border-top: 1px solid var(--line); padding-top: 14px; }
+.cx-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; } @media (min-width: 640px) { .cx-grid { grid-template-columns: repeat(4, 1fr); } }
+.cx-grid div { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; } .cx-grid small { color: var(--ink-3); font-size: 12px; } .cx-grid b { font-family: var(--serif); font-weight: 500; font-size: 18px; }
+.cx-f { margin: 0; font-size: 14px; color: var(--ink-2); } .cx-f small { color: var(--ink-3); text-transform: uppercase; letter-spacing: .1em; font-size: 10px; font-weight: 700; }
+.cx-hist { display: grid; gap: 2px; } .cx-hist > div { display: grid; grid-template-columns: 74px 1fr auto auto; gap: 8px; align-items: center; font-size: 13px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.cx-hist span { color: var(--ink-3); } .cx-hist em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .cx-hist b { font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) { .cx-hist > div { grid-template-columns: 64px 1fr auto; } .cx-hist > div .chip { display: none; } .cx-s small { max-width: 92px; white-space: normal; } }
+.onav .ni span { font-size: 12px; } @media (max-width: 420px) { .onav .ni { padding-left: 2px; padding-right: 2px; } .onav .ni span { font-size: 11.5px; } }
+.rw, .wallet, .earn-b { box-shadow: none !important; }
+
 </style>
 </head>
 <body>
@@ -737,12 +825,17 @@ async function api(path, opt) {
   opt = opt || {};
   const headers = { 'content-type': 'application/json' };
   if (opt.pin) headers['x-pin'] = opt.pin;
-  let res;
-  try {
-    res = await fetch(path, { method: opt.body ? 'POST' : 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' });
-  } catch (e) { S.net = 'down'; throw Object.assign(new Error('You appear to be offline.'), { offline: true }); }
+  /* Network blips and brief server hiccups are retried automatically (twice) before the person ever sees an error.
+     Safe because bookings are idempotent on the server and everything else is a plain read or overwrite. */
+  let res, data = {};
+  for (let i = 0; ; i++) {
+    try { res = await fetch(path, { method: opt.body ? 'POST' : 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' }); }
+    catch (e) { if (i < 2) { await new Promise(r => setTimeout(r, 500 + i * 900)); continue; } S.net = 'down'; throw Object.assign(new Error('You appear to be offline.'), { offline: true }); }
+    if (res.status >= 500 && i < 2) { await new Promise(r => setTimeout(r, 500 + i * 900)); continue; }
+    break;
+  }
   S.net = 'ok';
-  let data = {}; try { data = await res.json(); } catch (e) { /* non-JSON */ }
+  data = {}; try { data = await res.json(); } catch (e) { /* non-JSON */ }
   if (!res.ok) throw Object.assign(new Error(data.message || data.error || 'Something went wrong.'), { status: res.status, code: data.error });
   return data;
 }
@@ -765,6 +858,7 @@ const ICONS = {
   sparkle: '<path d="M12 3.5l1.9 5.4 5.6 1.9-5.6 1.9L12 18.1l-1.9-5.4L4.5 10.8l5.6-1.9zM18.5 3v3M20 4.5h-3"/>', gem: '<path d="M7 4h10l4 5-9 11L3 9zM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/>', leaf: '<path d="M5 19c0-9 5.5-14 14-14 0 8.5-5 14-13.5 14M5 19l8-8"/>', brush: '<path d="M18 3.5 20.5 6l-8.2 8.2-2.5-2.5zM9.8 12.7c-2.3-.3-4 1.4-3.8 3.6.1 1.3-.4 2.2-1.5 3.2 2.6.5 6-.1 6.6-3.2.3-1.4-.2-2.8-1.3-3.6"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', chev: '<path d="m9 6 6 6-6 6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/>',
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.6 3.7-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>',
@@ -793,7 +887,7 @@ function waConfirmText(b, salon, staffName) {
 }
 function waThanksText(b, salon, o) {
   o = o || {}; const first = b.name.split(' ')[0], cv = o.coinValue || 1, coins = b.earned || 0;
-  return 'Hi ' + first + ' 💜 thank you for choosing ' + salon + ' today!\n\n' +
+  return 'Hi ' + first + ' ❤️ thank you for choosing ' + salon + ' today!\n\n' +
     'We loved looking after you — ' + itemsText(b).replace(/ · /g, ' + ') + ' ✨ Hope you’re glowing!\n\n' +
     'One small favour: how was your visit? Just reply with a number from 1 to 5 (5 = loved it!). Takes 5 seconds and helps us look after you even better.\n' +
     (o.review ? 'If you enjoyed it, a quick Google review would mean the world to our small team 🙏 ' + o.review + '\n' : '') +
@@ -1112,9 +1206,9 @@ const O = {
   tab: 'today', authed: false, pin: S.pin, checking: false, loginErr: '',
   live: new Map(), cfg: null, since: 0, cfgv: -1, seen: new Set(), firstLoad: true,
   sample: false, sdata: null,
-  calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
+  cx: { q: '', seg: 'all', sort: 'recent', open: '' }, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
 };
-const OTABS = [['today', 'Today', 'home'], ['cal', 'Calendar', 'cal'], ['insights', 'Insights', 'chart'], ['settings', 'Settings', 'gear']];
+const OTABS = [['today', 'Today', 'home'], ['cal', 'Calendar', 'cal'], ['customers', 'Customers', 'user'], ['insights', 'Insights', 'chart'], ['settings', 'Settings', 'gear']];
 
 /* ---------- data access (live or sample) ---------- */
 const oCfg = () => O.sample ? O.sdata.cfg : (O.cfg || DEFAULTS);
@@ -1147,7 +1241,7 @@ async function oPoll() {
     else oUpdateBadges();
   }
 }
-function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && O.tab === 'settings'; }
+function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'settings' || O.tab === 'customers'); }
 function oStartPolling() { clearInterval(pollT); pollT = setInterval(oPoll, 3000); }
 function oUpdatePending() {
   O.pending = oAll().filter(b => b.status === 'new').length;
@@ -1203,7 +1297,7 @@ function renderOwner() {
   if (!O.authed && !O.sample) { renderLogin(); return; }
   const cfg = oCfg();
   const nav = '<nav class="onav" aria-label="Owner sections">' + OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="o-tab" data-arg="' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 20) + '<span>' + t[1] + '</span>' + (t[0] === 'today' && O.pending ? '<em class="nb" id="nav-badge">' + O.pending + '</em>' : '') + '</button>').join('') + '</nav>';
-  const body = O.tab === 'today' ? todayHTML() : O.tab === 'cal' ? calHTML() : O.tab === 'insights' ? insightsHTML() : settingsHTML();
+  const body = O.tab === 'today' ? todayHTML() : O.tab === 'cal' ? calHTML() : O.tab === 'customers' ? customersHTML() : O.tab === 'insights' ? insightsHTML() : settingsHTML();
   $('#view').innerHTML = '<div class="shell o-shell">' + (O.sample ? '<div class="sample-bar">' + ic('eye', 16) + '<span><b>Sample view</b> — made-up data to show how the dashboard looks. Nothing here is real.</span><button class="btn btn-ghost btn-xs" data-act="o-sample-off">Back to live</button></div>' : '') +
     '<div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>' + esc(cfg.salon.name) + '</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + (O.sample ? 'Sample data' : S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' +
     '<div class="o-head-r">' + (O.sample ? '' : '<button class="btn btn-ghost btn-sm" data-act="o-sample-on">' + ic('eye', 16) + '<span class="hide-s"> Sample view</span></button>') +
@@ -1311,7 +1405,7 @@ function insightsHTML() {
     '<section class="card"><div class="card-h"><h2>Top services</h2><small>last 30 days</small></div>' + (top.length ? top.map(x => '<div class="hb"><span>' + esc(x[0]) + '</span><div><i style="width:' + Math.round(x[1] / topMax * 100) + '%"></i></div><b>' + x[1] + '</b></div>').join('') : '<p class="muted pad">Appears after your first completed booking.</p>') + '</section>' +
     '<section class="card"><div class="card-h"><h2>Busiest hours</h2><small>last 30 days</small></div>' + (Object.keys(hrs).length ? '<div class="hours">' + Array.from({ length: Math.ceil((cfg.salon.close - cfg.salon.open) / 60) }, (_, i) => Math.floor(cfg.salon.open / 60) + i).map(h => '<div title="' + fmtTime(h * 60) + ': ' + (hrs[h] || 0) + ' bookings"><i style="height:' + Math.round((hrs[h] || 0) / hMax * 100) + '%"></i><small>' + ((h % 12) || 12) + '</small></div>').join('') + '</div>' : '<p class="muted pad">Shows when you get busy once bookings come in.</p>') + '</section>' +
     '<section class="card span2"><div class="card-h"><h2>Team vs monthly target</h2><small>after disposables · tick = on pace for month end</small></div>' + staff.map(x => '<div class="tm"><div class="tm-n"><b>' + esc(x.s.name) + '</b><small>' + x.n + ' services · ' + inr(x.r) + ' net' + (x.s.target ? ' of ' + inr(x.s.target) : '') + '</small></div><div class="meter sm"><i style="width:' + x.p + '%"></i>' + (x.s.target && x.r ? '<u style="left:' + x.pp + '%" title="On pace for ' + inr(x.pace) + '"></u>' : '') + '</div><span class="tm-p">' + (x.s.target ? x.p + '%' : '—') + '</span></div>').join('') + '</section>' +
-    '</div>' + (O.sample ? '' : '<div class="center pad"><button class="btn btn-ghost" data-act="o-csv-cust">' + ic('download', 16) + ' Export customers (CSV)</button> <button class="btn btn-ghost" data-act="o-csv">' + ic('download', 16) + ' Export bookings (CSV)</button></div>');
+    '</div>' + '';
 }
 
 /* ---------- Settings ---------- */
@@ -1370,6 +1464,7 @@ function settingsHTML() {
         '<label class="sw"><input type="checkbox" data-set="services.' + i + '.on" data-bool="1"' + (s.on ? ' checked' : '') + '><i></i><span>' + (s.on ? 'On' : 'Off') + '</span></label></div>'; }).join('') +
     '<button class="btn btn-ghost btn-sm" data-act="o-add-svc">' + ic('plus', 16) + ' Add service</button></details>' +
     '</div><div class="savebar' + (O.dirty ? ' show' : '') + '" id="savebar"><span>Unsaved changes</span><button class="btn btn-ghost btn-sm" data-act="o-discard">Discard</button><button class="btn btn-primary" data-act="o-save">' + (O.saving ? 'Saving…' : 'Save changes') + '</button></div>' +
+    '<div class="center pad"><button class="btn btn-ghost btn-sm" data-act="o-csv">' + ic('download', 16) + ' Download all bookings (backup CSV)</button></div>' +
     '<div class="center pad"><button class="btn btn-ghost btn-sm' + (O.wipeArm ? ' danger' : '') + '" data-act="o-wipe">' + (O.wipeArm ? 'Tap again — delete ALL bookings & coins' : 'Clear all bookings (start fresh)') + '</button></div>' +
     '<div class="center pad"><button class="linkb" data-act="o-logout">Sign out</button></div>';
 }
@@ -1463,6 +1558,8 @@ async function ownerAct(a, arg, el) {
     catch (e) { x.err = e.message; oRefreshModal(); }
     return true;
   }
+  if (a === 'o-cx-open') { O.cx.open = O.cx.open === arg ? '' : arg; renderOwner(); return true; }
+  if (a === 'o-cx-seg') { O.cx.seg = arg; O.cx.open = ''; renderOwner(); return true; }
   if (a === 'o-csv') { oCsv(); return true; }
   if (a === 'o-csv-cust') { oCustomersCsv(); return true; }
   if (a === 'o-logout') { O.authed = false; O.pin = ''; lsDel('lr.pin'); clearInterval(pollT); O.live = new Map(); O.draft = null; renderLogin(); return true; }
@@ -1484,6 +1581,7 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-wipe') {
     if (!O.wipeArm) { O.wipeArm = true; renderOwner(); setTimeout(() => { if (O.wipeArm) { O.wipeArm = false; if (UI.view === 'owner' && O.tab === 'settings') renderOwner(); } }, 4000); return true; }
     O.wipeArm = false;
+    if (String(window.prompt('This clears every booking, customer record and pass from the live app (a safety copy is kept in the database).\n\nType DELETE to confirm.') || '').trim() !== 'DELETE') { renderOwner(); return true; }
     try { await api('/api/owner/reset', { pin: O.pin, body: { confirm: 'DELETE' } }); O.live = new Map(); O.seen = new Set(); O.since = 0; oUpdatePending(); toast('All bookings cleared.', 'good'); } catch (e) { toast(e.message, 'bad', 5000); }
     renderOwner(); return true;
   }
@@ -1500,12 +1598,13 @@ function ownerClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return false;
   const a = el.getAttribute('data-act'); if (!a.startsWith('o-')) return false;
   if (el.classList.contains('modal-bg') && e.target.closest('[data-stop]')) return true;     // click inside the dialog
-  if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff'].includes(a)) return false;   // handled on change
+  if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff', 'o-cx-sort'].includes(a)) return false;   // handled on change
   ownerAct(a, el.getAttribute('data-arg'), el); return true;
 }
 function ownerChange(e) {
   const t = e.target, a = t.getAttribute && t.getAttribute('data-act');
   if (a === 'o-pick') { O.pick[t.getAttribute('data-arg')] = t.value; return; }
+  if (a === 'o-cx-sort') { O.cx.sort = t.value; renderOwner(); return; }
   if (a === 'o-a-svc') { const id = t.getAttribute('data-arg'); t.checked ? O.add.sel.add(id) : O.add.sel.delete(id); O.add.time = null; oRefreshModal(); return; }
   if (a === 'o-a-date') { O.add.date = t.value; O.add.time = null; oRefreshModal(); return; }
   if (a === 'o-a-time') { O.add.time = +t.value; return; }
@@ -1525,8 +1624,44 @@ function ownerInput(e) {
     const v = t.hasAttribute('data-num') ? (t.value === '' ? 0 : +t.value) : t.value; setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
   }
   if (t.id === 'm-amt' || t.id === 'm-disp') { t.value = t.value.replace(/\D/g, ''); const n = $('#m-net'); if (n) n.innerHTML = modalNet(+($('#m-amt') || {}).value || 0, +($('#m-disp') || {}).value || 0); }
+  if (t.id === 'cx-q') { O.cx.q = t.value; const l = $('#cx-list'); if (l) l.innerHTML = cxListHTML(); return; }
   if (t.id === 'pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
   if (t.id === 'a-name' && O.add) O.add.name = t.value; if (t.id === 'a-phone' && O.add) { t.value = t.value.replace(/\D/g, '').slice(0, 10); O.add.phone = t.value; }
+}
+/* ---------- Customers tab ---------- */
+const CX_SEG = [['all', 'All'], ['Regular', 'Regulars'], ['Returning', 'Returning'], ['New', 'New'], ['Lapsed', 'Lapsed']];
+const CX_SORT = [['recent', 'Recent'], ['spent', 'Top spenders'], ['visits', 'Most visits'], ['name', 'A–Z']];
+const initials = n => n.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+function cxFiltered(all) {
+  const q = (O.cx.q || '').trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  let l = all.filter(c => (O.cx.seg === 'all' || c.seg === O.cx.seg) && (!q || c.name.toLowerCase().includes(q) || (qd && c.phone.includes(qd))));
+  const by = { recent: (a, b) => (b.last || '0') < (a.last || '0') ? -1 : (b.last || '0') > (a.last || '0') ? 1 : (b.first < a.first ? -1 : 1), spent: (a, b) => b.spent - a.spent, visits: (a, b) => b.visits - a.visits || b.spent - a.spent, name: (a, b) => a.name.localeCompare(b.name) };
+  return l.sort(by[O.cx.sort] || by.recent);
+}
+function cxMiss(c) { const s = oCfg().salon.name, f = c.name.split(' ')[0]; return 'Hi ' + f + ', it’s ' + s + ' ❤️ it’s been a little while' + (c.since ? ' (' + c.since + ' days!)' : '') + ' and we’d love to see you again.' + (c.favSvc[0] ? ' Your usual ' + c.favSvc[0] + ' is waiting for you.' : '') + (c.coins ? '\n\n🎁 You still have ' + c.coins + ' coins in your wallet — worth ₹' + c.coins * ((oCfg().rewards || {}).coinValue || 1) + ' off.' : '') + '\n\nPick a slot in 30 seconds: ' + location.origin + '\n\n— Team ' + s; }
+function cxRow(c) {
+  const open = O.cx.open === c.phone, pill = '<span class="seg seg-' + c.seg.replace(/\W/g, '').toLowerCase() + '">' + c.seg + '</span>';
+  return '<article class="cx' + (open ? ' open' : '') + '"><button class="cx-h" data-act="o-cx-open" data-arg="' + esc(c.phone) + '" aria-expanded="' + open + '"><span class="mono sm">' + esc(initials(c.name)) + '</span>' +
+    '<span class="cx-m"><b>' + esc(c.name) + '</b>' + pill + '<small>' + esc(c.phone) + '</small></span><span class="cx-s"><b>' + inr(c.spent) + '</b><small>' + c.visits + (c.visits === 1 ? ' visit' : ' visits') + (c.since != null ? ' · ' + (c.since === 0 ? 'today' : c.since + ' d ago') : '') + '</small></span>' + ic('chev', 16) + '</button>' +
+    (open ? '<div class="cx-d"><div class="cx-grid"><div><small>Average bill</small><b>' + (c.visits ? inr(c.avg) : '—') + '</b></div><div><small>Coins</small><b>' + c.coins + '</b></div><div><small>Next visit</small><b>' + (c.next ? relDay(c.next) : '—') + '</b></div><div><small>Customer since</small><b>' + longDay(c.first).replace(/^\w+, /, '') + '</b></div></div>' +
+      (c.favSvc.length ? '<p class="cx-f"><small>Loves</small> ' + esc(c.favSvc.join(' · ')) + (c.favStaff ? ' <small>· with</small> ' + esc(c.favStaff) : '') + '</p>' : '') +
+      (c.noshow || c.cancelled ? '<p class="cx-f"><small>' + (c.noshow ? c.noshow + ' no-show' + (c.noshow > 1 ? 's' : '') : '') + (c.noshow && c.cancelled ? ' · ' : '') + (c.cancelled ? c.cancelled + ' cancelled' : '') + '</small></p>' : '') +
+      '<div class="cx-hist">' + c.hist.slice().reverse().slice(0, 6).map(b => '<div><span>' + relDay(b.date) + '</span><em>' + esc(itemsText(b)) + '</em>' + chip(b.status) + '<b>' + (b.status === 'done' ? inr(b.collected) : inr(b.total)) + '</b></div>').join('') + (c.hist.length > 6 ? '<small class="muted">+ ' + (c.hist.length - 6) + ' earlier</small>' : '') + '</div>' +
+      '<div class="sch-a"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(c.phone, cxMiss(c))) + '">' + ic('wa', 14) + ' WhatsApp</a><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(c.phone) + '">' + ic('phone', 14) + ' Call</a></div></div>' : '') + '</article>';
+}
+function cxListHTML() {
+  const l = cxFiltered(oCustomers());
+  return l.length ? l.slice(0, 200).map(cxRow).join('') + (l.length > 200 ? '<p class="muted center pad">Showing 200 of ' + l.length + ' — search to narrow down, or export for the full list.</p>' : '') : '<div class="empty sm"><div class="empty-ic">' + ic('user', 24) + '</div><b>No customers found</b><p>Try another search or filter.</p></div>';
+}
+function customersHTML() {
+  const all = oCustomers(), t = nowIST().date, mon = t.slice(0, 7);
+  const rep = all.filter(c => c.visits >= 2).length, fresh = all.filter(c => c.first.slice(0, 7) === mon).length, ltv = all.filter(c => c.visits).length ? Math.round(all.reduce((a, c) => a + c.spent, 0) / all.filter(c => c.visits).length) : 0;
+  return '<div class="cx-top"><div><span class="eyebrow">Your clientele</span><h2 class="cx-title">Customers</h2></div>' + (O.sample ? '' : '<button class="btn btn-primary" data-act="o-csv-cust">' + ic('download', 16) + ' Export customers</button>') + '</div>' +
+    '<div class="cx-kpis">' + kpi('Total customers', all.length, '') + kpi('Repeat clients', rep, all.length ? Math.round(rep / all.length * 100) + '% come back' : '') + kpi('New this month', fresh, '') + kpi('Avg lifetime value', inr(ltv), 'per client') + '</div>' +
+    '<div class="cx-bar"><label class="cx-q">' + ic('search', 16) + '<input id="cx-q" type="search" placeholder="Search name or number" autocomplete="off" value="' + esc(O.cx.q || '') + '" aria-label="Search customers"></label>' +
+    '<div class="cx-chips" role="tablist">' + CX_SEG.map(x => '<button class="chip-b' + (O.cx.seg === x[0] ? ' on' : '') + '" data-act="o-cx-seg" data-arg="' + x[0] + '">' + x[1] + (x[0] === 'all' ? '' : ' <i>' + all.filter(c => c.seg === x[0]).length + '</i>') + '</button>').join('') + '</div>' +
+    '<label class="sel cx-sort"><span>Sort</span><select data-act="o-cx-sort">' + CX_SORT.map(x => '<option value="' + x[0] + '"' + (O.cx.sort === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label></div>' +
+    '<div id="cx-list" class="cx-list">' + cxListHTML() + '</div>';
 }
 function csvSave(rows, name) {
   const cell = c => { let t = String(c == null ? '' : c); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
@@ -1537,20 +1672,30 @@ function oCsv() {
   const rows = [['ID', 'Date', 'Time', 'Name', 'Phone', 'Services', 'Stylist', 'Status', 'Total', 'Collected', 'Disposables', 'Net', 'Paid by']].concat(oAll().sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1).map(b => [b.id, b.date, fmtTime(b.start), b.name, b.phone, itemsText(b), oStaff(b.staff), b.status, b.total, b.collected || 0, b.disp || 0, (b.collected || 0) - (b.disp || 0), b.method || '']));
   csvSave(rows, 'look-revived-bookings.csv');
 }
-function oCustomersCsv() {
-  const by = new Map(), rv = (cfg => (cfg.rewards || {}).coinValue || 1)(oCfg());
+/* One row per customer (grouped by mobile number), built from every booking the server has. */
+function oCustomers() {
+  const by = new Map(), today = nowIST().date;
   oAll().sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1).forEach(b => {
-    const c = by.get(b.phone) || { name: b.name, phone: b.phone, first: b.date, last: '', visits: 0, upcoming: 0, spent: 0, disp: 0, noshow: 0, cancelled: 0, earned: 0, used: 0, svc: {}, staff: {}, lastSvc: '' };
-    c.name = b.name; c.first = c.first < b.date ? c.first : b.date;
+    const c = by.get(b.phone) || { name: b.name, phone: b.phone, first: b.date, last: '', visits: 0, upcoming: 0, spent: 0, disp: 0, noshow: 0, cancelled: 0, earned: 0, used: 0, svc: {}, staff: {}, lastSvc: '', next: '', hist: [] };
+    c.name = b.name; c.first = c.first < b.date ? c.first : b.date; c.hist.push(b);
     if (b.status === 'done') { c.visits++; c.spent += b.collected; c.disp += b.disp || 0; c.earned += b.earned || 0; c.last = b.date; c.lastSvc = itemsText(b); b.items.forEach(i => { c.svc[i.name] = (c.svc[i.name] || 0) + 1; }); if (b.staff) c.staff[b.staff] = (c.staff[b.staff] || 0) + 1; }
-    if (['new', 'confirmed'].includes(b.status)) c.upcoming++;
+    if (['new', 'confirmed'].includes(b.status)) { c.upcoming++; if (b.date >= today && (!c.next || b.date < c.next)) c.next = b.date; }
     if (['new', 'confirmed', 'done'].includes(b.status)) c.used += b.coins_used || 0;
     if (b.status === 'noshow') c.noshow++; if (b.status === 'cancelled') c.cancelled++;
     by.set(b.phone, c);
   });
   const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-  const rows = [['Name', 'Phone', 'First booking', 'Last visit', 'Visits', 'Upcoming', 'Total spent', 'Average bill', 'Disposables', 'Net to salon', 'Coins earned', 'Coins balance', 'Favourite services', 'Favourite stylist', 'Last services', 'No-shows', 'Cancelled', 'Segment']].concat(
-    Array.from(by.values()).sort((a, b) => b.spent - a.spent).map(c => [c.name, c.phone, c.first, c.last, c.visits, c.upcoming, c.spent, c.visits ? Math.round(c.spent / c.visits) : 0, c.disp, c.spent - c.disp, c.earned, Math.max(0, c.earned - c.used), top(c.svc).slice(0, 3).join(' + '), oStaff(top(c.staff)[0]) || '', c.lastSvc, c.noshow, c.cancelled, c.visits >= 5 ? 'Regular' : c.visits >= 2 ? 'Returning' : c.visits === 1 ? 'New' : 'Not visited yet']));
+  return Array.from(by.values()).map(c => {
+    const since = c.last ? Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(c.last + 'T00:00:00Z')) / 86400000) : null;
+    c.since = since; c.coins = Math.max(0, c.earned - c.used); c.avg = c.visits ? Math.round(c.spent / c.visits) : 0; c.favSvc = top(c.svc).slice(0, 3); c.favStaff = oStaff(top(c.staff)[0]) || '';
+    c.seg = c.visits === 0 ? 'Not visited yet' : since > 45 ? 'Lapsed' : c.visits >= 5 ? 'Regular' : c.visits >= 2 ? 'Returning' : 'New';
+    return c;
+  });
+}
+function oCustomersCsv() {
+  const list = oCustomers().sort((a, b) => b.spent - a.spent);
+  const rows = [['Name', 'Phone', 'First booking', 'Last visit', 'Days since last visit', 'Visits', 'Upcoming', 'Next appointment', 'Total spent', 'Average bill', 'Disposables', 'Net to salon', 'Coins earned', 'Coins balance', 'Favourite services', 'Favourite stylist', 'Last services', 'No-shows', 'Cancelled', 'Segment']].concat(
+    list.map(c => [c.name, c.phone, c.first, c.last, c.since == null ? '' : c.since, c.visits, c.upcoming, c.next, c.spent, c.avg, c.disp, c.spent - c.disp, c.earned, c.coins, c.favSvc.join(' + '), c.favStaff, c.lastSvc, c.noshow, c.cancelled, c.seg]));
   csvSave(rows, 'look-revived-customers.csv'); toast(rows.length - 1 + ' customers exported', 'good');
 }
 
@@ -1567,6 +1712,9 @@ function startSample() {
   cfg.salon.target = 300000;
   const rnd = mulberry(20260117), t = nowIST(), map = new Map(), svcs = cfg.services;
   const pickSvc = g => { for (;;) { const s = svcs[Math.floor(rnd() * svcs.length)]; if ((g === 'm' ? s.g !== 'w' : s.g !== 'm') && s.mins <= 120) return s; } };
+  /* a fixed book of ~150 regulars so the Customers tab shows realistic repeat visits */
+  const POOL = Array.from({ length: 150 }, (_, i) => ({ name: SAMPLE_NAMES[Math.floor(rnd() * SAMPLE_NAMES.length)] + (i >= SAMPLE_NAMES.length ? ' ' + String.fromCharCode(65 + i % 26) + '.' : ''), phone: '98' + String(10000000 + Math.floor(rnd() * 89999999)), w: Math.pow(rnd(), 2.2) }));
+  const POOLW = POOL.reduce((a, c) => a + c.w, 0), pickCust = () => { let r = rnd() * POOLW; for (const c of POOL) { r -= c.w; if (r <= 0) return c; } return POOL[0]; };
   let n = 1000;
   for (let off = -44; off <= 5; off++) {
     const date = addDays(t.date, off), wd = dow(date), count = Math.round((wd === 0 || wd === 6 ? 12 : 8) + rnd() * 4 + (off > 0 ? -1 : 0));
@@ -1581,7 +1729,7 @@ function startSample() {
       if (past) { const r = rnd(); status = r < 0.88 ? 'done' : r < 0.94 ? 'cancelled' : 'noshow'; if (status === 'done') { collected = total; method = ['cash', 'upi', 'upi', 'card'][Math.floor(rnd() * 4)]; } }
       else status = 'confirmed';
       const id = 'LR-SMP' + (n++);
-      map.set(id, { id, name: SAMPLE_NAMES[Math.floor(rnd() * SAMPLE_NAMES.length)], phone: '98' + String(10000000 + Math.floor(rnd() * 89999999)), items: parts.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price })),
+      const cu = pickCust(); map.set(id, { id, name: cu.name, phone: cu.phone, items: parts.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price })),
         staff: status === 'cancelled' ? null : staff, pref: null, date, start, dur: mins, total, status, note: '', drinks: rnd() < 0.3 ? ['Tea'] : [], collected, disp: status === 'done' ? bookingDisp(cfg, parts) : 0, method, created: Date.now() - (5 - off) * 86400000, updated: Date.now() });
     }
   }

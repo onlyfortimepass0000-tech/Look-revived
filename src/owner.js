@@ -8,9 +8,9 @@ const O = {
   tab: 'today', authed: false, pin: S.pin, checking: false, loginErr: '',
   live: new Map(), cfg: null, since: 0, cfgv: -1, seen: new Set(), firstLoad: true,
   sample: false, sdata: null,
-  calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
+  cx: { q: '', seg: 'all', sort: 'recent', open: '' }, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
 };
-const OTABS = [['today', 'Today', 'home'], ['cal', 'Calendar', 'cal'], ['insights', 'Insights', 'chart'], ['settings', 'Settings', 'gear']];
+const OTABS = [['today', 'Today', 'home'], ['cal', 'Calendar', 'cal'], ['customers', 'Customers', 'user'], ['insights', 'Insights', 'chart'], ['settings', 'Settings', 'gear']];
 
 /* ---------- data access (live or sample) ---------- */
 const oCfg = () => O.sample ? O.sdata.cfg : (O.cfg || DEFAULTS);
@@ -43,7 +43,7 @@ async function oPoll() {
     else oUpdateBadges();
   }
 }
-function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && O.tab === 'settings'; }
+function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'settings' || O.tab === 'customers'); }
 function oStartPolling() { clearInterval(pollT); pollT = setInterval(oPoll, 3000); }
 function oUpdatePending() {
   O.pending = oAll().filter(b => b.status === 'new').length;
@@ -99,7 +99,7 @@ function renderOwner() {
   if (!O.authed && !O.sample) { renderLogin(); return; }
   const cfg = oCfg();
   const nav = '<nav class="onav" aria-label="Owner sections">' + OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="o-tab" data-arg="' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 20) + '<span>' + t[1] + '</span>' + (t[0] === 'today' && O.pending ? '<em class="nb" id="nav-badge">' + O.pending + '</em>' : '') + '</button>').join('') + '</nav>';
-  const body = O.tab === 'today' ? todayHTML() : O.tab === 'cal' ? calHTML() : O.tab === 'insights' ? insightsHTML() : settingsHTML();
+  const body = O.tab === 'today' ? todayHTML() : O.tab === 'cal' ? calHTML() : O.tab === 'customers' ? customersHTML() : O.tab === 'insights' ? insightsHTML() : settingsHTML();
   $('#view').innerHTML = '<div class="shell o-shell">' + (O.sample ? '<div class="sample-bar">' + ic('eye', 16) + '<span><b>Sample view</b> — made-up data to show how the dashboard looks. Nothing here is real.</span><button class="btn btn-ghost btn-xs" data-act="o-sample-off">Back to live</button></div>' : '') +
     '<div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>' + esc(cfg.salon.name) + '</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + (O.sample ? 'Sample data' : S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' +
     '<div class="o-head-r">' + (O.sample ? '' : '<button class="btn btn-ghost btn-sm" data-act="o-sample-on">' + ic('eye', 16) + '<span class="hide-s"> Sample view</span></button>') +
@@ -207,7 +207,7 @@ function insightsHTML() {
     '<section class="card"><div class="card-h"><h2>Top services</h2><small>last 30 days</small></div>' + (top.length ? top.map(x => '<div class="hb"><span>' + esc(x[0]) + '</span><div><i style="width:' + Math.round(x[1] / topMax * 100) + '%"></i></div><b>' + x[1] + '</b></div>').join('') : '<p class="muted pad">Appears after your first completed booking.</p>') + '</section>' +
     '<section class="card"><div class="card-h"><h2>Busiest hours</h2><small>last 30 days</small></div>' + (Object.keys(hrs).length ? '<div class="hours">' + Array.from({ length: Math.ceil((cfg.salon.close - cfg.salon.open) / 60) }, (_, i) => Math.floor(cfg.salon.open / 60) + i).map(h => '<div title="' + fmtTime(h * 60) + ': ' + (hrs[h] || 0) + ' bookings"><i style="height:' + Math.round((hrs[h] || 0) / hMax * 100) + '%"></i><small>' + ((h % 12) || 12) + '</small></div>').join('') + '</div>' : '<p class="muted pad">Shows when you get busy once bookings come in.</p>') + '</section>' +
     '<section class="card span2"><div class="card-h"><h2>Team vs monthly target</h2><small>after disposables · tick = on pace for month end</small></div>' + staff.map(x => '<div class="tm"><div class="tm-n"><b>' + esc(x.s.name) + '</b><small>' + x.n + ' services · ' + inr(x.r) + ' net' + (x.s.target ? ' of ' + inr(x.s.target) : '') + '</small></div><div class="meter sm"><i style="width:' + x.p + '%"></i>' + (x.s.target && x.r ? '<u style="left:' + x.pp + '%" title="On pace for ' + inr(x.pace) + '"></u>' : '') + '</div><span class="tm-p">' + (x.s.target ? x.p + '%' : '—') + '</span></div>').join('') + '</section>' +
-    '</div>' + (O.sample ? '' : '<div class="center pad"><button class="btn btn-ghost" data-act="o-csv-cust">' + ic('download', 16) + ' Export customers (CSV)</button> <button class="btn btn-ghost" data-act="o-csv">' + ic('download', 16) + ' Export bookings (CSV)</button></div>');
+    '</div>' + '';
 }
 
 /* ---------- Settings ---------- */
@@ -266,6 +266,7 @@ function settingsHTML() {
         '<label class="sw"><input type="checkbox" data-set="services.' + i + '.on" data-bool="1"' + (s.on ? ' checked' : '') + '><i></i><span>' + (s.on ? 'On' : 'Off') + '</span></label></div>'; }).join('') +
     '<button class="btn btn-ghost btn-sm" data-act="o-add-svc">' + ic('plus', 16) + ' Add service</button></details>' +
     '</div><div class="savebar' + (O.dirty ? ' show' : '') + '" id="savebar"><span>Unsaved changes</span><button class="btn btn-ghost btn-sm" data-act="o-discard">Discard</button><button class="btn btn-primary" data-act="o-save">' + (O.saving ? 'Saving…' : 'Save changes') + '</button></div>' +
+    '<div class="center pad"><button class="btn btn-ghost btn-sm" data-act="o-csv">' + ic('download', 16) + ' Download all bookings (backup CSV)</button></div>' +
     '<div class="center pad"><button class="btn btn-ghost btn-sm' + (O.wipeArm ? ' danger' : '') + '" data-act="o-wipe">' + (O.wipeArm ? 'Tap again — delete ALL bookings & coins' : 'Clear all bookings (start fresh)') + '</button></div>' +
     '<div class="center pad"><button class="linkb" data-act="o-logout">Sign out</button></div>';
 }
@@ -359,6 +360,8 @@ async function ownerAct(a, arg, el) {
     catch (e) { x.err = e.message; oRefreshModal(); }
     return true;
   }
+  if (a === 'o-cx-open') { O.cx.open = O.cx.open === arg ? '' : arg; renderOwner(); return true; }
+  if (a === 'o-cx-seg') { O.cx.seg = arg; O.cx.open = ''; renderOwner(); return true; }
   if (a === 'o-csv') { oCsv(); return true; }
   if (a === 'o-csv-cust') { oCustomersCsv(); return true; }
   if (a === 'o-logout') { O.authed = false; O.pin = ''; lsDel('lr.pin'); clearInterval(pollT); O.live = new Map(); O.draft = null; renderLogin(); return true; }
@@ -380,6 +383,7 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-wipe') {
     if (!O.wipeArm) { O.wipeArm = true; renderOwner(); setTimeout(() => { if (O.wipeArm) { O.wipeArm = false; if (UI.view === 'owner' && O.tab === 'settings') renderOwner(); } }, 4000); return true; }
     O.wipeArm = false;
+    if (String(window.prompt('This clears every booking, customer record and pass from the live app (a safety copy is kept in the database).\n\nType DELETE to confirm.') || '').trim() !== 'DELETE') { renderOwner(); return true; }
     try { await api('/api/owner/reset', { pin: O.pin, body: { confirm: 'DELETE' } }); O.live = new Map(); O.seen = new Set(); O.since = 0; oUpdatePending(); toast('All bookings cleared.', 'good'); } catch (e) { toast(e.message, 'bad', 5000); }
     renderOwner(); return true;
   }
@@ -396,12 +400,13 @@ function ownerClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return false;
   const a = el.getAttribute('data-act'); if (!a.startsWith('o-')) return false;
   if (el.classList.contains('modal-bg') && e.target.closest('[data-stop]')) return true;     // click inside the dialog
-  if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff'].includes(a)) return false;   // handled on change
+  if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff', 'o-cx-sort'].includes(a)) return false;   // handled on change
   ownerAct(a, el.getAttribute('data-arg'), el); return true;
 }
 function ownerChange(e) {
   const t = e.target, a = t.getAttribute && t.getAttribute('data-act');
   if (a === 'o-pick') { O.pick[t.getAttribute('data-arg')] = t.value; return; }
+  if (a === 'o-cx-sort') { O.cx.sort = t.value; renderOwner(); return; }
   if (a === 'o-a-svc') { const id = t.getAttribute('data-arg'); t.checked ? O.add.sel.add(id) : O.add.sel.delete(id); O.add.time = null; oRefreshModal(); return; }
   if (a === 'o-a-date') { O.add.date = t.value; O.add.time = null; oRefreshModal(); return; }
   if (a === 'o-a-time') { O.add.time = +t.value; return; }
@@ -421,8 +426,44 @@ function ownerInput(e) {
     const v = t.hasAttribute('data-num') ? (t.value === '' ? 0 : +t.value) : t.value; setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
   }
   if (t.id === 'm-amt' || t.id === 'm-disp') { t.value = t.value.replace(/\D/g, ''); const n = $('#m-net'); if (n) n.innerHTML = modalNet(+($('#m-amt') || {}).value || 0, +($('#m-disp') || {}).value || 0); }
+  if (t.id === 'cx-q') { O.cx.q = t.value; const l = $('#cx-list'); if (l) l.innerHTML = cxListHTML(); return; }
   if (t.id === 'pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
   if (t.id === 'a-name' && O.add) O.add.name = t.value; if (t.id === 'a-phone' && O.add) { t.value = t.value.replace(/\D/g, '').slice(0, 10); O.add.phone = t.value; }
+}
+/* ---------- Customers tab ---------- */
+const CX_SEG = [['all', 'All'], ['Regular', 'Regulars'], ['Returning', 'Returning'], ['New', 'New'], ['Lapsed', 'Lapsed']];
+const CX_SORT = [['recent', 'Recent'], ['spent', 'Top spenders'], ['visits', 'Most visits'], ['name', 'A–Z']];
+const initials = n => n.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+function cxFiltered(all) {
+  const q = (O.cx.q || '').trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  let l = all.filter(c => (O.cx.seg === 'all' || c.seg === O.cx.seg) && (!q || c.name.toLowerCase().includes(q) || (qd && c.phone.includes(qd))));
+  const by = { recent: (a, b) => (b.last || '0') < (a.last || '0') ? -1 : (b.last || '0') > (a.last || '0') ? 1 : (b.first < a.first ? -1 : 1), spent: (a, b) => b.spent - a.spent, visits: (a, b) => b.visits - a.visits || b.spent - a.spent, name: (a, b) => a.name.localeCompare(b.name) };
+  return l.sort(by[O.cx.sort] || by.recent);
+}
+function cxMiss(c) { const s = oCfg().salon.name, f = c.name.split(' ')[0]; return 'Hi ' + f + ', it’s ' + s + ' ❤️ it’s been a little while' + (c.since ? ' (' + c.since + ' days!)' : '') + ' and we’d love to see you again.' + (c.favSvc[0] ? ' Your usual ' + c.favSvc[0] + ' is waiting for you.' : '') + (c.coins ? '\n\n🎁 You still have ' + c.coins + ' coins in your wallet — worth ₹' + c.coins * ((oCfg().rewards || {}).coinValue || 1) + ' off.' : '') + '\n\nPick a slot in 30 seconds: ' + location.origin + '\n\n— Team ' + s; }
+function cxRow(c) {
+  const open = O.cx.open === c.phone, pill = '<span class="seg seg-' + c.seg.replace(/\W/g, '').toLowerCase() + '">' + c.seg + '</span>';
+  return '<article class="cx' + (open ? ' open' : '') + '"><button class="cx-h" data-act="o-cx-open" data-arg="' + esc(c.phone) + '" aria-expanded="' + open + '"><span class="mono sm">' + esc(initials(c.name)) + '</span>' +
+    '<span class="cx-m"><b>' + esc(c.name) + '</b>' + pill + '<small>' + esc(c.phone) + '</small></span><span class="cx-s"><b>' + inr(c.spent) + '</b><small>' + c.visits + (c.visits === 1 ? ' visit' : ' visits') + (c.since != null ? ' · ' + (c.since === 0 ? 'today' : c.since + ' d ago') : '') + '</small></span>' + ic('chev', 16) + '</button>' +
+    (open ? '<div class="cx-d"><div class="cx-grid"><div><small>Average bill</small><b>' + (c.visits ? inr(c.avg) : '—') + '</b></div><div><small>Coins</small><b>' + c.coins + '</b></div><div><small>Next visit</small><b>' + (c.next ? relDay(c.next) : '—') + '</b></div><div><small>Customer since</small><b>' + longDay(c.first).replace(/^\w+, /, '') + '</b></div></div>' +
+      (c.favSvc.length ? '<p class="cx-f"><small>Loves</small> ' + esc(c.favSvc.join(' · ')) + (c.favStaff ? ' <small>· with</small> ' + esc(c.favStaff) : '') + '</p>' : '') +
+      (c.noshow || c.cancelled ? '<p class="cx-f"><small>' + (c.noshow ? c.noshow + ' no-show' + (c.noshow > 1 ? 's' : '') : '') + (c.noshow && c.cancelled ? ' · ' : '') + (c.cancelled ? c.cancelled + ' cancelled' : '') + '</small></p>' : '') +
+      '<div class="cx-hist">' + c.hist.slice().reverse().slice(0, 6).map(b => '<div><span>' + relDay(b.date) + '</span><em>' + esc(itemsText(b)) + '</em>' + chip(b.status) + '<b>' + (b.status === 'done' ? inr(b.collected) : inr(b.total)) + '</b></div>').join('') + (c.hist.length > 6 ? '<small class="muted">+ ' + (c.hist.length - 6) + ' earlier</small>' : '') + '</div>' +
+      '<div class="sch-a"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(c.phone, cxMiss(c))) + '">' + ic('wa', 14) + ' WhatsApp</a><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(c.phone) + '">' + ic('phone', 14) + ' Call</a></div></div>' : '') + '</article>';
+}
+function cxListHTML() {
+  const l = cxFiltered(oCustomers());
+  return l.length ? l.slice(0, 200).map(cxRow).join('') + (l.length > 200 ? '<p class="muted center pad">Showing 200 of ' + l.length + ' — search to narrow down, or export for the full list.</p>' : '') : '<div class="empty sm"><div class="empty-ic">' + ic('user', 24) + '</div><b>No customers found</b><p>Try another search or filter.</p></div>';
+}
+function customersHTML() {
+  const all = oCustomers(), t = nowIST().date, mon = t.slice(0, 7);
+  const rep = all.filter(c => c.visits >= 2).length, fresh = all.filter(c => c.first.slice(0, 7) === mon).length, ltv = all.filter(c => c.visits).length ? Math.round(all.reduce((a, c) => a + c.spent, 0) / all.filter(c => c.visits).length) : 0;
+  return '<div class="cx-top"><div><span class="eyebrow">Your clientele</span><h2 class="cx-title">Customers</h2></div>' + (O.sample ? '' : '<button class="btn btn-primary" data-act="o-csv-cust">' + ic('download', 16) + ' Export customers</button>') + '</div>' +
+    '<div class="cx-kpis">' + kpi('Total customers', all.length, '') + kpi('Repeat clients', rep, all.length ? Math.round(rep / all.length * 100) + '% come back' : '') + kpi('New this month', fresh, '') + kpi('Avg lifetime value', inr(ltv), 'per client') + '</div>' +
+    '<div class="cx-bar"><label class="cx-q">' + ic('search', 16) + '<input id="cx-q" type="search" placeholder="Search name or number" autocomplete="off" value="' + esc(O.cx.q || '') + '" aria-label="Search customers"></label>' +
+    '<div class="cx-chips" role="tablist">' + CX_SEG.map(x => '<button class="chip-b' + (O.cx.seg === x[0] ? ' on' : '') + '" data-act="o-cx-seg" data-arg="' + x[0] + '">' + x[1] + (x[0] === 'all' ? '' : ' <i>' + all.filter(c => c.seg === x[0]).length + '</i>') + '</button>').join('') + '</div>' +
+    '<label class="sel cx-sort"><span>Sort</span><select data-act="o-cx-sort">' + CX_SORT.map(x => '<option value="' + x[0] + '"' + (O.cx.sort === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label></div>' +
+    '<div id="cx-list" class="cx-list">' + cxListHTML() + '</div>';
 }
 function csvSave(rows, name) {
   const cell = c => { let t = String(c == null ? '' : c); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
@@ -433,19 +474,29 @@ function oCsv() {
   const rows = [['ID', 'Date', 'Time', 'Name', 'Phone', 'Services', 'Stylist', 'Status', 'Total', 'Collected', 'Disposables', 'Net', 'Paid by']].concat(oAll().sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1).map(b => [b.id, b.date, fmtTime(b.start), b.name, b.phone, itemsText(b), oStaff(b.staff), b.status, b.total, b.collected || 0, b.disp || 0, (b.collected || 0) - (b.disp || 0), b.method || '']));
   csvSave(rows, 'look-revived-bookings.csv');
 }
-function oCustomersCsv() {
-  const by = new Map(), rv = (cfg => (cfg.rewards || {}).coinValue || 1)(oCfg());
+/* One row per customer (grouped by mobile number), built from every booking the server has. */
+function oCustomers() {
+  const by = new Map(), today = nowIST().date;
   oAll().sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1).forEach(b => {
-    const c = by.get(b.phone) || { name: b.name, phone: b.phone, first: b.date, last: '', visits: 0, upcoming: 0, spent: 0, disp: 0, noshow: 0, cancelled: 0, earned: 0, used: 0, svc: {}, staff: {}, lastSvc: '' };
-    c.name = b.name; c.first = c.first < b.date ? c.first : b.date;
+    const c = by.get(b.phone) || { name: b.name, phone: b.phone, first: b.date, last: '', visits: 0, upcoming: 0, spent: 0, disp: 0, noshow: 0, cancelled: 0, earned: 0, used: 0, svc: {}, staff: {}, lastSvc: '', next: '', hist: [] };
+    c.name = b.name; c.first = c.first < b.date ? c.first : b.date; c.hist.push(b);
     if (b.status === 'done') { c.visits++; c.spent += b.collected; c.disp += b.disp || 0; c.earned += b.earned || 0; c.last = b.date; c.lastSvc = itemsText(b); b.items.forEach(i => { c.svc[i.name] = (c.svc[i.name] || 0) + 1; }); if (b.staff) c.staff[b.staff] = (c.staff[b.staff] || 0) + 1; }
-    if (['new', 'confirmed'].includes(b.status)) c.upcoming++;
+    if (['new', 'confirmed'].includes(b.status)) { c.upcoming++; if (b.date >= today && (!c.next || b.date < c.next)) c.next = b.date; }
     if (['new', 'confirmed', 'done'].includes(b.status)) c.used += b.coins_used || 0;
     if (b.status === 'noshow') c.noshow++; if (b.status === 'cancelled') c.cancelled++;
     by.set(b.phone, c);
   });
   const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-  const rows = [['Name', 'Phone', 'First booking', 'Last visit', 'Visits', 'Upcoming', 'Total spent', 'Average bill', 'Disposables', 'Net to salon', 'Coins earned', 'Coins balance', 'Favourite services', 'Favourite stylist', 'Last services', 'No-shows', 'Cancelled', 'Segment']].concat(
-    Array.from(by.values()).sort((a, b) => b.spent - a.spent).map(c => [c.name, c.phone, c.first, c.last, c.visits, c.upcoming, c.spent, c.visits ? Math.round(c.spent / c.visits) : 0, c.disp, c.spent - c.disp, c.earned, Math.max(0, c.earned - c.used), top(c.svc).slice(0, 3).join(' + '), oStaff(top(c.staff)[0]) || '', c.lastSvc, c.noshow, c.cancelled, c.visits >= 5 ? 'Regular' : c.visits >= 2 ? 'Returning' : c.visits === 1 ? 'New' : 'Not visited yet']));
+  return Array.from(by.values()).map(c => {
+    const since = c.last ? Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(c.last + 'T00:00:00Z')) / 86400000) : null;
+    c.since = since; c.coins = Math.max(0, c.earned - c.used); c.avg = c.visits ? Math.round(c.spent / c.visits) : 0; c.favSvc = top(c.svc).slice(0, 3); c.favStaff = oStaff(top(c.staff)[0]) || '';
+    c.seg = c.visits === 0 ? 'Not visited yet' : since > 45 ? 'Lapsed' : c.visits >= 5 ? 'Regular' : c.visits >= 2 ? 'Returning' : 'New';
+    return c;
+  });
+}
+function oCustomersCsv() {
+  const list = oCustomers().sort((a, b) => b.spent - a.spent);
+  const rows = [['Name', 'Phone', 'First booking', 'Last visit', 'Days since last visit', 'Visits', 'Upcoming', 'Next appointment', 'Total spent', 'Average bill', 'Disposables', 'Net to salon', 'Coins earned', 'Coins balance', 'Favourite services', 'Favourite stylist', 'Last services', 'No-shows', 'Cancelled', 'Segment']].concat(
+    list.map(c => [c.name, c.phone, c.first, c.last, c.since == null ? '' : c.since, c.visits, c.upcoming, c.next, c.spent, c.avg, c.disp, c.spent - c.disp, c.earned, c.coins, c.favSvc.join(' + '), c.favStaff, c.lastSvc, c.noshow, c.cancelled, c.seg]));
   csvSave(rows, 'look-revived-customers.csv'); toast(rows.length - 1 + ' customers exported', 'good');
 }

@@ -25,17 +25,26 @@ const rowOut = r => r && ({ id: r.id, name: r.name, phone: r.phone, items: parse
   status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), disp: num(r.disp), created: num(r.created), updated: num(r.updated) });
 function parse(v, d) { if (v && typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return d; } }
 
-let ready = false;
-async function ensure(db) {
-  if (ready) return;
-  await db.q('CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, name TEXT, phone TEXT, items JSONB, staff TEXT, pref TEXT, day TEXT, start_min INT, dur INT, subtotal INT DEFAULT 0, bundle_disc INT DEFAULT 0, pass_disc INT DEFAULT 0, coins_used INT DEFAULT 0, pass_buy INT DEFAULT 0, total INT, status TEXT, note TEXT, drinks JSONB, collected INT DEFAULT 0, method TEXT, earned INT DEFAULT 0, created BIGINT, updated BIGINT)');
-  await db.q('ALTER TABLE bookings ADD COLUMN IF NOT EXISTS disp INT DEFAULT 0');
-  await db.q('CREATE INDEX IF NOT EXISTS b_day ON bookings(day)');
-  await db.q('CREATE INDEX IF NOT EXISTS b_upd ON bookings(updated)');
-  await db.q('CREATE INDEX IF NOT EXISTS b_phone ON bookings(phone)');
-  await db.q('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
-  await db.q('CREATE TABLE IF NOT EXISTS passes (phone TEXT PRIMARY KEY, valid_to TEXT)');
-  ready = true;
+/* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
+   many people opening the app at the same instant (cold start) can never collide while creating tables. */
+let readyP = null;
+const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
+function ensure(db) {
+  if (!readyP) readyP = tx(db, [
+    ['SELECT pg_advisory_xact_lock(7001)'],
+    ['CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, name TEXT, phone TEXT, items JSONB, staff TEXT, pref TEXT, day TEXT, start_min INT, dur INT, subtotal INT DEFAULT 0, bundle_disc INT DEFAULT 0, pass_disc INT DEFAULT 0, coins_used INT DEFAULT 0, pass_buy INT DEFAULT 0, total INT, status TEXT, note TEXT, drinks JSONB, collected INT DEFAULT 0, method TEXT, earned INT DEFAULT 0, created BIGINT, updated BIGINT)'],
+    ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS disp INT DEFAULT 0'],
+    ['CREATE INDEX IF NOT EXISTS b_day ON bookings(day)'],
+    ['CREATE INDEX IF NOT EXISTS b_upd ON bookings(updated)'],
+    ['CREATE INDEX IF NOT EXISTS b_phone ON bookings(phone)'],
+    ['CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)'],
+    ['CREATE TABLE IF NOT EXISTS passes (phone TEXT PRIMARY KEY, valid_to TEXT)'],
+    ['CREATE TABLE IF NOT EXISTS bookings_archive (LIKE bookings INCLUDING DEFAULTS)'],
+    ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS disp INT DEFAULT 0'],
+    ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS archived BIGINT'],
+    ['CREATE TABLE IF NOT EXISTS passes_archive (phone TEXT, valid_to TEXT, archived BIGINT)']
+  ]).catch(e => { readyP = null; throw e; });
+  return readyP;
 }
 
 async function getConfig(db) {
@@ -86,21 +95,34 @@ async function createBooking(db, cfg, body, byOwner) {
     const n = await db.q("SELECT COUNT(*) AS n FROM bookings WHERE phone = $1 AND status IN ('new','confirmed') AND day >= $2", [phone, now.date]);
     if (num(n[0] && n[0].n) >= 5) return fail('You already have several upcoming bookings. Please cancel one first.');
   }
-  const over = await overlapping(db, date, start, q.mins);
-  if (over.length >= cfg.staff.length) return fail('slot_full', 409, { message: 'Sorry, that slot was just taken. Please pick another time.' });
-  if (pref && over.some(o => (o.staff || o.pref) === pref)) return fail('slot_full', 409, { message: 'That stylist is busy then. Try "Any stylist" or another time.' });
+  if (!byOwner) {   // a double-tap or an automatic retry must not create two bookings: hand back the one just made
+    const dup = await db.q("SELECT " + BK + " FROM bookings WHERE phone = $1 AND day = $2 AND start_min = $3 AND status IN ('new','confirmed') AND created > $4 ORDER BY created DESC LIMIT 1", [phone, date, start, now.ms - 120000]);
+    if (dup[0]) return json({ ok: true, booking: rowOut(dup[0]) });
+  }
   const drinks = (Array.isArray(body.drinks) ? body.drinks : []).map(d => cleanText(d, 20)).filter(Boolean).slice(0, 3);
   const items = q.list.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price }));
   const status = byOwner ? 'confirmed' : 'new', staff = byOwner ? pref : null;
+  /* The slot check and the insert happen in ONE transaction, under a per-day lock: if 50 people tap the last slot
+     at the same moment, exactly as many bookings are saved as there are stylists free; everyone else gets "slot just taken". */
+  const INSERT = "INSERT INTO bookings (id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,created,updated) " +
+    "SELECT $1::text,$2::text,$3::text,$4::jsonb,$5::text,$6::text,$7::text,$8::int,$9::int,$10::int,$11::int,$12::int,$13::int,$14::int,$15::int,$16::text,$17::text,$18::jsonb,0,$19::bigint,$19::bigint " +
+    "WHERE (SELECT COUNT(*) FROM bookings WHERE day = $7::text AND status IN ('new','confirmed') AND start_min < $20::int AND start_min + dur > $8::int) < $21::int " +
+    "AND ($22::text IS NULL OR NOT EXISTS (SELECT 1 FROM bookings WHERE day = $7::text AND status IN ('new','confirmed') AND start_min < $20::int AND start_min + dur > $8::int AND COALESCE(staff, pref) = $22::text)) RETURNING id";
   for (let i = 0; i < 5; i++) {
     const id = newId();
+    let res;
     try {
-      await db.q('INSERT INTO bookings (id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,created,updated) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,0,$19,$19)',
-        [id, name, phone, JSON.stringify(items), staff, pref, date, start, q.mins, q.subtotal, q.bundleDisc, q.passDisc, q.coins, q.passBuy, q.total, status, cleanText(body.note, 140), JSON.stringify(drinks), now.ms]);
-      const row = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [id]);
-      await sheetPush(db, cfg, [rowOut(row[0])]);
-      return json({ ok: true, booking: rowOut(row[0]) });
-    } catch (e) { if (i === 4) return fail('Could not save the booking. Please try again.', 500); }
+      res = await tx(db, [['SELECT pg_advisory_xact_lock(hashtext($1))', [date]],
+        [INSERT, [id, name, phone, JSON.stringify(items), staff, pref, date, start, q.mins, q.subtotal, q.bundleDisc, q.passDisc, q.coins, q.passBuy, q.total, status, cleanText(body.note, 140), JSON.stringify(drinks), now.ms, start + q.mins, cfg.staff.length, pref]]]);
+    } catch (e) { if (i === 4) return fail('Could not save the booking. Please try again.', 500); continue; }
+    if (!res[1].length) {
+      const over = await overlapping(db, date, start, q.mins);
+      if (pref && over.length < cfg.staff.length) return fail('slot_full', 409, { message: 'That stylist is busy then. Try "Any stylist" or another time.' });
+      return fail('slot_full', 409, { message: 'Sorry, that slot was just taken. Please pick another time.' });
+    }
+    const row = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [id]);
+    await sheetPush(db, cfg, [rowOut(row[0])]);
+    return json({ ok: true, booking: rowOut(row[0]) });
   }
 }
 
@@ -232,7 +254,15 @@ async function handle(request) {
     return json({ ok: true });
   }
   if (path.startsWith('/api/owner/')) {
-    if ((request.headers.get('x-pin') || '') !== String(cfg.salon.pin)) return fail('Wrong PIN', 401);
+    /* PIN guard: after 10 wrong tries from one network address the owner area locks for 15 minutes (stops PIN guessing). */
+    const ip = String(request.headers.get('x-real-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'x').trim().slice(0, 45), fk = 'pf:' + ip;
+    const fr = await db.q('SELECT v FROM kv WHERE k = $1', [fk]), rec = fr[0] ? parse(fr[0].v, null) : null, live = rec && now.ms - rec.t < 900000 ? rec : null;
+    if (live && live.n >= 10) return fail('Too many wrong PINs. Please wait a few minutes and try again.', 429);
+    if ((request.headers.get('x-pin') || '') !== String(cfg.salon.pin)) {
+      await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', [fk, JSON.stringify({ n: (live ? live.n : 0) + 1, t: now.ms })]);
+      return fail('Wrong PIN', 401);
+    }
+    if (rec) await db.q('DELETE FROM kv WHERE k = $1', [fk]);
     if (path === '/api/owner/state') {
       const since = Math.max(0, Number(q('since')) || 0);
       const rows = await db.q('SELECT ' + BK + ' FROM bookings WHERE updated > $1 ORDER BY updated ASC LIMIT 3000', [since]);
@@ -249,7 +279,11 @@ async function handle(request) {
       const r = await sheetPush(db, cfg, list); return json({ ok: r.ok, n: list.length, error: r.err });
     }
     if (path === '/api/owner/sheet-status') { const r = await db.q('SELECT v FROM kv WHERE k = $1', ['sheet_status']); return json({ status: r[0] ? parse(r[0].v, null) : null }); }
-    if (path === '/api/owner/reset' && method === 'POST') { if (body.confirm !== 'DELETE') return fail('Confirmation missing.', 400); await db.q('DELETE FROM bookings'); await db.q('DELETE FROM passes'); return json({ ok: true }); }
+    if (path === '/api/owner/reset' && method === 'POST') { if (body.confirm !== 'DELETE') return fail('Confirmation missing.', 400); 
+      /* Never lose data: everything is copied to an archive table first, then cleared, all in one transaction. */
+      const cols = 'id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,created,updated';
+      await tx(db, [['INSERT INTO bookings_archive (' + cols + ',archived) SELECT ' + cols + ', $1 FROM bookings', [Date.now()]], ['INSERT INTO passes_archive (phone, valid_to, archived) SELECT phone, valid_to, $1 FROM passes', [Date.now()]], ['DELETE FROM bookings'], ['DELETE FROM passes']]);
+      return json({ ok: true }); }
   }
   return fail('Unknown endpoint', 404);
 }
