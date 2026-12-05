@@ -11,6 +11,9 @@ function startSample() {
   cfg.salon.target = 300000;
   const rnd = mulberry(20260117), t = nowIST(), map = new Map(), svcs = cfg.services;
   const pickSvc = g => { for (;;) { const s = svcs[Math.floor(rnd() * svcs.length)]; if ((g === 'm' ? s.g !== 'w' : s.g !== 'm') && s.mins <= 120) return s; } };
+  /* a fixed book of ~150 regulars so the Customers tab shows realistic repeat visits */
+  const POOL = Array.from({ length: 150 }, (_, i) => ({ name: SAMPLE_NAMES[Math.floor(rnd() * SAMPLE_NAMES.length)] + (i >= SAMPLE_NAMES.length ? ' ' + String.fromCharCode(65 + i % 26) + '.' : ''), phone: '98' + String(10000000 + Math.floor(rnd() * 89999999)), w: Math.pow(rnd(), 2.2) }));
+  const POOLW = POOL.reduce((a, c) => a + c.w, 0), pickCust = () => { let r = rnd() * POOLW; for (const c of POOL) { r -= c.w; if (r <= 0) return c; } return POOL[0]; };
   let n = 1000;
   for (let off = -44; off <= 5; off++) {
     const date = addDays(t.date, off), wd = dow(date), count = Math.round((wd === 0 || wd === 6 ? 12 : 8) + rnd() * 4 + (off > 0 ? -1 : 0));
@@ -25,7 +28,7 @@ function startSample() {
       if (past) { const r = rnd(); status = r < 0.88 ? 'done' : r < 0.94 ? 'cancelled' : 'noshow'; if (status === 'done') { collected = total; method = ['cash', 'upi', 'upi', 'card'][Math.floor(rnd() * 4)]; } }
       else status = 'confirmed';
       const id = 'LR-SMP' + (n++);
-      map.set(id, { id, name: SAMPLE_NAMES[Math.floor(rnd() * SAMPLE_NAMES.length)], phone: '98' + String(10000000 + Math.floor(rnd() * 89999999)), items: parts.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price })),
+      const cu = pickCust(); map.set(id, { id, name: cu.name, phone: cu.phone, items: parts.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price })),
         staff: status === 'cancelled' ? null : staff, pref: null, date, start, dur: mins, total, status, note: '', drinks: rnd() < 0.3 ? ['Tea'] : [], collected, disp: status === 'done' ? bookingDisp(cfg, parts) : 0, method, created: Date.now() - (5 - off) * 86400000, updated: Date.now() });
     }
   }

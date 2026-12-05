@@ -44,12 +44,17 @@ async function api(path, opt) {
   opt = opt || {};
   const headers = { 'content-type': 'application/json' };
   if (opt.pin) headers['x-pin'] = opt.pin;
-  let res;
-  try {
-    res = await fetch(path, { method: opt.body ? 'POST' : 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' });
-  } catch (e) { S.net = 'down'; throw Object.assign(new Error('You appear to be offline.'), { offline: true }); }
+  /* Network blips and brief server hiccups are retried automatically (twice) before the person ever sees an error.
+     Safe because bookings are idempotent on the server and everything else is a plain read or overwrite. */
+  let res, data = {};
+  for (let i = 0; ; i++) {
+    try { res = await fetch(path, { method: opt.body ? 'POST' : 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' }); }
+    catch (e) { if (i < 2) { await new Promise(r => setTimeout(r, 500 + i * 900)); continue; } S.net = 'down'; throw Object.assign(new Error('You appear to be offline.'), { offline: true }); }
+    if (res.status >= 500 && i < 2) { await new Promise(r => setTimeout(r, 500 + i * 900)); continue; }
+    break;
+  }
   S.net = 'ok';
-  let data = {}; try { data = await res.json(); } catch (e) { /* non-JSON */ }
+  data = {}; try { data = await res.json(); } catch (e) { /* non-JSON */ }
   if (!res.ok) throw Object.assign(new Error(data.message || data.error || 'Something went wrong.'), { status: res.status, code: data.error });
   return data;
 }
@@ -72,6 +77,7 @@ const ICONS = {
   sparkle: '<path d="M12 3.5l1.9 5.4 5.6 1.9-5.6 1.9L12 18.1l-1.9-5.4L4.5 10.8l5.6-1.9zM18.5 3v3M20 4.5h-3"/>', gem: '<path d="M7 4h10l4 5-9 11L3 9zM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/>', leaf: '<path d="M5 19c0-9 5.5-14 14-14 0 8.5-5 14-13.5 14M5 19l8-8"/>', brush: '<path d="M18 3.5 20.5 6l-8.2 8.2-2.5-2.5zM9.8 12.7c-2.3-.3-4 1.4-3.8 3.6.1 1.3-.4 2.2-1.5 3.2 2.6.5 6-.1 6.6-3.2.3-1.4-.2-2.8-1.3-3.6"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', chev: '<path d="m9 6 6 6-6 6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/>',
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.6 3.7-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>',
@@ -100,7 +106,7 @@ function waConfirmText(b, salon, staffName) {
 }
 function waThanksText(b, salon, o) {
   o = o || {}; const first = b.name.split(' ')[0], cv = o.coinValue || 1, coins = b.earned || 0;
-  return 'Hi ' + first + ' 💜 thank you for choosing ' + salon + ' today!\n\n' +
+  return 'Hi ' + first + ' ❤️ thank you for choosing ' + salon + ' today!\n\n' +
     'We loved looking after you — ' + itemsText(b).replace(/ · /g, ' + ') + ' ✨ Hope you’re glowing!\n\n' +
     'One small favour: how was your visit? Just reply with a number from 1 to 5 (5 = loved it!). Takes 5 seconds and helps us look after you even better.\n' +
     (o.review ? 'If you enjoyed it, a quick Google review would mean the world to our small team 🙏 ' + o.review + '\n' : '') +
