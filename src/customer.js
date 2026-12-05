@@ -57,15 +57,12 @@ function rewardsHTML() {
 }
 function bundlesHTML() {
   const bs = S.cfg.bundles || []; if (!bs.length) return '';
-  const byId = {}; S.cfg.services.forEach(x => { byId[x.id] = x; });
-  const live = bs.filter(b => b.items.every(i => byId[i])); if (!live.length) return '';
-  return '<section class="bun-sec"><div class="sec-lbl big">' + ic('gift', 18) + ' Bundles <small>Pick a combo — the price drops automatically</small></div><div class="bun-list">' + live.map(b => {
-    const sum = b.items.reduce((a, i) => a + byId[i].price, 0), on = b.items.every(i => C.sel.has(i)), save = sum - b.price, mins = b.items.reduce((a, i) => a + byId[i].mins, 0);
-    return '<article class="bun' + (on ? ' on' : '') + '"><div class="bun-top"><b>' + esc(b.name) + '</b>' + (save > 0 ? '<span class="save">Save ' + inr(save) + '</span>' : '') + '</div>' +
-      '<ul class="bun-items">' + b.items.map(i => '<li><span>' + esc(byId[i].name) + '</span><i>' + inr(byId[i].price) + '</i></li>').join('') + '</ul>' +
-      '<div class="bun-foot"><div class="bp"><small>' + dur(mins) + ' together</small><div><s>' + inr(sum) + '</s><strong>' + inr(b.price) + '</strong></div></div>' +
-      '<button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + '" data-act="bundle" data-arg="' + esc(b.id) + '">' + (on ? ic('check', 15) + ' Added' : 'Add bundle') + '</button></div></article>';
-  }).join('') + '</div></section>';
+  const byId = {}; S.cfg.services.forEach(s => { byId[s.id] = s; });
+  return '<div class="sec-lbl big">' + ic('gift', 18) + ' Bundle &amp; save <small>Tap to add both — price drops automatically</small></div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
+    const sum = b.items.reduce((a, i) => a + byId[i].price, 0), on = b.items.every(i => C.sel.has(i)), save = sum - b.price;
+    return '<div class="bundle' + (on ? ' on' : '') + '"><span class="save">Save ' + inr(save) + '</span><b>' + esc(b.name) + '</b><small>' + b.items.map(i => esc(byId[i].name)).join(' + ') + '</small>' +
+      '<div class="bp"><s>' + inr(sum) + '</s> <strong>' + inr(b.price) + '</strong></div><button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="bundle" data-arg="' + esc(b.id) + '">' + (on ? ic('check', 14) + ' Added' : 'Add bundle') + '</button></div>';
+  }).join('') + '</div>';
 }
 function passHTML() {
   const p = S.cfg.pass; if (!p || !p.on) return '';
