@@ -166,10 +166,10 @@ function monthData() {
   return { t, m, all, done, rev, day, dim, pace: day ? rev / day * dim : 0 };
 }
 function barChart(vals, fmt) {
-  const W = 640, H = 200, pl = 8, pr = 8, pt = 14, pb = 26, max = Math.max.apply(null, vals.map(v => v.v).concat([1])), step = niceStep(max);
+  const W = 640, H = 200, pl = 54, pr = 6, pt = 14, pb = 26, max = Math.max.apply(null, vals.map(v => v.v).concat([1])), step = niceStep(max);
   const top = Math.ceil(max / step) * step, bw = (W - pl - pr) / vals.length;
   let g = '';
-  for (let i = 0; i <= 4; i++) { const y = pt + (H - pt - pb) * (1 - i / 4); g += '<line class="gl" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '"/>' + '<text class="gt" x="' + (W - pr) + '" y="' + (y - 3) + '" text-anchor="end">' + (i ? fmt(top * i / 4) : '') + '</text>'; }
+  for (let i = 0; i <= 4; i++) { const y = pt + (H - pt - pb) * (1 - i / 4); g += '<line class="gl" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '"/>' + '<text class="gt" x="' + (pl - 8) + '" y="' + (y + 4) + '" text-anchor="end">' + (i ? fmt(top * i / 4) : '') + '</text>'; }
   const bars = vals.map((v, i) => { const h = (H - pt - pb) * v.v / top, x = pl + i * bw + bw * 0.18, w = bw * 0.64, y = H - pb - h;
     return '<g><title>' + esc(v.label) + ': ' + fmt(v.v) + '</title><rect class="bar-r' + (v.hi ? ' hi' : '') + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(h, v.v ? 2 : 0).toFixed(1) + '" rx="4"/>' + (vals.length <= 16 || i % 2 === 0 ? '<text class="xt" x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(v.tick) + '</text>' : '') + '</g>'; }).join('');
   return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Bar chart">' + g + bars + '</svg>';
