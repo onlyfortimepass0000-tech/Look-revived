@@ -5,7 +5,7 @@
    ===================================================================== */
 const CATS = { hair: 'Hair', skin: 'Skin & Facials', nails: 'Hands & Feet', wax: 'Waxing & Threading', makeup: 'Makeup & Bridal', spa: 'Massage & Spa' };
 const DEFAULTS = {
-  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000 },
+  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '' },
   staff: [
     { id: 'riya', name: 'Riya', target: 100000 },
     { id: 'imran', name: 'Imran', target: 100000 },
@@ -65,6 +65,9 @@ DEFAULTS.bundles = [
   { id: 'b_hands', name: 'Hands & Feet Spa', items: ['u_mani_spa', 'u_pedi_spa'], price: 1799, on: true },
   { id: 'b_men', name: 'Men’s Grooming', items: ['m_combo', 'm_facial'], price: 1299, on: true }
 ];
+
+/* Google Sheet sync (optional): the owner pastes an Apps Script web-app URL in Settings; every booking is mirrored to the sheet. */
+DEFAULTS.sheet = { on: false, url: '' };
 
 /* =====================================================================
    PRICING · one function shared by the app (live preview) and the server

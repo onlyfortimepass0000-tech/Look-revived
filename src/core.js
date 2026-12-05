@@ -68,6 +68,8 @@ function toast(msg, kind, ms, action) {
 /* ---------- icons (stroke, 24px grid) ---------- */
 const ICONS = {
   scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
+  drop: '<path d="M12 3.5s6 6.3 6 10.5a6 6 0 0 1-12 0c0-4.2 6-10.5 6-10.5Z"/>', sheet: '<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M4 9.5h16M4 15h16M10 9.5v11"/>',
+  sparkle: '<path d="M12 3.5l1.9 5.4 5.6 1.9-5.6 1.9L12 18.1l-1.9-5.4L4.5 10.8l5.6-1.9zM18.5 3v3M20 4.5h-3"/>', gem: '<path d="M7 4h10l4 5-9 11L3 9zM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/>', leaf: '<path d="M5 19c0-9 5.5-14 14-14 0 8.5-5 14-13.5 14M5 19l8-8"/>', brush: '<path d="M18 3.5 20.5 6l-8.2 8.2-2.5-2.5zM9.8 12.7c-2.3-.3-4 1.4-3.8 3.6.1 1.3-.4 2.2-1.5 3.2 2.6.5 6-.1 6.6-3.2.3-1.4-.2-2.8-1.3-3.6"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', chev: '<path d="m9 6 6 6-6 6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.6 3.7-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/>',
@@ -95,6 +97,15 @@ function waLink(phone, text) { return 'https://wa.me/91' + String(phone).replace
 function waConfirmText(b, salon, staffName) {
   return 'Hi ' + b.name.split(' ')[0] + ', your booking at ' + salon + ' is confirmed ✅\n' +
     longDay(b.date) + ' · ' + fmtTime(b.start) + (staffName ? ' · with ' + staffName : '') + '\n' + itemsText(b) + '\nTotal ' + inr(b.total) + ' (pay at the salon).\nSee you soon! Reply here to reschedule.';
+}
+function waThanksText(b, salon, o) {
+  o = o || {}; const first = b.name.split(' ')[0], cv = o.coinValue || 1, coins = b.earned || 0;
+  return 'Hi ' + first + ' 💜 thank you for choosing ' + salon + ' today!\n\n' +
+    'We loved looking after you — ' + itemsText(b).replace(/ · /g, ' + ') + ' ✨ Hope you’re glowing!\n\n' +
+    'One small favour: how was your visit? Just reply with a number from 1 to 5 (5 = loved it!). Takes 5 seconds and helps us look after you even better.\n' +
+    (o.review ? 'If you enjoyed it, a quick Google review would mean the world to our small team 🙏 ' + o.review + '\n' : '') +
+    (coins ? '\n🎁 ' + coins + ' coins are now in your wallet — worth ₹' + coins * cv + ' off your next visit. They’re yours, we’re just keeping them safe.\n' : '') +
+    '\nOur regulars get first pick of the popular slots (weekends fill up fast). Book your next visit here: ' + (o.link || '') + '\n\nSee you soon! — Team ' + salon;
 }
 function waDeclineText(b, salon) {
   return 'Hi ' + b.name.split(' ')[0] + ', sorry — ' + salon + ' can’t take your ' + longDay(b.date) + ' ' + fmtTime(b.start) + ' request. Please pick another time in the app or reply here and we’ll fit you in.';
