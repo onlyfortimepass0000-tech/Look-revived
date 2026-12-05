@@ -431,7 +431,7 @@ h1 { font-size: 30px; letter-spacing: -.02em; }
 .chart .gt, .chart .xt { font-size: 16px; }
 
 /* disposables */
-.srow { grid-template-columns: minmax(0, 2fr) 80px 66px 92px 92px 76px; }
+.srow { grid-template-columns: minmax(0, 2fr) 84px 70px 92px 76px; }
 .mini.disp span { white-space: nowrap; }
 .net-n b { color: var(--ink); }
 .sub-t { font: 800 12px var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); margin: 16px 0 4px; }
@@ -448,3 +448,50 @@ h1 { font-size: 30px; letter-spacing: -.02em; }
   .hdr-r { gap: 5px; } .hdr-r .ib { width: 34px; height: 34px; } .hdr-r .btn { padding: 6px 11px; min-height: 34px; }
 }
 @media (max-width: 350px) { .hdr-in { padding: 10px 8px; gap: 5px; } .tabs a { padding: 8px 6px; font-size: 12.5px; } .hdr-r .btn { padding: 6px 8px; } }
+
+/* WhatsApp thank-you, disposables card, Google Sheet card */
+.btn-wa { background: var(--good-bg); color: var(--good); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+.btn-wa:hover { background: color-mix(in srgb, var(--good-bg) 80%, var(--good)); }
+.dp-bulk { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; } .dp-bulk .mini { width: 120px; }
+.dp-fold { border-top: 1px solid var(--line); padding-top: 4px; } .dp-fold > summary { cursor: pointer; font-weight: 800; padding: 12px 0 8px; color: var(--brand); display: flex; justify-content: space-between; gap: 10px; list-style: none; } .dp-fold > summary::-webkit-details-marker { display: none; }
+.dp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); } .dp-row.off { opacity: .55; } .dp-row:last-child { border-bottom: 0; }
+.dp-n { min-width: 0; } .dp-n b { display: block; font-size: 14.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dp-row .mini { width: 108px; flex: none; }
+.gs-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.gs-msg { margin-top: 10px; font-size: 13.5px; font-weight: 600; color: var(--good); min-height: 1.2em; } .gs-msg.bad { color: var(--bad); }
+#gs-help { margin-top: 12px; border-top: 1px solid var(--line); } #gs-help > summary { cursor: pointer; font-weight: 800; color: var(--brand); padding: 12px 0 6px; }
+.gs-how { margin-top: 6px; } .gs-how span { display: block; }
+.gs-code { margin: 12px 0 0; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; white-space: pre; max-height: 260px; color: var(--ink-2); }
+
+/* aesthetics round 2 */
+.card-h h2 { display: flex; align-items: center; gap: 8px; white-space: nowrap; flex: none; } .card-h small { flex: 1; min-width: 0; }
+.set-grid > *, .ins-grid > * { min-width: 0; } .gs-code, .dp-card { max-width: 100%; }
+.open-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; font-weight: 700; color: var(--ink-2); box-shadow: var(--shadow); }
+.open-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); } .open-chip.on { color: var(--good); } .open-chip.on i { background: #2bb673; box-shadow: 0 0 0 3px color-mix(in srgb, #2bb673 25%, transparent); }
+.svc-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--brand-soft); color: var(--brand); }
+.svc-ic.c-skin { background: #FBEBDD; color: #A85F2C; } .svc-ic.c-nails { background: #F8E3EC; color: #B03B6B; } .svc-ic.c-wax { background: #E4F1E4; color: #3C7A45; } .svc-ic.c-makeup { background: #F3E4F6; color: #8B3F9A; } .svc-ic.c-spa { background: #E2EEF6; color: #2E6A93; }
+:root[data-theme="dark"] .svc-ic[class*="c-"] { background: var(--surface-2); color: var(--accent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .svc-ic[class*="c-"] { background: var(--surface-2); color: var(--accent); } }
+.svc.on .svc-ic { background: var(--surface); }
+.svc { gap: 10px; }
+.kpi { position: relative; overflow: hidden; } .kpi::after { content: ""; position: absolute; right: -18px; bottom: -18px; width: 70px; height: 70px; border-radius: 50%; background: color-mix(in srgb, var(--brand) 7%, transparent); }
+.kpi.hot::after { background: rgba(255,255,255,.14); }
+.o-head h1 { display: flex; flex-direction: column; } .o-date { font: 800 11.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.empty { background: linear-gradient(180deg, var(--surface), var(--surface-2)); border-radius: 22px; }
+.sch { border-radius: 16px; }
+
+/* aesthetics round 2 */
+.card-h h2 { display: flex; align-items: center; gap: 8px; white-space: nowrap; flex: none; } .card-h small { flex: 1; min-width: 0; }
+.set-grid > *, .ins-grid > * { min-width: 0; } .gs-code, .dp-card { max-width: 100%; }
+.open-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; font-weight: 700; color: var(--ink-2); box-shadow: var(--shadow); }
+.open-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); } .open-chip.on { color: var(--good); } .open-chip.on i { background: #2bb673; box-shadow: 0 0 0 3px color-mix(in srgb, #2bb673 25%, transparent); }
+.svc-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--brand-soft); color: var(--brand); }
+.svc-ic.c-skin { background: #FBEBDD; color: #A85F2C; } .svc-ic.c-nails { background: #F8E3EC; color: #B03B6B; } .svc-ic.c-wax { background: #E4F1E4; color: #3C7A45; } .svc-ic.c-makeup { background: #F3E4F6; color: #8B3F9A; } .svc-ic.c-spa { background: #E2EEF6; color: #2E6A93; }
+:root[data-theme="dark"] .svc-ic[class*="c-"] { background: var(--surface-2); color: var(--accent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .svc-ic[class*="c-"] { background: var(--surface-2); color: var(--accent); } }
+.svc.on .svc-ic { background: var(--surface); }
+.svc { gap: 10px; }
+.kpi { position: relative; overflow: hidden; } .kpi::after { content: ""; position: absolute; right: -18px; bottom: -18px; width: 70px; height: 70px; border-radius: 50%; background: color-mix(in srgb, var(--brand) 7%, transparent); }
+.kpi.hot::after { background: rgba(255,255,255,.14); }
+.o-date { display: block; font: 800 11.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.empty { background: linear-gradient(180deg, var(--surface), var(--surface-2)); border-radius: 22px; }
+.sch { border-radius: 16px; }

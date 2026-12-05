@@ -43,7 +43,7 @@ async function getConfig(db) {
   const saved = rows[0] ? parse(rows[0].v, {}) : {};
   const pick = (k, d) => Array.isArray(d) ? (Array.isArray(saved[k]) && saved[k].length ? saved[k] : d) : Object.assign({}, d, saved[k] || {});
   const cfg = { salon: pick('salon', DEFAULTS.salon), staff: pick('staff', DEFAULTS.staff), services: pick('services', DEFAULTS.services), rewards: pick('rewards', DEFAULTS.rewards), pass: pick('pass', DEFAULTS.pass),
-    bundles: Array.isArray(saved.bundles) ? saved.bundles : DEFAULTS.bundles };
+    bundles: Array.isArray(saved.bundles) ? saved.bundles : DEFAULTS.bundles, sheet: pick('sheet', DEFAULTS.sheet) };
   cfg.v = saved.v || 0;
   return cfg;
 }
@@ -98,6 +98,7 @@ async function createBooking(db, cfg, body, byOwner) {
       await db.q('INSERT INTO bookings (id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,created,updated) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,0,$19,$19)',
         [id, name, phone, JSON.stringify(items), staff, pref, date, start, q.mins, q.subtotal, q.bundleDisc, q.passDisc, q.coins, q.passBuy, q.total, status, cleanText(body.note, 140), JSON.stringify(drinks), now.ms]);
       const row = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [id]);
+      await sheetPush(db, cfg, [rowOut(row[0])]);
       return json({ ok: true, booking: rowOut(row[0]) });
     } catch (e) { if (i === 4) return fail('Could not save the booking. Please try again.', 500); }
   }
@@ -132,12 +133,13 @@ async function setStatus(db, cfg, body) {
   } else if (row.status === 'done') { collected = 0; method = null; earned = 0; disp = 0; }
   await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, disp=$6, updated=$7 WHERE id=$8', [status, staff, collected, method, earned, disp, Date.now(), row.id]);
   const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [row.id]);
+  await sheetPush(db, cfg, [rowOut(out[0])]);
   return json({ ok: true, booking: rowOut(out[0]) });
 }
 
 /* ---------- config saving ---------- */
 async function saveConfig(db, cfg, body) {
-  const next = { salon: Object.assign({}, cfg.salon), staff: cfg.staff, services: cfg.services, rewards: Object.assign({}, cfg.rewards), pass: Object.assign({}, cfg.pass), bundles: cfg.bundles };
+  const next = { salon: Object.assign({}, cfg.salon), staff: cfg.staff, services: cfg.services, rewards: Object.assign({}, cfg.rewards), pass: Object.assign({}, cfg.pass), bundles: cfg.bundles, sheet: Object.assign({}, cfg.sheet) };
   const uniq = (list, mk) => { const seen = new Set(); return list.map((x, i) => { const o = mk(x, i); while (seen.has(o.id)) o.id += 'x'; seen.add(o.id); return o; }); };
   if (body.salon) {
     const s = body.salon;
@@ -145,6 +147,7 @@ async function saveConfig(db, cfg, body) {
     const open = Math.round(+s.open), close = Math.round(+s.close);
     if (Number.isFinite(open) && Number.isFinite(close) && open >= 0 && close <= 1440 && close - open >= 120) { next.salon.open = open; next.salon.close = close; }
     if (s.target !== undefined) next.salon.target = Math.max(0, Math.round(+s.target) || 0);
+    if (s.review !== undefined) { const r = String(s.review || '').trim().slice(0, 300); next.salon.review = /^https:\/\/[^\s]+$/.test(r) ? r : ''; }
     if (s.pin !== undefined) { if (!/^\d{4}$/.test(String(s.pin))) return fail('PIN must be 4 digits.'); next.salon.pin = String(s.pin); }
   }
   if (Array.isArray(body.staff)) {
@@ -161,9 +164,30 @@ async function saveConfig(db, cfg, body) {
     const ok = new Set(next.services.map(s => s.id));
     next.bundles = uniq(body.bundles.slice(0, 12), (b, i) => ({ id: cleanText(b.id, 24) || ('b' + Date.now().toString(36) + i), name: cleanText(b.name, 32) || 'Bundle', items: (Array.isArray(b.items) ? b.items : []).filter(id => ok.has(id)).slice(0, 8), price: Math.min(200000, Math.max(0, Math.round(+b.price) || 0)), on: b.on !== false })).filter(b => b.items.length > 1);
   }
+  if (body.sheet) { const u = String(body.sheet.url || '').trim(); next.sheet = { on: !!body.sheet.on && SHEET_OK.test(u), url: SHEET_OK.test(u) ? u : '' }; if (u && !SHEET_OK.test(u)) return fail('That does not look like a Google Apps Script web-app link (it starts with https://script.google.com/macros/s/…).'); }
   next.v = Date.now();
   await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['config', JSON.stringify(next)]);
   return json({ ok: true, config: next });
+}
+
+/* ---------- Google Sheet mirror (Apps Script web app; the owner pastes its URL in Settings) ---------- */
+const SHEET_OK = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+const hhmm = m => { const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return (h % 12 || 12) + ':' + mm + ' ' + (h < 12 ? 'AM' : 'PM'); };
+function sheetRow(cfg, b) {
+  const st = cfg.staff.find(s => s.id === b.staff);
+  return [b.id, b.date, hhmm(b.start), b.name, b.phone, (b.items || []).map(i => i.name).join(' + '), st ? st.name : '', b.status, b.total, b.collected || 0, b.disp || 0, (b.collected || 0) - (b.disp || 0), b.method || '', b.earned || 0, new Date(b.created).toISOString()];
+}
+async function sheetPush(db, cfg, bookings) {
+  if (!cfg.sheet || !cfg.sheet.on || !SHEET_OK.test(cfg.sheet.url || '') || !bookings.length) return { skipped: true };
+  const out = { at: Date.now(), ok: false, n: bookings.length };
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
+    const res = await fetch(cfg.sheet.url, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ rows: bookings.map(b => sheetRow(cfg, b)) }), signal: ctl.signal, redirect: 'follow' });
+    clearTimeout(t); const txt = (await res.text()).slice(0, 80);
+    out.ok = res.ok && /ok/i.test(txt); if (!out.ok) out.err = res.ok ? 'The sheet script answered, but not “ok”. Re-check the script and redeploy it as a new version.' : 'The sheet script returned an error (' + res.status + ').';
+  } catch (e) { out.err = 'Could not reach the sheet script.'; }
+  try { await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['sheet_status', JSON.stringify(out)]); } catch (e) { /* ignore */ }
+  return out;
 }
 
 /* ---------- router ---------- */
@@ -217,6 +241,14 @@ async function handle(request) {
     if (path === '/api/owner/status' && method === 'POST') return setStatus(db, cfg, body);
     if (path === '/api/owner/book' && method === 'POST') return createBooking(db, cfg, body, true);
     if (path === '/api/owner/config' && method === 'POST') return saveConfig(db, cfg, body);
+    if (path === '/api/owner/sheet' && method === 'POST') {
+      if (!cfg.sheet.on || !SHEET_OK.test(cfg.sheet.url || '')) return fail('Turn on the sheet sync and save your link first.');
+      let list;
+      if (body.mode === 'all') list = (await db.q('SELECT ' + BK + ' FROM bookings ORDER BY day, start_min LIMIT 5000')).map(rowOut);
+      else list = [{ id: 'LR-TEST00', name: 'Test row (safe to delete)', phone: '9999999999', items: [{ name: 'Connection test' }], staff: null, status: 'new', date: istNow().date, start: 600, total: 0, collected: 0, disp: 0, created: Date.now() }];
+      const r = await sheetPush(db, cfg, list); return json({ ok: r.ok, n: list.length, error: r.err });
+    }
+    if (path === '/api/owner/sheet-status') { const r = await db.q('SELECT v FROM kv WHERE k = $1', ['sheet_status']); return json({ status: r[0] ? parse(r[0].v, null) : null }); }
     if (path === '/api/owner/reset' && method === 'POST') { if (body.confirm !== 'DELETE') return fail('Confirmation missing.', 400); await db.q('DELETE FROM bookings'); await db.q('DELETE FROM passes'); return json({ ok: true }); }
   }
   return fail('Unknown endpoint', 404);
