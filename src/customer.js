@@ -18,7 +18,8 @@ function cQuote(coins) {
 }
 function cDays() { const t = nowIST().date; return Array.from({ length: 8 }, (_, i) => addDays(t, i)); }
 const cDetailsOk = () => C.name.trim().length >= 2 && validPhone(C.phone);
-function cValid(step) { return step === 1 ? C.sel.size > 0 : step === 2 ? !!C.date && C.time != null : step === 3 ? true : cDetailsOk(); }
+const cSlotOk = () => C.time != null && cSlots(C.date).some(x => x.t === C.time && x.ok);
+function cValid(step) { return step === 1 ? C.sel.size > 0 : step === 2 ? !!C.date && C.time != null : step === 3 ? cSlotOk() : cSlotOk() && cDetailsOk(); }
 
 /* slots for a day given the total time; each slot is {t, ok, freeAt} */
 function cSlots(date) {
@@ -55,7 +56,7 @@ function rewardsHTML() {
 function bundlesHTML() {
   const bs = S.cfg.bundles || []; if (!bs.length) return '';
   const byId = {}; S.cfg.services.forEach(s => { byId[s.id] = s; });
-  return '<div class="sec-lbl">' + ic('gift', 16) + ' Bundles — save when you combine</div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
+  return '<div class="sec-lbl big">' + ic('gift', 18) + ' Bundle &amp; save <small>Tap to add both — price drops automatically</small></div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
     const sum = b.items.reduce((a, i) => a + byId[i].price, 0), on = b.items.every(i => C.sel.has(i)), save = sum - b.price;
     return '<div class="bundle' + (on ? ' on' : '') + '"><span class="save">Save ' + inr(save) + '</span><b>' + esc(b.name) + '</b><small>' + b.items.map(i => esc(byId[i].name)).join(' + ') + '</small>' +
       '<div class="bp"><s>' + inr(sum) + '</s> <strong>' + inr(b.price) + '</strong></div><button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="bundle" data-arg="' + esc(b.id) + '">' + (on ? ic('check', 14) + ' Added' : 'Add bundle') + '</button></div>';
@@ -68,6 +69,11 @@ function passHTML() {
     '<button class="btn ' + (C.buyPass ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="pass">' + (C.buyPass ? ic('check', 14) + ' Added' : 'Add pass') + '</button></div>';
 }
 
+function passUpsell() {
+  const p = S.cfg.pass, q = cQuote(); if (!p || !p.on || S.wallet.passUntil || C.buyPass) return '';
+  const per = Math.max(1, Math.round((q.subtotal - q.bundleDisc) * p.pct / 100)), n = Math.max(2, Math.ceil(p.price / per));
+  return '<div class="upsell">' + ic('star', 20) + '<div><b>Save ' + p.pct + '% on every visit</b><small>' + esc(p.name) + ' · ' + inr(p.price) + ' for ' + p.days + ' days. Pays for itself in about ' + n + ' visits like this one.</small></div><button class="btn btn-primary btn-sm" data-act="pass">Add</button></div>';
+}
 /* ---------- step 4 summary ---------- */
 function sumHTML() {
   const q = cQuote(), r = S.cfg.rewards, w = S.wallet, ok = validPhone(C.phone) && w.phone === C.phone;
@@ -116,14 +122,14 @@ function stepBody() {
     return '<section class="card"><div class="card-h"><h2>Stylist &amp; extras</h2></div>' +
       '<div class="fld first"><span>Preferred stylist <em>(optional)</em></span><div class="chips">' + [['', 'Any stylist']].concat(S.cfg.staff.map(s => [s.id, s.name])).map(s => '<button class="chip-b' + (C.pref === s[0] ? ' on' : '') + '" data-act="pref" data-arg="' + esc(s[0]) + '">' + esc(s[1]) + '</button>').join('') + '</div></div>' +
       '<div class="fld"><span>' + ic('coffee', 14) + ' A drink when you arrive <em>(optional)</em></span><div class="chips">' + DRINKS.map(d => '<button class="chip-b' + (C.drinks.has(d) ? ' on' : '') + '" data-act="drink" data-arg="' + d + '">' + d + '</button>').join('') + '</div></div>' +
-      '<label class="fld"><span>Note for the salon <em>(optional)</em></span><input id="f-note" placeholder="Anything we should know?" value="' + esc(C.note) + '" maxlength="140"></label></section>';
+      '<label class="fld"><span>Note for the salon <em>(optional)</em></span><input id="f-note" placeholder="Anything we should know?" value="' + esc(C.note) + '" maxlength="140"></label></section>' + passHTML();
   }
   const stylist = C.pref ? (S.cfg.staff.find(s => s.id === C.pref) || {}).name : 'Any stylist';
   return '<section class="card"><div class="card-h"><h2>Confirm your booking</h2></div>' +
     '<div class="when"><div>' + ic('cal', 18) + '<b>' + longDay(C.date) + '</b></div><div>' + ic('clock', 18) + '<b>' + fmtTime(C.time) + '</b> <small>· ' + dur(cQuote(0).mins) + '</small></div><div>' + ic('user', 18) + '<b>' + esc(stylist) + '</b>' + (C.drinks.size ? ' <small>· ' + esc(Array.from(C.drinks).join(', ')) + '</small>' : '') + '</div></div>' +
     '<label class="fld"><span>Your name</span><input id="f-name" autocomplete="name" placeholder="Full name" value="' + esc(C.name) + '" maxlength="40"></label>' +
     '<label class="fld"><span>Mobile number</span><div class="phone"><i>+91</i><input id="f-phone" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></label>' +
-    '<div id="sum">' + sumHTML() + '</div>' + (C.err ? '<div class="alert bad" role="alert">' + esc(C.err) + '</div>' : '') +
+    '<div id="sum">' + sumHTML() + '</div>' + passUpsell() + (C.err ? '<div class="alert bad" role="alert">' + esc(C.err) + '</div>' : '') +
     '<p class="fine">No payment is taken in the app — you pay at the salon after your service.</p></section>';
 }
 function renderBook() {
@@ -139,7 +145,7 @@ function barHTML() {
     '<button class="btn btn-primary btn-lg" id="cta" data-act="cta" ' + (!v || C.sending ? 'disabled' : '') + '>' + label + '</button></div></div>';
 }
 function refreshBar() { const b = $('#bar'); if (b) b.outerHTML = barHTML(); }
-function goStep(n) { C.step = Math.max(1, Math.min(4, n)); C.err = ''; renderBook(); window.scrollTo(0, 0); if (n === 2) cLoadBusy(true).then(() => { if (UI.view === 'book' && C.step === 2) renderBook(); }); if (n === 4) cWallet(); }
+function goStep(n) { if (n >= 3 && !cSlotOk()) { n = 2; toast('Please pick an available time first.', 'info'); } C.step = Math.max(1, Math.min(4, n)); C.err = ''; renderBook(); window.scrollTo(0, 0); if (n === 2) cLoadBusy(true).then(() => { if (UI.view === 'book' && C.step === 2) renderBook(); }); if (n === 4) cWallet(); }
 
 /* ---------- render: my bookings ---------- */
 function isPast(b) { const n = nowIST(); return !['new', 'confirmed'].includes(b.status) || b.date < n.date || (b.date === n.date && b.start + b.dur < n.min - 30 && b.status !== 'new'); }
@@ -203,7 +209,7 @@ async function cSubmit() {
     navigate('my');
   } catch (e) {
     C.sending = false; C.err = e.message; C.busyAt = 0; await cLoadBusy(true);
-    if (e.code === 'slot_full') { C.time = null; C.step = 2; }
+    if (e.code === 'slot_full' || /outside salon hours|just passed|pick a date/.test(e.message)) { C.time = null; C.step = 2; cRefreshConfig(true); }
     renderBook(); window.scrollTo(0, 0);
     if (C.step === 2) toast(e.message, 'bad', 5000);
   }
@@ -221,12 +227,12 @@ function customerClick(e) {
     if (el.classList.contains('full')) { toast('Full at ' + fmtTime(+arg) + ' — a chair frees up around ' + fmtTime(+el.getAttribute('data-free')) + '.', 'info', 3600); return true; }
     C.time = +arg; C.err = ''; renderBook(); return true;
   }
-  if (a === 'pref') { C.pref = arg; C.time = null; renderBook(); return true; }
+  if (a === 'pref') { C.pref = arg; if (C.time != null && !cSlotOk()) { C.time = null; C.step = 2; toast('That stylist is busy at your time — please pick another slot.', 'info', 4500); } renderBook(); return true; }
   if (a === 'drink') { C.drinks.has(arg) ? C.drinks.delete(arg) : C.drinks.add(arg); renderBook(); return true; }
   if (a === 'coin-max') { C.coins = cQuote(1e9).maxCoins; cRefreshLive(); return true; }
   if (a === 'goto') { goStep(+arg); return true; }
   if (a === 'back') { goStep(C.step - 1); return true; }
-  if (a === 'cta') { if (!cValid(C.step)) return true; if (C.step < 4) { if (C.step === 3 && C.time != null) { /* time stays */ } goStep(C.step + 1); } else cSubmit(); return true; }
+  if (a === 'cta') { if (!cValid(C.step)) return true; if (C.step < 4) { if (C.step === 3 && C.time != null) { /* time stays */ } goStep(C.step + 1); } else { if (!cSlotOk()) { goStep(2); return true; } cSubmit(); } return true; }
   if (a === 'go-book') { navigate('book'); return true; }
   if (a === 'again') { const b = C.my.find(x => x.id === arg); if (b) { C.sel = new Set(b.items.map(i => i.id).filter(id => S.cfg.services.some(s => s.id === id))); C.time = null; C.date = nowIST().date; C.pref = b.pref || ''; C.step = 2; toast('Services added — pick a new time.', 'info'); navigate('book'); cLoadBusy(true).then(() => { if (UI.view === 'book') renderBook(); }); } return true; }
   if (a === 'cancel') {
@@ -242,6 +248,33 @@ function customerInput(e) {
   const t = e.target;
   if (t.id === 'f-name') { C.name = t.value; refreshBar(); }
   else if (t.id === 'f-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; refreshBar(); clearTimeout(walT); if (validPhone(C.phone)) walT = setTimeout(cWallet, 250); else { S.wallet = { coins: 0, passUntil: null, phone: '' }; C.coins = 0; cRefreshLive(); } }
+  else if (t.id === 'w-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; if (validPhone(C.phone)) { lsSet('lr.phone', C.phone); loadWallet(C.phone).then(() => { if (UI.view === 'wallet') renderWallet(); renderHeader(); }); } }
   else if (t.id === 'f-note') C.note = t.value;
   else if (t.id === 'coin-range') { C.coins = +t.value; const q = cQuote(); const s = $('#sum'); if (s) { const keep = $('#coin-range'); s.innerHTML = sumHTML(); const nr = $('#coin-range'); if (nr) nr.focus({ preventScroll: true }); } refreshBar(); }
+}
+
+/* ---------- keep the salon's latest hours/offers in sync with the owner's settings ---------- */
+async function cRefreshConfig(force) {
+  try {
+    const d = await api('/api/config'); if (!S.cfg || d.config.v === S.cfg.v) { if (force && UI.view === 'book') renderBook(); return; }
+    S.cfg = d.config; C.sel = new Set(Array.from(C.sel).filter(id => S.cfg.services.some(s => s.id === id)));
+    if (C.time != null && !cSlotOk()) { C.time = null; if (C.step > 2) { C.step = 2; toast('The salon updated its hours — please pick your time again.', 'info', 5000); } }
+    const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+    if (UI.view === 'book' && !typing) renderBook(); else if (UI.view === 'wallet') renderWallet();
+  } catch (e) { /* offline */ }
+}
+
+/* ---------- Wallet: coins + pass in one place ---------- */
+function renderWallet() {
+  const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, known = validPhone(C.phone) && w.phone === C.phone;
+  const hist = (w.history || []).map(h => '<li><div><b>' + esc(h.label || 'Pass') + '</b><small>' + relDay(h.date) + (h.status !== 'done' ? ' · ' + (STATUS[h.status] || {}).label.toLowerCase() : '') + '</small></div><span class="' + (h.earned ? 'plus' : 'minus') + '">' +
+    (h.earned ? '+' + h.earned : '') + (h.earned && h.used ? ' / ' : '') + (h.used ? '−' + h.used : '') + (h.pass && !h.earned && !h.used ? 'Pass' : '') + '</span></li>').join('');
+  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My wallet</h1><p>Your coins and pass, all in one place.</p></section>' +
+    (known ? '<div class="wallet big"><div class="w-main"><div class="w-ic">' + ic('coin', 30) + '</div><div><small>Coin balance</small><b>' + w.coins + '</b><span>= ' + inr(w.coins * r.coinValue) + ' off your next visit</span></div></div>' +
+      '<div class="w-sub"><span class="tag">Lifetime earned ' + (w.earned || 0) + '</span>' + (w.passUntil ? '<span class="tag ok">' + ic('star', 14) + ' ' + esc(p.name) + ' · until ' + fmtUntil(w.passUntil) + '</span>' : '') + '</div></div>' :
+      '<section class="card"><div class="card-h"><h2>Find my wallet</h2></div><p class="hint">Enter the mobile number you book with.</p><div class="phone"><i>+91</i><input id="w-phone" inputmode="numeric" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></section>') +
+    (known && !w.passUntil && p && p.on ? '<div class="passc"><div class="pi">' + ic('star', 22) + '</div><div class="pt"><b>Get the ' + esc(p.name) + '</b><small>' + p.pct + '% off every service for ' + p.days + ' days · ' + inr(p.price) + ', paid at the salon.</small></div><a class="btn btn-primary btn-sm" href="#/book">Add to booking</a></div>' : '') +
+    '<section class="card"><div class="card-h"><h2>How coins work</h2></div><ol class="how"><li><b>Earn</b><span>' + r.earnPer100 + ' coins on every ₹100 you spend, added after your visit.</span></li><li><b>Use</b><span>1 coin = ₹' + r.coinValue + ' off. Cover up to ' + r.maxPct + '% of a bill, minimum ' + r.minRedeem + ' coins.</span></li><li><b>Save more</b><span>Bundles and the pass stack with coins.</span></li></ol></section>' +
+    (known ? '<section class="card"><div class="card-h"><h2>Activity</h2></div>' + (hist ? '<ul class="hist">' + hist + '</ul>' : '<p class="muted pad">Coins from your visits will show up here.</p>') + '</section>' : '') +
+    '<div class="center pad"><a class="btn btn-primary btn-lg" href="#/book">' + ic('plus', 18) + ' Book &amp; earn coins</a></div></div>';
 }

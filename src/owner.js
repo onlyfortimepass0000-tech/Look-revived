@@ -26,17 +26,17 @@ async function oPoll() {
   try {
     const d = await api('/api/owner/state?since=' + Math.max(0, O.since - 1) + '&cfgv=' + O.cfgv, { pin: O.pin });
     if (d.cfg) { O.cfg = d.cfg; O.cfgv = d.cfgv; }
-    const fresh = [];
+    const fresh = []; let changed = !!d.cfg;
     d.bookings.forEach(b => {
+      const old = O.live.get(b.id); if (!old || old.updated !== b.updated || old.status !== b.status) changed = true;
       if (b.updated > O.since) O.since = b.updated;
       if (b.status === 'new' && !O.seen.has(b.id)) fresh.push(b);
       O.seen.add(b.id); O.live.set(b.id, b);
     });
-    const changed = d.bookings.length || d.cfg;
     if (fresh.length && !O.firstLoad) oAlert(fresh);
     O.firstLoad = false;
     oUpdatePending();
-    if (changed && UI.view === 'owner' && !O.modal && !oEditing()) renderOwner();
+    if (changed && UI.view === 'owner' && !O.modal && !oEditing() && O.tab !== 'settings') renderOwner();
     else if (UI.view === 'owner') oUpdateBadges();
   } catch (e) {
     if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (UI.view === 'owner') renderOwner(); }
@@ -239,7 +239,7 @@ function settingsHTML() {
         '<small class="b-sum">' + (b.items.length > 1 ? 'Separately ' + inr(sum) + ' → customer saves ' + inr(Math.max(0, sum - b.price)) : 'Pick at least 2 services') + '</small>' +
         '<details class="b-pick"><summary>Services in this bundle (' + b.items.length + ')</summary><div class="chips wrap">' + d.services.filter(s => s.on).map(s => '<button class="chip-b' + (b.items.includes(s.id) ? ' on' : '') + '" data-act="o-b-item" data-arg="' + i + '|' + esc(s.id) + '">' + esc(s.name) + '</button>').join('') + '</div></details></div>'; }).join('') +
     '<button class="btn btn-ghost btn-sm" data-act="o-add-bundle">' + ic('plus', 16) + ' Add bundle</button></section>' +
-    '<details class="card fold-card span2"><summary><h2>Services &amp; prices</h2><small>' + d.services.filter(s => s.on).length + ' of ' + d.services.length + ' shown to customers</small></summary>' +
+    '<details class="card fold-card span2" id="svc-fold"' + (O.svcOpen ? ' open' : '') + '><summary><h2>Services &amp; prices</h2><small>' + d.services.filter(s => s.on).length + ' of ' + d.services.length + ' shown to customers</small></summary>' +
     svc.map(x => { const s = x.s, i = x.i, head = s.cat !== lastCat ? '<h3 class="cat-h">' + esc(CATS[s.cat] || s.cat) + '</h3>' : ''; lastCat = s.cat;
       return head + '<div class="srow' + (s.on ? '' : ' off') + '"><input class="sn" aria-label="Service name" data-set="services.' + i + '.name" value="' + esc(s.name) + '" maxlength="48">' +
         '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="services.' + i + '.price" data-num="1" value="' + s.price + '"></label>' +
