@@ -174,7 +174,13 @@ async function handle(request) {
   const q = k => url.searchParams.get(k);
 
   if (path === '/api/config') return json({ config: publicConfig(cfg), now });
-  if (path === '/api/wallet') { const ph = cleanPhone(q('phone')); if (ph.length !== 10) return json({ coins: 0, passUntil: null }); const w = await wallet(db, ph, now.date); return json({ coins: w.coins, passUntil: w.passUntil }); }
+  if (path === '/api/wallet') {
+    const ph = cleanPhone(q('phone')); if (ph.length !== 10) return json({ coins: 0, passUntil: null, history: [] });
+    const w = await wallet(db, ph, now.date);
+    const rows = await db.q("SELECT id, day, items, coins_used, earned, status, pass_buy FROM bookings WHERE phone = $1 AND status IN ('new','confirmed','done') ORDER BY created DESC LIMIT 30", [ph]);
+    const history = rows.map(r => ({ id: r.id, date: r.day, label: parse(r.items, []).map(i => i.name).join(' · '), status: r.status, earned: r.status === 'done' ? num(r.earned) : 0, used: num(r.coins_used), pass: !!num(r.pass_buy) })).filter(h => h.earned || h.used || h.pass);
+    return json({ coins: w.coins, passUntil: w.passUntil, earned: w.earned, history });
+  }
   if (path === '/api/busy') {
     const from = validDate(q('from')) ? q('from') : now.date;
     const rows = await db.q("SELECT day, start_min, dur, staff, pref FROM bookings WHERE day >= $1 AND day <= $2 AND status IN ('new','confirmed')", [from, addDays(from, 9)]);

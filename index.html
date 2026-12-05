@@ -294,7 +294,7 @@ body.m-owner #toasts { bottom: 78px; }
 .stepper li i { width: 28px; height: 28px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-2); display: grid; place-items: center; font-style: normal; font-size: 12.5px; font-weight: 800; z-index: 1; }
 .stepper li.done { color: var(--ink-2); cursor: pointer; } .stepper li.done i { background: var(--good); border-color: var(--good); color: #fff; } .stepper li.done::before, .stepper li.cur::before { background: var(--good); }
 .stepper li.cur { color: var(--ink); } .stepper li.cur i { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
-.step-b { display: grid; gap: 14px; }
+.step-b { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); } .step-b > *, .c-shell > * { min-width: 0; } html, body { overflow-x: clip; }
 .bar-back { flex: none; padding: 12px 14px; min-width: 0 !important; }
 
 /* ---------- rewards: coins · bundles · pass ---------- */
@@ -333,6 +333,21 @@ body.m-owner #toasts { bottom: 78px; }
 .chips.wrap { margin-top: 8px; max-height: 190px; overflow: auto; }
 @media (max-width: 640px) { .brow-h { grid-template-columns: 1fr 1fr; } .brow-h .sn { grid-column: 1 / -1; } .stepper li { font-size: 11px; } .bundle { width: 220px; } }
 .rw-t small, .w-main small, .w-main span { color: inherit; }
+
+/* ---------- wallet page + promo polish ---------- */
+.wallet.big .w-main b { font-size: 48px; } .wallet.big { padding: 20px 18px; }
+.how { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: h; }
+.how li { display: grid; grid-template-columns: 34px 1fr; gap: 2px 12px; counter-increment: h; align-items: start; }
+.how li::before { content: counter(h); grid-row: 1 / 3; width: 30px; height: 30px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-weight: 800; }
+.how b { font-size: 15px; } .how span { color: var(--ink-2); font-size: 14px; line-height: 1.4; }
+.hist { list-style: none; margin: 0; padding: 0; } .hist li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); } .hist li:last-child { border-bottom: 0; }
+.hist b { display: block; font-size: 14px; font-weight: 700; } .hist small { color: var(--ink-3); } .hist .plus { color: var(--good); font-weight: 800; white-space: nowrap; } .hist .minus { color: var(--bad); font-weight: 800; white-space: nowrap; }
+.upsell { display: flex; gap: 12px; align-items: center; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); border: 1.5px dashed var(--accent); color: var(--ink); } .upsell > .ic { color: var(--accent); flex: none; } .upsell > div { flex: 1; min-width: 0; } .upsell b { display: block; } .upsell small { display: block; color: var(--ink-2); line-height: 1.35; margin-top: 2px; }
+.sec-lbl.big { font-size: 17px; font-family: var(--serif); flex-wrap: wrap; } .sec-lbl.big small { flex-basis: 100%; font-family: var(--sans); font-weight: 600; font-size: 12.5px; color: var(--ink-2); }
+.tabs a .ic { margin-right: 4px; vertical-align: -3px; }
+@media (max-width: 480px) { .tabs a { padding: 8px 8px; font-size: 13px; } .tabs a .ic { display: none; } }
+.wallet .tag { color: var(--brand-ink); } .wallet .tag.ok { color: var(--good); }
+.tabs em.coin { background: var(--accent); color: #fff; }
 
 </style>
 </head>
@@ -538,7 +553,7 @@ function waDeclineText(b, salon) {
 const validPhone = p => /^[6-9]\d{9}$/.test(p || '');
 async function loadWallet(phone) {
   if (!validPhone(phone)) { S.wallet = { coins: 0, passUntil: null, phone: '' }; return S.wallet; }
-  try { const d = await api('/api/wallet?phone=' + phone); S.wallet = { coins: d.coins, passUntil: d.passUntil, phone }; } catch (e) { /* keep previous */ }
+  try { const d = await api('/api/wallet?phone=' + phone); S.wallet = { coins: d.coins, passUntil: d.passUntil, phone, earned: d.earned || 0, history: d.history || [] }; } catch (e) { /* keep previous */ }
   return S.wallet;
 }
 const fmtUntil = d => d ? dNum(d) + ' ' + mName(d) + ' ' + d.slice(0, 4) : '';
@@ -563,7 +578,8 @@ function cQuote(coins) {
 }
 function cDays() { const t = nowIST().date; return Array.from({ length: 8 }, (_, i) => addDays(t, i)); }
 const cDetailsOk = () => C.name.trim().length >= 2 && validPhone(C.phone);
-function cValid(step) { return step === 1 ? C.sel.size > 0 : step === 2 ? !!C.date && C.time != null : step === 3 ? true : cDetailsOk(); }
+const cSlotOk = () => C.time != null && cSlots(C.date).some(x => x.t === C.time && x.ok);
+function cValid(step) { return step === 1 ? C.sel.size > 0 : step === 2 ? !!C.date && C.time != null : step === 3 ? cSlotOk() : cSlotOk() && cDetailsOk(); }
 
 /* slots for a day given the total time; each slot is {t, ok, freeAt} */
 function cSlots(date) {
@@ -600,7 +616,7 @@ function rewardsHTML() {
 function bundlesHTML() {
   const bs = S.cfg.bundles || []; if (!bs.length) return '';
   const byId = {}; S.cfg.services.forEach(s => { byId[s.id] = s; });
-  return '<div class="sec-lbl">' + ic('gift', 16) + ' Bundles — save when you combine</div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
+  return '<div class="sec-lbl big">' + ic('gift', 18) + ' Bundle &amp; save <small>Tap to add both — price drops automatically</small></div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
     const sum = b.items.reduce((a, i) => a + byId[i].price, 0), on = b.items.every(i => C.sel.has(i)), save = sum - b.price;
     return '<div class="bundle' + (on ? ' on' : '') + '"><span class="save">Save ' + inr(save) + '</span><b>' + esc(b.name) + '</b><small>' + b.items.map(i => esc(byId[i].name)).join(' + ') + '</small>' +
       '<div class="bp"><s>' + inr(sum) + '</s> <strong>' + inr(b.price) + '</strong></div><button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="bundle" data-arg="' + esc(b.id) + '">' + (on ? ic('check', 14) + ' Added' : 'Add bundle') + '</button></div>';
@@ -613,6 +629,11 @@ function passHTML() {
     '<button class="btn ' + (C.buyPass ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="pass">' + (C.buyPass ? ic('check', 14) + ' Added' : 'Add pass') + '</button></div>';
 }
 
+function passUpsell() {
+  const p = S.cfg.pass, q = cQuote(); if (!p || !p.on || S.wallet.passUntil || C.buyPass) return '';
+  const per = Math.max(1, Math.round((q.subtotal - q.bundleDisc) * p.pct / 100)), n = Math.max(2, Math.ceil(p.price / per));
+  return '<div class="upsell">' + ic('star', 20) + '<div><b>Save ' + p.pct + '% on every visit</b><small>' + esc(p.name) + ' · ' + inr(p.price) + ' for ' + p.days + ' days. Pays for itself in about ' + n + ' visits like this one.</small></div><button class="btn btn-primary btn-sm" data-act="pass">Add</button></div>';
+}
 /* ---------- step 4 summary ---------- */
 function sumHTML() {
   const q = cQuote(), r = S.cfg.rewards, w = S.wallet, ok = validPhone(C.phone) && w.phone === C.phone;
@@ -661,14 +682,14 @@ function stepBody() {
     return '<section class="card"><div class="card-h"><h2>Stylist &amp; extras</h2></div>' +
       '<div class="fld first"><span>Preferred stylist <em>(optional)</em></span><div class="chips">' + [['', 'Any stylist']].concat(S.cfg.staff.map(s => [s.id, s.name])).map(s => '<button class="chip-b' + (C.pref === s[0] ? ' on' : '') + '" data-act="pref" data-arg="' + esc(s[0]) + '">' + esc(s[1]) + '</button>').join('') + '</div></div>' +
       '<div class="fld"><span>' + ic('coffee', 14) + ' A drink when you arrive <em>(optional)</em></span><div class="chips">' + DRINKS.map(d => '<button class="chip-b' + (C.drinks.has(d) ? ' on' : '') + '" data-act="drink" data-arg="' + d + '">' + d + '</button>').join('') + '</div></div>' +
-      '<label class="fld"><span>Note for the salon <em>(optional)</em></span><input id="f-note" placeholder="Anything we should know?" value="' + esc(C.note) + '" maxlength="140"></label></section>';
+      '<label class="fld"><span>Note for the salon <em>(optional)</em></span><input id="f-note" placeholder="Anything we should know?" value="' + esc(C.note) + '" maxlength="140"></label></section>' + passHTML();
   }
   const stylist = C.pref ? (S.cfg.staff.find(s => s.id === C.pref) || {}).name : 'Any stylist';
   return '<section class="card"><div class="card-h"><h2>Confirm your booking</h2></div>' +
     '<div class="when"><div>' + ic('cal', 18) + '<b>' + longDay(C.date) + '</b></div><div>' + ic('clock', 18) + '<b>' + fmtTime(C.time) + '</b> <small>· ' + dur(cQuote(0).mins) + '</small></div><div>' + ic('user', 18) + '<b>' + esc(stylist) + '</b>' + (C.drinks.size ? ' <small>· ' + esc(Array.from(C.drinks).join(', ')) + '</small>' : '') + '</div></div>' +
     '<label class="fld"><span>Your name</span><input id="f-name" autocomplete="name" placeholder="Full name" value="' + esc(C.name) + '" maxlength="40"></label>' +
     '<label class="fld"><span>Mobile number</span><div class="phone"><i>+91</i><input id="f-phone" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></label>' +
-    '<div id="sum">' + sumHTML() + '</div>' + (C.err ? '<div class="alert bad" role="alert">' + esc(C.err) + '</div>' : '') +
+    '<div id="sum">' + sumHTML() + '</div>' + passUpsell() + (C.err ? '<div class="alert bad" role="alert">' + esc(C.err) + '</div>' : '') +
     '<p class="fine">No payment is taken in the app — you pay at the salon after your service.</p></section>';
 }
 function renderBook() {
@@ -684,7 +705,7 @@ function barHTML() {
     '<button class="btn btn-primary btn-lg" id="cta" data-act="cta" ' + (!v || C.sending ? 'disabled' : '') + '>' + label + '</button></div></div>';
 }
 function refreshBar() { const b = $('#bar'); if (b) b.outerHTML = barHTML(); }
-function goStep(n) { C.step = Math.max(1, Math.min(4, n)); C.err = ''; renderBook(); window.scrollTo(0, 0); if (n === 2) cLoadBusy(true).then(() => { if (UI.view === 'book' && C.step === 2) renderBook(); }); if (n === 4) cWallet(); }
+function goStep(n) { if (n >= 3 && !cSlotOk()) { n = 2; toast('Please pick an available time first.', 'info'); } C.step = Math.max(1, Math.min(4, n)); C.err = ''; renderBook(); window.scrollTo(0, 0); if (n === 2) cLoadBusy(true).then(() => { if (UI.view === 'book' && C.step === 2) renderBook(); }); if (n === 4) cWallet(); }
 
 /* ---------- render: my bookings ---------- */
 function isPast(b) { const n = nowIST(); return !['new', 'confirmed'].includes(b.status) || b.date < n.date || (b.date === n.date && b.start + b.dur < n.min - 30 && b.status !== 'new'); }
@@ -748,7 +769,7 @@ async function cSubmit() {
     navigate('my');
   } catch (e) {
     C.sending = false; C.err = e.message; C.busyAt = 0; await cLoadBusy(true);
-    if (e.code === 'slot_full') { C.time = null; C.step = 2; }
+    if (e.code === 'slot_full' || /outside salon hours|just passed|pick a date/.test(e.message)) { C.time = null; C.step = 2; cRefreshConfig(true); }
     renderBook(); window.scrollTo(0, 0);
     if (C.step === 2) toast(e.message, 'bad', 5000);
   }
@@ -766,12 +787,12 @@ function customerClick(e) {
     if (el.classList.contains('full')) { toast('Full at ' + fmtTime(+arg) + ' — a chair frees up around ' + fmtTime(+el.getAttribute('data-free')) + '.', 'info', 3600); return true; }
     C.time = +arg; C.err = ''; renderBook(); return true;
   }
-  if (a === 'pref') { C.pref = arg; C.time = null; renderBook(); return true; }
+  if (a === 'pref') { C.pref = arg; if (C.time != null && !cSlotOk()) { C.time = null; C.step = 2; toast('That stylist is busy at your time — please pick another slot.', 'info', 4500); } renderBook(); return true; }
   if (a === 'drink') { C.drinks.has(arg) ? C.drinks.delete(arg) : C.drinks.add(arg); renderBook(); return true; }
   if (a === 'coin-max') { C.coins = cQuote(1e9).maxCoins; cRefreshLive(); return true; }
   if (a === 'goto') { goStep(+arg); return true; }
   if (a === 'back') { goStep(C.step - 1); return true; }
-  if (a === 'cta') { if (!cValid(C.step)) return true; if (C.step < 4) { if (C.step === 3 && C.time != null) { /* time stays */ } goStep(C.step + 1); } else cSubmit(); return true; }
+  if (a === 'cta') { if (!cValid(C.step)) return true; if (C.step < 4) { if (C.step === 3 && C.time != null) { /* time stays */ } goStep(C.step + 1); } else { if (!cSlotOk()) { goStep(2); return true; } cSubmit(); } return true; }
   if (a === 'go-book') { navigate('book'); return true; }
   if (a === 'again') { const b = C.my.find(x => x.id === arg); if (b) { C.sel = new Set(b.items.map(i => i.id).filter(id => S.cfg.services.some(s => s.id === id))); C.time = null; C.date = nowIST().date; C.pref = b.pref || ''; C.step = 2; toast('Services added — pick a new time.', 'info'); navigate('book'); cLoadBusy(true).then(() => { if (UI.view === 'book') renderBook(); }); } return true; }
   if (a === 'cancel') {
@@ -787,8 +808,35 @@ function customerInput(e) {
   const t = e.target;
   if (t.id === 'f-name') { C.name = t.value; refreshBar(); }
   else if (t.id === 'f-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; refreshBar(); clearTimeout(walT); if (validPhone(C.phone)) walT = setTimeout(cWallet, 250); else { S.wallet = { coins: 0, passUntil: null, phone: '' }; C.coins = 0; cRefreshLive(); } }
+  else if (t.id === 'w-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; if (validPhone(C.phone)) { lsSet('lr.phone', C.phone); loadWallet(C.phone).then(() => { if (UI.view === 'wallet') renderWallet(); renderHeader(); }); } }
   else if (t.id === 'f-note') C.note = t.value;
   else if (t.id === 'coin-range') { C.coins = +t.value; const q = cQuote(); const s = $('#sum'); if (s) { const keep = $('#coin-range'); s.innerHTML = sumHTML(); const nr = $('#coin-range'); if (nr) nr.focus({ preventScroll: true }); } refreshBar(); }
+}
+
+/* ---------- keep the salon's latest hours/offers in sync with the owner's settings ---------- */
+async function cRefreshConfig(force) {
+  try {
+    const d = await api('/api/config'); if (!S.cfg || d.config.v === S.cfg.v) { if (force && UI.view === 'book') renderBook(); return; }
+    S.cfg = d.config; C.sel = new Set(Array.from(C.sel).filter(id => S.cfg.services.some(s => s.id === id)));
+    if (C.time != null && !cSlotOk()) { C.time = null; if (C.step > 2) { C.step = 2; toast('The salon updated its hours — please pick your time again.', 'info', 5000); } }
+    const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+    if (UI.view === 'book' && !typing) renderBook(); else if (UI.view === 'wallet') renderWallet();
+  } catch (e) { /* offline */ }
+}
+
+/* ---------- Wallet: coins + pass in one place ---------- */
+function renderWallet() {
+  const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, known = validPhone(C.phone) && w.phone === C.phone;
+  const hist = (w.history || []).map(h => '<li><div><b>' + esc(h.label || 'Pass') + '</b><small>' + relDay(h.date) + (h.status !== 'done' ? ' · ' + (STATUS[h.status] || {}).label.toLowerCase() : '') + '</small></div><span class="' + (h.earned ? 'plus' : 'minus') + '">' +
+    (h.earned ? '+' + h.earned : '') + (h.earned && h.used ? ' / ' : '') + (h.used ? '−' + h.used : '') + (h.pass && !h.earned && !h.used ? 'Pass' : '') + '</span></li>').join('');
+  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My wallet</h1><p>Your coins and pass, all in one place.</p></section>' +
+    (known ? '<div class="wallet big"><div class="w-main"><div class="w-ic">' + ic('coin', 30) + '</div><div><small>Coin balance</small><b>' + w.coins + '</b><span>= ' + inr(w.coins * r.coinValue) + ' off your next visit</span></div></div>' +
+      '<div class="w-sub"><span class="tag">Lifetime earned ' + (w.earned || 0) + '</span>' + (w.passUntil ? '<span class="tag ok">' + ic('star', 14) + ' ' + esc(p.name) + ' · until ' + fmtUntil(w.passUntil) + '</span>' : '') + '</div></div>' :
+      '<section class="card"><div class="card-h"><h2>Find my wallet</h2></div><p class="hint">Enter the mobile number you book with.</p><div class="phone"><i>+91</i><input id="w-phone" inputmode="numeric" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></section>') +
+    (known && !w.passUntil && p && p.on ? '<div class="passc"><div class="pi">' + ic('star', 22) + '</div><div class="pt"><b>Get the ' + esc(p.name) + '</b><small>' + p.pct + '% off every service for ' + p.days + ' days · ' + inr(p.price) + ', paid at the salon.</small></div><a class="btn btn-primary btn-sm" href="#/book">Add to booking</a></div>' : '') +
+    '<section class="card"><div class="card-h"><h2>How coins work</h2></div><ol class="how"><li><b>Earn</b><span>' + r.earnPer100 + ' coins on every ₹100 you spend, added after your visit.</span></li><li><b>Use</b><span>1 coin = ₹' + r.coinValue + ' off. Cover up to ' + r.maxPct + '% of a bill, minimum ' + r.minRedeem + ' coins.</span></li><li><b>Save more</b><span>Bundles and the pass stack with coins.</span></li></ol></section>' +
+    (known ? '<section class="card"><div class="card-h"><h2>Activity</h2></div>' + (hist ? '<ul class="hist">' + hist + '</ul>' : '<p class="muted pad">Coins from your visits will show up here.</p>') + '</section>' : '') +
+    '<div class="center pad"><a class="btn btn-primary btn-lg" href="#/book">' + ic('plus', 18) + ' Book &amp; earn coins</a></div></div>';
 }
 
 /* =====================================================================
@@ -819,17 +867,17 @@ async function oPoll() {
   try {
     const d = await api('/api/owner/state?since=' + Math.max(0, O.since - 1) + '&cfgv=' + O.cfgv, { pin: O.pin });
     if (d.cfg) { O.cfg = d.cfg; O.cfgv = d.cfgv; }
-    const fresh = [];
+    const fresh = []; let changed = !!d.cfg;
     d.bookings.forEach(b => {
+      const old = O.live.get(b.id); if (!old || old.updated !== b.updated || old.status !== b.status) changed = true;
       if (b.updated > O.since) O.since = b.updated;
       if (b.status === 'new' && !O.seen.has(b.id)) fresh.push(b);
       O.seen.add(b.id); O.live.set(b.id, b);
     });
-    const changed = d.bookings.length || d.cfg;
     if (fresh.length && !O.firstLoad) oAlert(fresh);
     O.firstLoad = false;
     oUpdatePending();
-    if (changed && UI.view === 'owner' && !O.modal && !oEditing()) renderOwner();
+    if (changed && UI.view === 'owner' && !O.modal && !oEditing() && O.tab !== 'settings') renderOwner();
     else if (UI.view === 'owner') oUpdateBadges();
   } catch (e) {
     if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (UI.view === 'owner') renderOwner(); }
@@ -1032,7 +1080,7 @@ function settingsHTML() {
         '<small class="b-sum">' + (b.items.length > 1 ? 'Separately ' + inr(sum) + ' → customer saves ' + inr(Math.max(0, sum - b.price)) : 'Pick at least 2 services') + '</small>' +
         '<details class="b-pick"><summary>Services in this bundle (' + b.items.length + ')</summary><div class="chips wrap">' + d.services.filter(s => s.on).map(s => '<button class="chip-b' + (b.items.includes(s.id) ? ' on' : '') + '" data-act="o-b-item" data-arg="' + i + '|' + esc(s.id) + '">' + esc(s.name) + '</button>').join('') + '</div></details></div>'; }).join('') +
     '<button class="btn btn-ghost btn-sm" data-act="o-add-bundle">' + ic('plus', 16) + ' Add bundle</button></section>' +
-    '<details class="card fold-card span2"><summary><h2>Services &amp; prices</h2><small>' + d.services.filter(s => s.on).length + ' of ' + d.services.length + ' shown to customers</small></summary>' +
+    '<details class="card fold-card span2" id="svc-fold"' + (O.svcOpen ? ' open' : '') + '><summary><h2>Services &amp; prices</h2><small>' + d.services.filter(s => s.on).length + ' of ' + d.services.length + ' shown to customers</small></summary>' +
     svc.map(x => { const s = x.s, i = x.i, head = s.cat !== lastCat ? '<h3 class="cat-h">' + esc(CATS[s.cat] || s.cat) + '</h3>' : ''; lastCat = s.cat;
       return head + '<div class="srow' + (s.on ? '' : ' off') + '"><input class="sn" aria-label="Service name" data-set="services.' + i + '.name" value="' + esc(s.name) + '" maxlength="48">' +
         '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="services.' + i + '.price" data-num="1" value="' + s.price + '"></label>' +
@@ -1234,7 +1282,7 @@ function renderHeader() {
   const own = UI.view === 'owner', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></a>' +
-    (own ? '<span class="role">Owner</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">My bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
+    (own ? '<span class="role">Owner</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
     '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
     '<a class="btn btn-ghost btn-xs sw-link" href="' + (own ? '#/book' : '#/owner/' + O.tab) + '">' + (own ? 'Customer' : 'Owner') + '</a></div></div></header>';
 }
@@ -1248,7 +1296,7 @@ function route() {
   const h = location.hash || '#/book', m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
   if (m) { UI.view = 'owner'; if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
-  else UI.view = h.startsWith('#/my') ? 'my' : 'book';
+  else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : 'book';
   document.body.classList.toggle('m-owner', UI.view === 'owner'); document.body.classList.toggle('m-cust', UI.view !== 'owner');
   renderHeader(); renderView();
 }
@@ -1257,7 +1305,8 @@ function renderView() {
     document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + ' · Owner';
     if (!O.authed && !O.sample && S.pin && !O.checking) { O.checking = true; autoLogin(); }
     renderOwner(); oUpdatePending();
-  } else if (UI.view === 'my') { document.title = 'My bookings · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); C.my.length ? renderMy() : (S.mine.length ? ($('#view').innerHTML = '<div class="shell c-shell"><div class="skeleton"></div></div>') : renderMy()); cLoadMy(); }
+  } else if (UI.view === 'wallet') { document.title = 'Wallet · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderWallet(); if (validPhone(C.phone)) loadWallet(C.phone).then(() => { if (UI.view === 'wallet') { renderWallet(); renderHeader(); } }); }
+  else if (UI.view === 'my') { document.title = 'My bookings · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); C.my.length ? renderMy() : (S.mine.length ? ($('#view').innerHTML = '<div class="shell c-shell"><div class="skeleton"></div></div>') : renderMy()); cLoadMy(); }
   else { document.title = 'Book · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderBook(); cLoadBusy(false).then(() => { if (UI.view === 'book' && !document.activeElement.matches('input')) renderBook(); }); }
 }
 async function autoLogin() {
@@ -1277,14 +1326,16 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (UI.view === 'owner') ownerInput(e); else customerInput(e); });
 document.addEventListener('change', e => { if (UI.view === 'owner') ownerChange(e); else customerChange(e); });
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && O.modal) { O.modal = null; renderOwner(); }
   if (e.key === 'Enter' && e.target.id === 'pin') oLogin();
 });
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', route);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (UI.view === 'owner') oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (UI.view !== 'owner') cRefreshConfig(); if (UI.view === 'owner') oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
 setInterval(() => { if (document.hidden) return; if (UI.view === 'my') cLoadMy(true); }, 4000);
+setInterval(() => { if (!document.hidden && UI.view !== 'owner') cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
 async function boot() {
@@ -1292,6 +1343,7 @@ async function boot() {
   $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>';
   try { const d = await api('/api/config'); S.cfg = d.config; }
   catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services, rewards: DEFAULTS.rewards, pass: DEFAULTS.pass, bundles: DEFAULTS.bundles })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
+  if (validPhone(C.phone)) loadWallet(C.phone).then(renderHeader);
   route();
   if (S.mine.length) cLoadMy(true).then(renderHeader);
 }

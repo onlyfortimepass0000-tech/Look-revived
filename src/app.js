@@ -11,7 +11,7 @@ function renderHeader() {
   const own = UI.view === 'owner', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></a>' +
-    (own ? '<span class="role">Owner</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">My bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
+    (own ? '<span class="role">Owner</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
     '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
     '<a class="btn btn-ghost btn-xs sw-link" href="' + (own ? '#/book' : '#/owner/' + O.tab) + '">' + (own ? 'Customer' : 'Owner') + '</a></div></div></header>';
 }
@@ -25,7 +25,7 @@ function route() {
   const h = location.hash || '#/book', m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
   if (m) { UI.view = 'owner'; if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
-  else UI.view = h.startsWith('#/my') ? 'my' : 'book';
+  else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : 'book';
   document.body.classList.toggle('m-owner', UI.view === 'owner'); document.body.classList.toggle('m-cust', UI.view !== 'owner');
   renderHeader(); renderView();
 }
@@ -34,7 +34,8 @@ function renderView() {
     document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + ' · Owner';
     if (!O.authed && !O.sample && S.pin && !O.checking) { O.checking = true; autoLogin(); }
     renderOwner(); oUpdatePending();
-  } else if (UI.view === 'my') { document.title = 'My bookings · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); C.my.length ? renderMy() : (S.mine.length ? ($('#view').innerHTML = '<div class="shell c-shell"><div class="skeleton"></div></div>') : renderMy()); cLoadMy(); }
+  } else if (UI.view === 'wallet') { document.title = 'Wallet · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderWallet(); if (validPhone(C.phone)) loadWallet(C.phone).then(() => { if (UI.view === 'wallet') { renderWallet(); renderHeader(); } }); }
+  else if (UI.view === 'my') { document.title = 'My bookings · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); C.my.length ? renderMy() : (S.mine.length ? ($('#view').innerHTML = '<div class="shell c-shell"><div class="skeleton"></div></div>') : renderMy()); cLoadMy(); }
   else { document.title = 'Book · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderBook(); cLoadBusy(false).then(() => { if (UI.view === 'book' && !document.activeElement.matches('input')) renderBook(); }); }
 }
 async function autoLogin() {
@@ -54,14 +55,16 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (UI.view === 'owner') ownerInput(e); else customerInput(e); });
 document.addEventListener('change', e => { if (UI.view === 'owner') ownerChange(e); else customerChange(e); });
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && O.modal) { O.modal = null; renderOwner(); }
   if (e.key === 'Enter' && e.target.id === 'pin') oLogin();
 });
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', route);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (UI.view === 'owner') oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (UI.view !== 'owner') cRefreshConfig(); if (UI.view === 'owner') oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
 setInterval(() => { if (document.hidden) return; if (UI.view === 'my') cLoadMy(true); }, 4000);
+setInterval(() => { if (!document.hidden && UI.view !== 'owner') cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
 async function boot() {
@@ -69,6 +72,7 @@ async function boot() {
   $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>';
   try { const d = await api('/api/config'); S.cfg = d.config; }
   catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services, rewards: DEFAULTS.rewards, pass: DEFAULTS.pass, bundles: DEFAULTS.bundles })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
+  if (validPhone(C.phone)) loadWallet(C.phone).then(renderHeader);
   route();
   if (S.mine.length) cLoadMy(true).then(renderHeader);
 }

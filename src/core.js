@@ -104,7 +104,7 @@ function waDeclineText(b, salon) {
 const validPhone = p => /^[6-9]\d{9}$/.test(p || '');
 async function loadWallet(phone) {
   if (!validPhone(phone)) { S.wallet = { coins: 0, passUntil: null, phone: '' }; return S.wallet; }
-  try { const d = await api('/api/wallet?phone=' + phone); S.wallet = { coins: d.coins, passUntil: d.passUntil, phone }; } catch (e) { /* keep previous */ }
+  try { const d = await api('/api/wallet?phone=' + phone); S.wallet = { coins: d.coins, passUntil: d.passUntil, phone, earned: d.earned || 0, history: d.history || [] }; } catch (e) { /* keep previous */ }
   return S.wallet;
 }
 const fmtUntil = d => d ? dNum(d) + ' ' + mName(d) + ' ' + d.slice(0, 4) : '';
