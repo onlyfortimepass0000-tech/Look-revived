@@ -429,3 +429,22 @@ h1 { font-size: 30px; letter-spacing: -.02em; }
 @media (max-width: 480px) { h1 { font-size: 27px; } .book-hero h1 { font-size: 29px; } .card { padding: 18px 16px; } }
 .bk-when { font-size: 17.5px; white-space: nowrap; } .wal-mini { margin-bottom: 14px; }
 .chart .gt, .chart .xt { font-size: 16px; }
+
+/* disposables */
+.srow { grid-template-columns: minmax(0, 2fr) 80px 66px 92px 92px 76px; }
+.mini.disp span { white-space: nowrap; }
+.net-n b { color: var(--ink); }
+.sub-t { font: 800 12px var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); margin: 16px 0 4px; }
+@media (max-width: 640px) { .srow { grid-template-columns: 1fr 1fr 1fr; } }
+
+/* header: logo never gets squeezed by the tabs */
+.brand { flex: none; } .mono { flex: none; }
+.hdr-in { gap: 8px; }
+@media (max-width: 480px) {
+  .hdr-in { padding: 10px 12px; gap: 8px; }
+  .tabs { gap: 0; margin-left: 0; min-width: 0; }
+  .tabs a { position: relative; padding: 8px 9px; }
+  .tabs em { position: absolute; top: 0; right: -2px; font-size: 10px; line-height: 15px; padding: 0 5px; min-width: 16px; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
+  .hdr-r { gap: 5px; } .hdr-r .ib { width: 34px; height: 34px; } .hdr-r .btn { padding: 6px 11px; min-height: 34px; }
+}
+@media (max-width: 350px) { .hdr-in { padding: 10px 8px; gap: 5px; } .tabs a { padding: 8px 6px; font-size: 12.5px; } .hdr-r .btn { padding: 6px 8px; } }

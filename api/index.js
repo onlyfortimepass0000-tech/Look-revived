@@ -3,7 +3,7 @@
    No payment code: the salon collects payment in person; the app only records it.
    ===================================================================== */
 import { getDb } from './_db.js';
-import { CATS, DEFAULTS, quote } from './_shared.js';
+import { CATS, DEFAULTS, quote, dispOf, bookingDisp } from './_shared.js';
 
 const IST_MIN = 330;                       // salon runs on Indian Standard Time
 const OPEN_STATES = ['new', 'confirmed'];
@@ -19,16 +19,17 @@ const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').r
 const newId = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); return 'LR-' + Array.from(a, x => ALPHABET[x % ALPHABET.length]).join(''); };
 const num = v => Number(v) || 0;
 
-const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,created,updated';
+const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,created,updated';
 const rowOut = r => r && ({ id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
   subtotal: num(r.subtotal), bundle_disc: num(r.bundle_disc), pass_disc: num(r.pass_disc), coins_used: num(r.coins_used), pass_buy: num(r.pass_buy), total: num(r.total),
-  status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), created: num(r.created), updated: num(r.updated) });
+  status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), disp: num(r.disp), created: num(r.created), updated: num(r.updated) });
 function parse(v, d) { if (v && typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return d; } }
 
 let ready = false;
 async function ensure(db) {
   if (ready) return;
   await db.q('CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, name TEXT, phone TEXT, items JSONB, staff TEXT, pref TEXT, day TEXT, start_min INT, dur INT, subtotal INT DEFAULT 0, bundle_disc INT DEFAULT 0, pass_disc INT DEFAULT 0, coins_used INT DEFAULT 0, pass_buy INT DEFAULT 0, total INT, status TEXT, note TEXT, drinks JSONB, collected INT DEFAULT 0, method TEXT, earned INT DEFAULT 0, created BIGINT, updated BIGINT)');
+  await db.q('ALTER TABLE bookings ADD COLUMN IF NOT EXISTS disp INT DEFAULT 0');
   await db.q('CREATE INDEX IF NOT EXISTS b_day ON bookings(day)');
   await db.q('CREATE INDEX IF NOT EXISTS b_upd ON bookings(updated)');
   await db.q('CREATE INDEX IF NOT EXISTS b_phone ON bookings(phone)');
@@ -48,7 +49,7 @@ async function getConfig(db) {
 }
 const publicConfig = cfg => ({
   salon: { name: cfg.salon.name, open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step },
-  staff: cfg.staff.map(s => ({ id: s.id, name: s.name })), services: cfg.services.filter(s => s.on),
+  staff: cfg.staff.map(s => ({ id: s.id, name: s.name })), services: cfg.services.filter(s => s.on).map(s => { const o = Object.assign({}, s); delete o.disp; return o; }),
   rewards: cfg.rewards, pass: cfg.pass, bundles: cfg.bundles.filter(b => b.on), v: cfg.v
 });
 
@@ -109,7 +110,7 @@ async function setStatus(db, cfg, body) {
   const row = rows[0]; if (!row) return fail('Booking not found.', 404);
   const status = body.status || row.status;
   if (!STATUSES.includes(status)) return fail('Unknown status.');
-  let staff = row.staff, collected = num(row.collected), method = row.method, earned = num(row.earned);
+  let staff = row.staff, collected = num(row.collected), method = row.method, earned = num(row.earned), disp = num(row.disp);
   if (body.staff !== undefined) staff = cfg.staff.some(s => s.id === body.staff) ? body.staff : null;
   if (status === 'confirmed') {
     if (!staff) staff = row.pref || null;
@@ -119,6 +120,8 @@ async function setStatus(db, cfg, body) {
   const now = istNow();
   if (status === 'done') {
     collected = Number.isFinite(+body.collected) && body.collected !== undefined && body.collected !== '' ? Math.max(0, Math.round(+body.collected)) : num(row.total);
+    disp = body.disp !== undefined && body.disp !== '' && Number.isFinite(+body.disp) ? Math.round(+body.disp) : bookingDisp(cfg, parse(row.items, []));
+    disp = Math.min(collected, Math.max(0, disp));
     method = ['cash', 'upi', 'card'].includes(body.method) ? body.method : (row.method || 'cash');
     earned = Math.floor(Math.max(0, collected - (num(row.pass_buy) ? cfg.pass.price : 0)) / 100) * num(cfg.rewards.earnPer100);
     if (num(row.pass_buy) && row.status !== 'done') {
@@ -126,8 +129,8 @@ async function setStatus(db, cfg, body) {
       const base = ex[0] && ex[0].valid_to > now.date ? ex[0].valid_to : now.date;
       await db.q('INSERT INTO passes (phone, valid_to) VALUES ($1, $2) ON CONFLICT (phone) DO UPDATE SET valid_to = EXCLUDED.valid_to', [row.phone, addDays(base, num(cfg.pass.days) || 90)]);
     }
-  } else if (row.status === 'done') { collected = 0; method = null; earned = 0; }
-  await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, updated=$6 WHERE id=$7', [status, staff, collected, method, earned, Date.now(), row.id]);
+  } else if (row.status === 'done') { collected = 0; method = null; earned = 0; disp = 0; }
+  await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, disp=$6, updated=$7 WHERE id=$8', [status, staff, collected, method, earned, disp, Date.now(), row.id]);
   const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [row.id]);
   return json({ ok: true, booking: rowOut(out[0]) });
 }
@@ -150,7 +153,7 @@ async function saveConfig(db, cfg, body) {
   }
   if (Array.isArray(body.services)) {
     next.services = uniq(body.services.slice(0, 120), (s, i) => ({ id: cleanText(s.id, 24) || ('x' + Date.now().toString(36) + i), name: cleanText(s.name, 48) || 'Service', cat: Object.keys(CATS).includes(s.cat) ? s.cat : 'hair', g: ['w', 'm', 'u'].includes(s.g) ? s.g : 'u',
-      mins: Math.min(480, Math.max(5, Math.round(+s.mins) || 30)), price: Math.min(200000, Math.max(0, Math.round(+s.price) || 0)), on: s.on !== false }));
+      mins: Math.min(480, Math.max(5, Math.round(+s.mins) || 30)), price: Math.min(200000, Math.max(0, Math.round(+s.price) || 0)), disp: dispOf({ price: Math.round(+s.price) || 0, disp: s.disp }), on: s.on !== false }));
   }
   if (body.rewards) { const r = body.rewards; next.rewards = { earnPer100: Math.min(100, Math.max(0, Math.round(+r.earnPer100) || 0)), coinValue: Math.min(100, Math.max(1, Math.round(+r.coinValue) || 1)), maxPct: Math.min(100, Math.max(0, Math.round(+r.maxPct) || 0)), minRedeem: Math.max(0, Math.round(+r.minRedeem) || 0) }; }
   if (body.pass) { const p = body.pass; next.pass = { on: p.on !== false, name: cleanText(p.name, 30) || 'Look Revived Pass', price: Math.min(100000, Math.max(0, Math.round(+p.price) || 0)), days: Math.min(730, Math.max(1, Math.round(+p.days) || 90)), pct: Math.min(60, Math.max(0, Math.round(+p.pct) || 0)) }; }

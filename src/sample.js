@@ -26,7 +26,7 @@ function startSample() {
       else status = 'confirmed';
       const id = 'LR-SMP' + (n++);
       map.set(id, { id, name: SAMPLE_NAMES[Math.floor(rnd() * SAMPLE_NAMES.length)], phone: '98' + String(10000000 + Math.floor(rnd() * 89999999)), items: parts.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price })),
-        staff: status === 'cancelled' ? null : staff, pref: null, date, start, dur: mins, total, status, note: '', drinks: rnd() < 0.3 ? ['Tea'] : [], collected, method, created: Date.now() - (5 - off) * 86400000, updated: Date.now() });
+        staff: status === 'cancelled' ? null : staff, pref: null, date, start, dur: mins, total, status, note: '', drinks: rnd() < 0.3 ? ['Tea'] : [], collected, disp: status === 'done' ? bookingDisp(cfg, parts) : 0, method, created: Date.now() - (5 - off) * 86400000, updated: Date.now() });
     }
   }
   /* two fresh inquiries so the "new request" flow can be shown */

@@ -90,4 +90,9 @@ function quote(cfg, ids, o) {
   return { list, mins, subtotal, bundleDisc, applied, passDisc, maxCoins, coins, coinDisc: coins * cv, passBuy, passPrice, total, earn: Math.floor((total - passPrice) / 100) * (r.earnPer100 || 0) };
 }
 
-export { CATS, DEFAULTS, quote };
+/* ---------- disposables: supplies used per service (gloves, wax strips, towels…). Owner-editable. ---------- */
+function dispDefault(price) { return Math.round((price || 0) * 0.075 / 5) * 5; }   // ≈7.5% of price until the owner sets a value
+function dispOf(s) { return s && s.disp != null && s.disp !== '' && Number.isFinite(+s.disp) ? Math.max(0, Math.round(+s.disp)) : dispDefault(s ? s.price : 0); }
+function bookingDisp(cfg, items) { const by = {}; (cfg.services || []).forEach(s => { by[s.id] = s; }); return (items || []).reduce((a, i) => a + dispOf(by[i.id] || { price: i.price }), 0); }
+
+export { CATS, DEFAULTS, quote, dispOf, bookingDisp };
