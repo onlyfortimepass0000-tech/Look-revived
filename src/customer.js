@@ -140,7 +140,7 @@ function stepBody() {
 function renderBook() {
   if (!S.cfg) { $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>'; return; }
   if (!C.date) C.date = nowIST().date;
-  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your visit</h1><p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
+  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your <em>visit</em></h1><p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
 }
 function barHTML() {
   const q = cQuote(), v = cValid(C.step), last = C.step === 4;
@@ -150,7 +150,7 @@ function barHTML() {
     '<button class="btn btn-primary btn-lg" id="cta" data-act="cta" ' + (!v || C.sending ? 'disabled' : '') + '>' + label + '</button></div></div>';
 }
 function refreshBar() { const b = $('#bar'); if (b) b.outerHTML = barHTML(); }
-function goStep(n) { if (n >= 3 && !cSlotOk()) { n = 2; toast('Please pick an available time first.', 'info'); } C.step = Math.max(1, Math.min(4, n)); C.err = ''; renderBook(); window.scrollTo(0, 0); if (n === 2) cLoadBusy(true).then(() => { if (UI.view === 'book' && C.step === 2) renderBook(); }); if (n === 4) cWallet(); }
+function goStep(n) { if (n >= 3 && !cSlotOk()) { n = 2; toast('Please pick an available time first.', 'info'); } C.step = Math.max(1, Math.min(4, n)); C.err = ''; renderBook(); window.scrollTo(0, 0); { const sb = $('.step-b'); if (sb) { sb.classList.add('enter'); setTimeout(() => sb.classList.remove('enter'), 900); } } if (n === 2) cLoadBusy(true).then(() => { if (UI.view === 'book' && C.step === 2) renderBook(); }); if (n === 4) cWallet(); }
 
 /* ---------- render: my bookings ---------- */
 function isPast(b) { const n = nowIST(); return !['new', 'confirmed'].includes(b.status) || b.date < n.date || (b.date === n.date && b.start + b.dur < n.min - 30 && b.status !== 'new'); }
@@ -183,7 +183,7 @@ function coinsToEarn(b) {
 function renderMy() {
   const mine = C.my.slice().sort((a, b) => (a.date + String(1000 + a.start)) < (b.date + String(1000 + b.start)) ? -1 : 1);
   const up = mine.filter(b => !isPast(b)), past = mine.filter(isPast).reverse(), jb = C.just && C.my.find(b => b.id === C.just);
-  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My bookings</h1><p>' + (jb ? 'Thanks, ' + esc(jb.name.split(' ')[0]) + '! Here is your request.' : 'Your upcoming and past visits.') + '</p></section>' +
+  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My <em>bookings</em></h1><p>' + (jb ? 'Thanks, ' + esc(jb.name.split(' ')[0]) + '! Here is your request.' : 'Your upcoming and past visits.') + '</p></section>' +
     '<div id="wal-host">' + walletCardHTML() + '</div>' +
     (jb && !isPast(jb) ? '<div class="sent">' + ic('check', 18) + '<div><b>Request sent to ' + esc(S.cfg.salon.name) + '</b><small>You’ll see it turn “Confirmed” here as soon as the salon accepts.</small></div></div>' : '') +
     (!mine.length ? '<div class="empty"><div class="empty-ic">' + ic('cal', 28) + '</div><b>No bookings yet</b><p>Your appointments will appear here.</p><button class="btn btn-primary" data-act="go-book">Book an appointment</button></div>' :
@@ -277,7 +277,7 @@ function renderWallet() {
   const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, known = validPhone(C.phone) && w.phone === C.phone;
   const hist = (w.history || []).map(h => '<li><div><b>' + esc(h.label || 'Pass') + '</b><small>' + relDay(h.date) + (h.status !== 'done' ? ' · ' + (STATUS[h.status] || {}).label.toLowerCase() : '') + '</small></div><span class="' + (h.earned ? 'plus' : 'minus') + '">' +
     (h.earned ? '+' + h.earned : '') + (h.earned && h.used ? ' / ' : '') + (h.used ? '−' + h.used : '') + (h.pass && !h.earned && !h.used ? 'Pass' : '') + '</span></li>').join('');
-  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My wallet</h1><p>Your coins and pass, all in one place.</p></section>' +
+  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My <em>wallet</em></h1><p>Your coins and pass, all in one place.</p></section>' +
     (known ? '<div class="wallet big"><div class="w-main"><div class="w-ic">' + ic('coin', 30) + '</div><div><small>Coin balance</small><b>' + w.coins + '</b><span>= ' + inr(w.coins * r.coinValue) + ' off your next visit</span></div></div>' +
       '<div class="w-sub"><span class="tag">Lifetime earned ' + (w.earned || 0) + '</span>' + (w.passUntil ? '<span class="tag ok">' + ic('star', 14) + ' ' + esc(p.name) + ' · until ' + fmtUntil(w.passUntil) + '</span>' : '') + '</div></div>' :
       '<section class="card"><div class="card-h"><h2>Find my wallet</h2></div><p class="hint">Enter the mobile number you book with.</p><div class="phone"><i>+91</i><input id="w-phone" inputmode="numeric" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></section>') +

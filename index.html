@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Look Revived</title>
 <meta name="description" content="Book your salon visit with Look Revived.">
-<meta name="theme-color" content="#4B2145">
+<meta name="theme-color" content="#2B1A15">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* =====================================================================
    LOOK REVIVED · ivory + aubergine + copper (light & dark)
@@ -17,27 +17,30 @@
   color-scheme: light;
   --sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --serif: "Fraunces", Georgia, serif;
-  --bg: #F7F2EC; --surface: #FFFFFF; --surface-2: #FAF6F1;
-  --ink: #241A25; --ink-2: #6A5E6B; --ink-3: #9B909C;
-  --line: #EAE2D9; --line-2: #DCD0C3;
-  --brand: #4B2145; --brand-2: #6B2F63; --brand-ink: #FFF7EE; --brand-soft: #F2E7F0;
-  --accent: #B9714F; --accent-soft: #F8E9E0;
-  --viz: #8B3F80;
-  --good: #1F7A4F; --good-bg: #E3F3EA; --warn: #8F5A00; --warn-bg: #FBEFD6; --bad: #B3261E; --bad-bg: #FBE4E2;
-  --shadow: 0 1px 2px rgba(36,26,37,.05), 0 8px 24px -14px rgba(36,26,37,.18);
-  --r: 16px;
+  --bg: #F4ECE3; --surface: #FFFDFA; --surface-2: #F9F2E9;
+  --ink: #2A1C17; --ink-2: #6F5B50; --ink-3: #A08D80;
+  --line: #E9DDD0; --line-2: #D9C9B8;
+  --brand: #8E1B30; --brand-2: #A8233B; --brand-ink: #FFF6EE; --brand-soft: #F8E6E3;   /* cherry */
+  --deep: #2B1A15; --deep-2: #4A2D24; --gold: #B98B5E; --gold-soft: #F3E6D3;           /* espresso + champagne */
+  --accent: #A5723F; --accent-soft: #F4E6D4;
+  --viz: #9B6B53;
+  --good: #1F7A4F; --good-bg: #E3F1E6; --warn: #8F5A00; --warn-bg: #FBEFD6; --bad: #B3261E; --bad-bg: #FBE4E2;
+  --shadow: 0 1px 2px rgba(60,36,24,.05), 0 14px 34px -22px rgba(60,36,24,.38);
+  --r: 20px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    color-scheme: dark; --bg: #130F17; --surface: #1C1721; --surface-2: #231D29; --ink: #F3EBF2; --ink-2: #B3A6B3; --ink-3: #7E7380;
-    --line: #30283A; --line-2: #3D3449; --brand: #E6BEDB; --brand-2: #F0CCE6; --brand-ink: #2A1228; --brand-soft: #2B1F2D; --accent: #E0A184; --accent-soft: #33241E; --viz: #D08FC6;
-    --good: #6FD3A0; --good-bg: #16291F; --warn: #E7B04A; --warn-bg: #2E2411; --bad: #F2857D; --bad-bg: #33191A; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -14px rgba(0,0,0,.6);
+    color-scheme: dark; --bg: #150F0D; --surface: #201714; --surface-2: #2A1E1A; --ink: #F5EBE1; --ink-2: #BCA89A; --ink-3: #8A7667;
+    --line: #34261F; --line-2: #473630; --brand: #E8808F; --brand-2: #F29AA6; --brand-ink: #2B0C13; --brand-soft: #36191E;
+    --deep: #261914; --deep-2: #3D2721; --gold: #D9A877; --gold-soft: #2F241A; --accent: #D9A877; --accent-soft: #33261A; --viz: #C58D73;
+    --good: #6FD3A0; --good-bg: #16291F; --warn: #E7B04A; --warn-bg: #2E2411; --bad: #F2857D; --bad-bg: #33191A; --shadow: 0 1px 2px rgba(0,0,0,.35), 0 14px 34px -20px rgba(0,0,0,.75);
   }
 }
 :root[data-theme="dark"] {
-  color-scheme: dark; --bg: #130F17; --surface: #1C1721; --surface-2: #231D29; --ink: #F3EBF2; --ink-2: #B3A6B3; --ink-3: #7E7380;
-  --line: #30283A; --line-2: #3D3449; --brand: #E6BEDB; --brand-2: #F0CCE6; --brand-ink: #2A1228; --brand-soft: #2B1F2D; --accent: #E0A184; --accent-soft: #33241E; --viz: #D08FC6;
-  --good: #6FD3A0; --good-bg: #16291F; --warn: #E7B04A; --warn-bg: #2E2411; --bad: #F2857D; --bad-bg: #33191A; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -14px rgba(0,0,0,.6);
+  color-scheme: dark; --bg: #150F0D; --surface: #201714; --surface-2: #2A1E1A; --ink: #F5EBE1; --ink-2: #BCA89A; --ink-3: #8A7667;
+  --line: #34261F; --line-2: #473630; --brand: #E8808F; --brand-2: #F29AA6; --brand-ink: #2B0C13; --brand-soft: #36191E;
+  --deep: #261914; --deep-2: #3D2721; --gold: #D9A877; --gold-soft: #2F241A; --accent: #D9A877; --accent-soft: #33261A; --viz: #C58D73;
+  --good: #6FD3A0; --good-bg: #16291F; --warn: #E7B04A; --warn-bg: #2E2411; --bad: #F2857D; --bad-bg: #33191A; --shadow: 0 1px 2px rgba(0,0,0,.35), 0 14px 34px -20px rgba(0,0,0,.75);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -359,9 +362,6 @@ h1 { font-size: 30px; letter-spacing: -.02em; }
 .hero { padding: 10px 2px 18px; } .hero p { font-size: 15px; max-width: 46ch; }
 .book-hero { padding-top: 14px; padding-bottom: 14px; } .book-hero h1 { font-size: 32px; }
 .mono { background: linear-gradient(145deg, var(--brand-2), var(--brand)); box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--brand) 60%, transparent); }
-:root { --r: 20px; --shadow: 0 1px 2px rgba(36,26,37,.04), 0 12px 32px -18px rgba(75,33,69,.28); }
-:root[data-theme="dark"] { --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px -16px rgba(0,0,0,.7); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px -16px rgba(0,0,0,.7); } }
 .card { border-color: color-mix(in srgb, var(--line) 70%, transparent); padding: 20px 18px; }
 .card-h h2 { font: 500 20px/1.2 var(--serif); letter-spacing: -.01em; }
 .btn-primary { background: linear-gradient(135deg, var(--brand-2), var(--brand)); box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--brand) 85%, transparent); }
@@ -491,22 +491,99 @@ h1 { font-size: 30px; letter-spacing: -.02em; }
 .empty { background: linear-gradient(180deg, var(--surface), var(--surface-2)); border-radius: 22px; }
 .sch { border-radius: 16px; }
 
-/* aesthetics round 2 */
-.card-h h2 { display: flex; align-items: center; gap: 8px; white-space: nowrap; flex: none; } .card-h small { flex: 1; min-width: 0; }
-.set-grid > *, .ins-grid > * { min-width: 0; } .gs-code, .dp-card { max-width: 100%; }
-.open-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; font-weight: 700; color: var(--ink-2); box-shadow: var(--shadow); }
-.open-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); } .open-chip.on { color: var(--good); } .open-chip.on i { background: #2bb673; box-shadow: 0 0 0 3px color-mix(in srgb, #2bb673 25%, transparent); }
-.svc-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--brand-soft); color: var(--brand); }
-.svc-ic.c-skin { background: #FBEBDD; color: #A85F2C; } .svc-ic.c-nails { background: #F8E3EC; color: #B03B6B; } .svc-ic.c-wax { background: #E4F1E4; color: #3C7A45; } .svc-ic.c-makeup { background: #F3E4F6; color: #8B3F9A; } .svc-ic.c-spa { background: #E2EEF6; color: #2E6A93; }
-:root[data-theme="dark"] .svc-ic[class*="c-"] { background: var(--surface-2); color: var(--accent); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .svc-ic[class*="c-"] { background: var(--surface-2); color: var(--accent); } }
-.svc.on .svc-ic { background: var(--surface); }
-.svc { gap: 10px; }
-.kpi { position: relative; overflow: hidden; } .kpi::after { content: ""; position: absolute; right: -18px; bottom: -18px; width: 70px; height: 70px; border-radius: 50%; background: color-mix(in srgb, var(--brand) 7%, transparent); }
-.kpi.hot::after { background: rgba(255,255,255,.14); }
-.o-date { display: block; font: 800 11.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
-.empty { background: linear-gradient(180deg, var(--surface), var(--surface-2)); border-radius: 22px; }
-.sch { border-radius: 16px; }
+/* =====================================================================
+   STUDIO · espresso + linen + cherry, champagne hairlines
+   ===================================================================== */
+body { background: radial-gradient(800px 360px at 92% -90px, color-mix(in srgb, var(--brand) 11%, transparent), transparent 70%), radial-gradient(700px 380px at -10% 0, color-mix(in srgb, var(--gold) 16%, transparent), transparent 70%), var(--bg); background-repeat: no-repeat; background-color: var(--bg); }
+h1 { font-weight: 400; letter-spacing: -.025em; } h1 em { font-style: italic; color: var(--brand); font-weight: 400; }
+.card-h h2, .sec-lbl.big { font-weight: 400; letter-spacing: -.01em; }
+.eyebrow { color: var(--accent); display: flex; align-items: center; gap: 10px; } .eyebrow::before { content: ""; width: 26px; height: 1px; background: var(--gold); }
+.o-date { display: flex; align-items: center; gap: 10px; } .o-date::before { content: ""; width: 22px; height: 1px; background: var(--gold); }
+
+/* header + monogram */
+.app-hdr { background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--gold) 28%, var(--line)); }
+.mono { background: linear-gradient(150deg, var(--deep-2), var(--deep)); color: #E9C896; font-weight: 500; letter-spacing: .03em; box-shadow: inset 0 0 0 1px color-mix(in srgb, #E9C896 55%, transparent), 0 8px 16px -8px rgba(43,26,21,.65); }
+.bn { font-weight: 500; letter-spacing: -.01em; }
+.tabs a { transition: background .15s, color .15s; } .tabs a.on { background: var(--brand-soft); color: var(--brand); }
+.tabs em { background: var(--brand); } .tabs em.coin { background: var(--deep); color: #E9C896; }
+.role { background: var(--gold-soft); color: var(--accent); }
+.ib, .btn-ghost { border-color: var(--line-2); }
+
+/* buttons */
+.btn { transition: transform .12s, box-shadow .2s, background .2s, filter .2s; }
+.btn-primary { background: linear-gradient(180deg, var(--brand-2), var(--brand)); box-shadow: 0 12px 22px -14px var(--brand), inset 0 1px 0 rgba(255,255,255,.2); }
+.btn-primary:hover { background: linear-gradient(180deg, var(--brand-2), var(--brand-2)); filter: saturate(1.05); transform: translateY(-1px); }
+.btn-primary:disabled { filter: grayscale(.4); transform: none; }
+.btn-lg { letter-spacing: .01em; }
+.bar { background: color-mix(in srgb, var(--surface) 90%, transparent); border-top: 1px solid color-mix(in srgb, var(--gold) 26%, var(--line)); }
+.bar-s b { font-weight: 500; }
+
+/* cards */
+.card, .bk, .kpi, .rq { border: 1px solid color-mix(in srgb, var(--gold) 16%, var(--line)); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), var(--shadow); }
+:root[data-theme="dark"] .card, :root[data-theme="dark"] .bk, :root[data-theme="dark"] .kpi { box-shadow: var(--shadow); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card, :root:not([data-theme="light"]) .bk, :root:not([data-theme="light"]) .kpi { box-shadow: var(--shadow); } }
+
+/* stepper */
+.stepper li.done i { background: var(--deep); border-color: var(--deep); color: #E9C896; }
+.stepper li.done::before, .stepper li.cur::before { background: var(--gold); }
+.stepper li.cur i { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px color-mix(in srgb, var(--brand) 22%, transparent); }
+.step-b.enter > * { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; } .step-b.enter > *:nth-child(2) { animation-delay: .05s; } .step-b.enter > *:nth-child(3) { animation-delay: .1s; } .step-b.enter > *:nth-child(4) { animation-delay: .15s; } .step-b.enter > *:nth-child(5) { animation-delay: .2s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* espresso hero cards: coins banner, wallet, coins-to-earn */
+.rw, .wallet, .earn-b { background: linear-gradient(135deg, var(--deep-2), var(--deep)); color: #F6E9DA; border: 1px solid color-mix(in srgb, #E9C896 32%, transparent); box-shadow: 0 18px 34px -22px rgba(43,26,21,.8), inset 0 1px 0 rgba(255,255,255,.07); }
+.rw::before, .wallet::before, .earn-b::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(135deg, rgba(233,200,150,.05) 0 1px, transparent 1px 11px); }
+.rw::after, .wallet::after, .earn-b::after { background: radial-gradient(circle, rgba(233,200,150,.28), transparent 68%); }
+.rw, .earn-b { position: relative; overflow: hidden; } .rw > *, .wallet > *, .earn-b > * { position: relative; z-index: 1; }
+.rw-ic, .w-ic, .eb-ic { background: color-mix(in srgb, #E9C896 20%, transparent); color: #F0D3A0; box-shadow: inset 0 0 0 1px color-mix(in srgb, #E9C896 50%, transparent); }
+.w-main b, .earn-b b { color: #F6DDB3; font-weight: 400; } .rw-t b { font-weight: 400; color: #FBEBD6; }
+.wallet .tag { background: rgba(233,200,150,.14); color: #F6E9DA; border: 1px solid rgba(233,200,150,.25); } .wallet .tag.ok { color: #9BE3BC; }
+.rw-t small, .w-main small, .w-main span, .earn-b small { color: #E8D6C2; }
+.wallet.big .w-main b { font-size: 60px; }
+
+/* bundles + pass */
+.bundle { border: 1px solid color-mix(in srgb, var(--gold) 50%, var(--line)); background: linear-gradient(180deg, var(--surface), var(--surface-2)); }
+.bundle .save { background: var(--brand); color: var(--brand-ink); letter-spacing: .02em; }
+.bundle b { font-weight: 500; }
+.passc { background: linear-gradient(135deg, var(--gold-soft), color-mix(in srgb, var(--gold-soft) 55%, var(--surface))); border: 1.5px dashed color-mix(in srgb, var(--gold) 80%, transparent); }
+.passc .pi { background: var(--deep); color: #E9C896; } .passc b { font-weight: 500; }
+.sec-lbl .ic, .sec-lbl.big .ic { color: var(--accent); background: var(--gold-soft); }
+.upsell { background: var(--gold-soft); border-color: var(--gold); }
+.coinbox { background: var(--gold-soft); border-color: var(--gold); }
+
+/* services + chips */
+.svc-ic { background: var(--gold-soft); color: #8A5A3C; }
+.svc-ic.c-skin { background: #F7E4DD; color: #A24A4A; } .svc-ic.c-nails { background: #F6DEE1; color: #A62C45; } .svc-ic.c-wax { background: #E9ECDB; color: #5E6B3A; } .svc-ic.c-makeup { background: #EFE0E6; color: #7C3B52; } .svc-ic.c-spa { background: #E4E8E4; color: #4F6A62; }
+.svc.on { background: var(--brand-soft); } .svc.on .svc-ic { background: var(--surface); }
+.chip-b.on, .seg button.on { color: var(--brand-ink); }
+.seg button.on { color: var(--brand); }
+.chip-b.on { background: var(--deep); border-color: var(--deep); color: #F0D3A0; box-shadow: none; }
+:root[data-theme="dark"] .chip-b.on { background: var(--gold); color: #2B1A15; border-color: var(--gold); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chip-b.on { background: var(--gold); color: #2B1A15; border-color: var(--gold); } }
+
+/* owner + charts */
+.kpi.hot { background: linear-gradient(145deg, var(--brand-2), var(--brand)); border-color: transparent; color: var(--brand-ink); }
+.ni.on { background: var(--deep); border-color: var(--deep); color: #F0D3A0; }
+.chart .bar-r { fill: var(--viz); opacity: .85; } .chart .bar-r.hi { fill: var(--brand); opacity: 1; }
+.meter i { background: linear-gradient(90deg, var(--viz), var(--brand)); }
+.meter u { background: var(--deep); } 
+.sample-bar { border-radius: 16px; }
+.empty { background: linear-gradient(180deg, var(--surface), var(--surface-2)); border: 1px dashed color-mix(in srgb, var(--gold) 55%, var(--line-2)); }
+.empty-ic, .num { background: var(--gold-soft); color: var(--accent); }
+.sent { background: var(--good-bg); border: 1px solid color-mix(in srgb, var(--good) 25%, transparent); }
+.wal-mini .wm-ic, .wm-ic { background: var(--gold-soft); color: var(--accent); } .wm-go { background: var(--brand-soft); color: var(--brand); }
+.slot.full { background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, var(--surface) 6px 12px); }
+.day.on, .slot.on { background: var(--deep); border-color: var(--deep); color: #F6DDB3; box-shadow: 0 10px 18px -12px var(--deep); }
+.day.on small { color: #E8D6C2; }
+:root[data-theme="dark"] .day.on, :root[data-theme="dark"] .slot.on { background: var(--gold); border-color: var(--gold); color: #2B1A15; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .day.on, :root:not([data-theme="light"]) .slot.on { background: var(--gold); border-color: var(--gold); color: #2B1A15; } }
+.bk-when { font-weight: 500; } .toast.inquiry { border-color: var(--gold); }
+
+.btn-primary:disabled { background: var(--line-2); color: var(--ink-3); box-shadow: none; filter: none; opacity: 1; }
+.kpi b { font-size: clamp(22px, 6.4vw, 32px); white-space: nowrap; }
+.sample-bar { background: var(--gold-soft); color: var(--accent); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+.bundles { padding: 16px 16px 30px; margin: -12px -16px -18px; }
+@media (min-width: 900px) { .chart .gt, .chart .xt { font-size: 9.5px; } .c-shell { max-width: 720px; } .hero p { max-width: 60ch; } }
 
 </style>
 </head>
@@ -878,7 +955,7 @@ function stepBody() {
 function renderBook() {
   if (!S.cfg) { $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>'; return; }
   if (!C.date) C.date = nowIST().date;
-  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your visit</h1><p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
+  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your <em>visit</em></h1><p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
 }
 function barHTML() {
   const q = cQuote(), v = cValid(C.step), last = C.step === 4;
@@ -888,7 +965,7 @@ function barHTML() {
     '<button class="btn btn-primary btn-lg" id="cta" data-act="cta" ' + (!v || C.sending ? 'disabled' : '') + '>' + label + '</button></div></div>';
 }
 function refreshBar() { const b = $('#bar'); if (b) b.outerHTML = barHTML(); }
-function goStep(n) { if (n >= 3 && !cSlotOk()) { n = 2; toast('Please pick an available time first.', 'info'); } C.step = Math.max(1, Math.min(4, n)); C.err = ''; renderBook(); window.scrollTo(0, 0); if (n === 2) cLoadBusy(true).then(() => { if (UI.view === 'book' && C.step === 2) renderBook(); }); if (n === 4) cWallet(); }
+function goStep(n) { if (n >= 3 && !cSlotOk()) { n = 2; toast('Please pick an available time first.', 'info'); } C.step = Math.max(1, Math.min(4, n)); C.err = ''; renderBook(); window.scrollTo(0, 0); { const sb = $('.step-b'); if (sb) { sb.classList.add('enter'); setTimeout(() => sb.classList.remove('enter'), 900); } } if (n === 2) cLoadBusy(true).then(() => { if (UI.view === 'book' && C.step === 2) renderBook(); }); if (n === 4) cWallet(); }
 
 /* ---------- render: my bookings ---------- */
 function isPast(b) { const n = nowIST(); return !['new', 'confirmed'].includes(b.status) || b.date < n.date || (b.date === n.date && b.start + b.dur < n.min - 30 && b.status !== 'new'); }
@@ -921,7 +998,7 @@ function coinsToEarn(b) {
 function renderMy() {
   const mine = C.my.slice().sort((a, b) => (a.date + String(1000 + a.start)) < (b.date + String(1000 + b.start)) ? -1 : 1);
   const up = mine.filter(b => !isPast(b)), past = mine.filter(isPast).reverse(), jb = C.just && C.my.find(b => b.id === C.just);
-  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My bookings</h1><p>' + (jb ? 'Thanks, ' + esc(jb.name.split(' ')[0]) + '! Here is your request.' : 'Your upcoming and past visits.') + '</p></section>' +
+  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My <em>bookings</em></h1><p>' + (jb ? 'Thanks, ' + esc(jb.name.split(' ')[0]) + '! Here is your request.' : 'Your upcoming and past visits.') + '</p></section>' +
     '<div id="wal-host">' + walletCardHTML() + '</div>' +
     (jb && !isPast(jb) ? '<div class="sent">' + ic('check', 18) + '<div><b>Request sent to ' + esc(S.cfg.salon.name) + '</b><small>You’ll see it turn “Confirmed” here as soon as the salon accepts.</small></div></div>' : '') +
     (!mine.length ? '<div class="empty"><div class="empty-ic">' + ic('cal', 28) + '</div><b>No bookings yet</b><p>Your appointments will appear here.</p><button class="btn btn-primary" data-act="go-book">Book an appointment</button></div>' :
@@ -1015,7 +1092,7 @@ function renderWallet() {
   const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, known = validPhone(C.phone) && w.phone === C.phone;
   const hist = (w.history || []).map(h => '<li><div><b>' + esc(h.label || 'Pass') + '</b><small>' + relDay(h.date) + (h.status !== 'done' ? ' · ' + (STATUS[h.status] || {}).label.toLowerCase() : '') + '</small></div><span class="' + (h.earned ? 'plus' : 'minus') + '">' +
     (h.earned ? '+' + h.earned : '') + (h.earned && h.used ? ' / ' : '') + (h.used ? '−' + h.used : '') + (h.pass && !h.earned && !h.used ? 'Pass' : '') + '</span></li>').join('');
-  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My wallet</h1><p>Your coins and pass, all in one place.</p></section>' +
+  $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My <em>wallet</em></h1><p>Your coins and pass, all in one place.</p></section>' +
     (known ? '<div class="wallet big"><div class="w-main"><div class="w-ic">' + ic('coin', 30) + '</div><div><small>Coin balance</small><b>' + w.coins + '</b><span>= ' + inr(w.coins * r.coinValue) + ' off your next visit</span></div></div>' +
       '<div class="w-sub"><span class="tag">Lifetime earned ' + (w.earned || 0) + '</span>' + (w.passUntil ? '<span class="tag ok">' + ic('star', 14) + ' ' + esc(p.name) + ' · until ' + fmtUntil(w.passUntil) + '</span>' : '') + '</div></div>' :
       '<section class="card"><div class="card-h"><h2>Find my wallet</h2></div><p class="hint">Enter the mobile number you book with.</p><div class="phone"><i>+91</i><input id="w-phone" inputmode="numeric" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></section>') +
