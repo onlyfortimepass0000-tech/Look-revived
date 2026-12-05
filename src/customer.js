@@ -8,7 +8,7 @@ const C = {
   step: 1, g: lsGet('lr.g') || 'w', cat: 'all', sel: new Set(), date: null, time: null, pref: '',
   name: lsGet('lr.name') || '', phone: lsGet('lr.phone') || '', drinks: new Set(), note: '', buyPass: false, coins: 0,
   busy: {}, busyAt: 0, sending: false, err: '',
-  my: [], myAt: 0, just: null, cancelArm: null
+  my: [], myAt: 0, just: null, cancelArm: null, pin: '', pinBusy: false
 };
 
 /* ---------- derived ---------- */
@@ -17,7 +17,9 @@ function cQuote(coins) {
   return quote(S.cfg, Array.from(C.sel), { passActive: !!S.wallet.passUntil, balance: S.wallet.coins, coins: coins == null ? C.coins : coins, buyPass: C.buyPass });
 }
 function cDays() { const t = nowIST().date; return Array.from({ length: 8 }, (_, i) => addDays(t, i)); }
-const cDetailsOk = () => C.name.trim().length >= 2 && validPhone(C.phone);
+const walletOk = () => validPhone(C.phone) && S.wallet.phone === C.phone && S.wallet.status === 'ok';
+const needsNewPin = () => validPhone(C.phone) && S.wallet.phone === C.phone && (S.wallet.status === 'new' || S.wallet.status === 'claim');
+const cDetailsOk = () => C.name.trim().length >= 2 && validPhone(C.phone) && (!needsNewPin() || /^\d{4}$/.test(C.pin));
 const cSlotOk = () => C.time != null && cSlots(C.date).some(x => x.t === C.time && x.ok);
 function cValid(step) { return step === 1 ? C.sel.size > 0 : step === 2 ? !!C.date && C.time != null : step === 3 ? cSlotOk() : cSlotOk() && cDetailsOk(); }
 
@@ -41,26 +43,29 @@ async function cLoadBusy(force) {
   if (!force && Date.now() - C.busyAt < 8000) return;
   try { const d = await api('/api/busy?from=' + nowIST().date); C.busy = d.days || {}; C.busyAt = Date.now(); } catch (e) { /* keep old */ }
 }
-async function cWallet() { const before = S.wallet.coins + '|' + S.wallet.passUntil; await loadWallet(C.phone); if (before !== S.wallet.coins + '|' + S.wallet.passUntil) cRefreshLive(); }
+async function cWallet() { const key = () => S.wallet.coins + '|' + S.wallet.passUntil + '|' + S.wallet.status + '|' + S.wallet.phone; const before = key(); await loadWallet(C.phone); if (before !== key()) cRefreshLive(); }
 function cRefreshLive() {
-  if (UI.view === 'book') { if (C.step === 1) { const r = $('#rw-host'); if (r) r.innerHTML = rewardsHTML(); } if (C.step === 4) { const s = $('#sum'); if (s) s.innerHTML = sumHTML(); } refreshBar(); }
+  if (UI.view === 'book') { if (C.step === 1) { const r = $('#rw-host'); if (r) r.innerHTML = rewardsHTML(); } if (C.step === 4) { const h = $('#pin-host'); if (h) h.innerHTML = pinBlockHTML(); const s = $('#sum'); if (s) s.innerHTML = sumHTML(); } refreshBar(); }
   else if (UI.view === 'my') { const w = $('#wal-host'); if (w) w.innerHTML = walletCardHTML(); }
 }
 
 /* ---------- step 1 pieces ---------- */
 function rewardsHTML() {
-  const r = S.cfg.rewards, w = S.wallet, known = validPhone(C.phone);
+  const r = S.cfg.rewards, w = S.wallet, ok = walletOk();
   return '<div class="rw"><div class="rw-ic">' + ic('coin', 26) + '</div><div class="rw-t"><b>Earn ' + r.earnPer100 + ' coins on every ₹100</b>' +
-    '<small>' + (known && w.phone === C.phone ? (w.coins > 0 ? 'You have <b>' + w.coins + ' coins</b> = ₹' + w.coins * r.coinValue + ' off — use them at checkout.' : 'Your coins will show here after your first visit.') : '1 coin = ₹' + r.coinValue + ' off · use up to ' + r.maxPct + '% of any bill · we’ll find yours when you enter your mobile.') + '</small></div></div>';
+    '<small>' + (ok ? (w.coins > 0 ? 'You have <b>' + w.coins + ' coins</b> = ₹' + w.coins * r.coinValue + ' off — use them at checkout.' : 'Your coins will show here after your first visit.') : '1 coin = ₹' + r.coinValue + ' off · use up to ' + r.maxPct + '% of any bill · your coins are private to your mobile number, protected by a wallet PIN.') + '</small></div></div>';
 }
 function bundlesHTML() {
   const bs = S.cfg.bundles || []; if (!bs.length) return '';
-  const byId = {}; S.cfg.services.forEach(s => { byId[s.id] = s; });
-  return '<div class="sec-lbl big">' + ic('gift', 18) + ' Bundle &amp; save <small>Tap to add both — price drops automatically</small></div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
-    const sum = b.items.reduce((a, i) => a + byId[i].price, 0), on = b.items.every(i => C.sel.has(i)), save = sum - b.price;
-    return '<div class="bundle' + (on ? ' on' : '') + '"><span class="save">Save ' + inr(save) + '</span><b>' + esc(b.name) + '</b><small>' + b.items.map(i => esc(byId[i].name)).join(' + ') + '</small>' +
-      '<div class="bp"><s>' + inr(sum) + '</s> <strong>' + inr(b.price) + '</strong></div><button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="bundle" data-arg="' + esc(b.id) + '">' + (on ? ic('check', 14) + ' Added' : 'Add bundle') + '</button></div>';
-  }).join('') + '</div>';
+  const byId = {}; S.cfg.services.forEach(x => { byId[x.id] = x; });
+  const live = bs.filter(b => b.items.every(i => byId[i])); if (!live.length) return '';
+  return '<section class="bun-sec"><div class="sec-lbl big">' + ic('gift', 18) + ' Bundles <small>Pick a combo — the price drops automatically</small></div><div class="bun-list">' + live.map(b => {
+    const sum = b.items.reduce((a, i) => a + byId[i].price, 0), on = b.items.every(i => C.sel.has(i)), save = sum - b.price, mins = b.items.reduce((a, i) => a + byId[i].mins, 0);
+    return '<article class="bun' + (on ? ' on' : '') + '"><div class="bun-top"><b>' + esc(b.name) + '</b>' + (save > 0 ? '<span class="save">Save ' + inr(save) + '</span>' : '') + '</div>' +
+      '<ul class="bun-items">' + b.items.map(i => '<li><span>' + esc(byId[i].name) + '</span><i>' + inr(byId[i].price) + '</i></li>').join('') + '</ul>' +
+      '<div class="bun-foot"><div class="bp"><small>' + dur(mins) + ' together</small><div><s>' + inr(sum) + '</s><strong>' + inr(b.price) + '</strong></div></div>' +
+      '<button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + '" data-act="bundle" data-arg="' + esc(b.id) + '">' + (on ? ic('check', 15) + ' Added' : 'Add bundle') + '</button></div></article>';
+  }).join('') + '</div></section>';
 }
 function passHTML() {
   const p = S.cfg.pass; if (!p || !p.on) return '';
@@ -74,9 +79,19 @@ function passUpsell() {
   const per = Math.max(1, Math.round((q.subtotal - q.bundleDisc) * p.pct / 100)), n = Math.max(2, Math.ceil(p.price / per));
   return '<div class="upsell">' + ic('star', 20) + '<div><b>Save ' + p.pct + '% on every visit</b><small>' + esc(p.name) + ' · ' + inr(p.price) + ' for ' + p.days + ' days. Pays for itself in about ' + n + ' visits like this one.</small></div><button class="btn btn-primary btn-sm" data-act="pass">Add</button></div>';
 }
+/* ---------- private wallet PIN (step 4) ---------- */
+function pinBlockHTML() {
+  if (!validPhone(C.phone) || S.wallet.phone !== C.phone) return '';
+  const st = S.wallet.status;
+  if (st === 'ok') return '<p class="pin-ok">' + ic('lock', 14) + ' Your wallet is unlocked on this phone</p>';
+  const inp = auto => '<input id="f-wpin" type="password" inputmode="numeric" autocomplete="' + auto + '" maxlength="4" placeholder="• • • •" value="' + esc(C.pin) + '">';
+  if (st === 'new' || st === 'claim') return '<label class="fld pin-f"><span>' + ic('lock', 14) + ' Create your wallet PIN <em>(4 digits)</em></span>' + inp('new-password') + '<small>Your coins and pass belong to this mobile number and are locked with this PIN. Nobody else can spend them. Remember it — you’ll enter it on any other phone.</small></label>';
+  return '<label class="fld pin-f"><span>' + ic('lock', 14) + ' Wallet PIN <em>(to use your coins &amp; pass)</em></span>' + inp('current-password') + (S.wallet.msg ? '<small class="bad-t">' + esc(S.wallet.msg) + '</small>' : '<small>Enter it to use your coins. Skip to book without them. Forgot it? Ask the salon to reset it.</small>') + '</label>';
+}
+
 /* ---------- step 4 summary ---------- */
 function sumHTML() {
-  const q = cQuote(), r = S.cfg.rewards, w = S.wallet, ok = validPhone(C.phone) && w.phone === C.phone;
+  const q = cQuote(), r = S.cfg.rewards, w = S.wallet, ok = walletOk();
   const line = (l, v, cls) => '<div class="ln ' + (cls || '') + '"><span>' + l + '</span><b>' + v + '</b></div>';
   let h = '<div class="sumbox">' + q.list.map(s => line(esc(s.name), inr(s.price))).join('');
   if (q.bundleDisc) h += line('Bundle saving', '−' + inr(q.bundleDisc), 'save');
@@ -89,7 +104,8 @@ function sumHTML() {
       '<input id="coin-range" type="range" min="0" max="' + q.maxCoins + '" step="1" value="' + q.coins + '" aria-label="Coins to use"><div class="cb-f"><span>' + q.coins + ' coins = <b>−' + inr(q.coinDisc) + '</b></span><button class="btn btn-ghost btn-xs" data-act="coin-max">Use max</button></div></div>';
   } else if (ok && w.coins === 0) h += '<p class="hint">' + ic('coin', 14) + ' No coins yet — you’ll earn <b>' + q.earn + '</b> on this visit.</p>';
   else if (!validPhone(C.phone)) h += '<p class="hint">' + ic('coin', 14) + ' Enter your mobile number above to see and use your coins.</p>';
-  if (q.earn && (ok || validPhone(C.phone))) h += '<p class="earn">' + ic('star', 14) + ' You’ll earn <b>' + q.earn + ' coins</b> after this visit.</p>';
+  else if (!ok && w.phone === C.phone && w.status === 'locked') h += '<p class="hint">' + ic('lock', 14) + ' Enter your wallet PIN above to use your coins and pass on this booking.</p>';
+  if (q.earn && validPhone(C.phone)) h += '<p class="earn">' + ic('star', 14) + ' You’ll earn <b>' + q.earn + ' coins</b> after this visit.</p>';
   return h;
 }
 
@@ -134,7 +150,7 @@ function stepBody() {
     '<div class="when"><div>' + ic('cal', 18) + '<b>' + longDay(C.date) + '</b></div><div>' + ic('clock', 18) + '<b>' + fmtTime(C.time) + '</b> <small>· ' + dur(cQuote(0).mins) + '</small></div><div>' + ic('user', 18) + '<b>' + esc(stylist) + '</b>' + (C.drinks.size ? ' <small>· ' + esc(Array.from(C.drinks).join(', ')) + '</small>' : '') + '</div></div>' +
     '<label class="fld"><span>Your name</span><input id="f-name" autocomplete="name" placeholder="Full name" value="' + esc(C.name) + '" maxlength="40"></label>' +
     '<label class="fld"><span>Mobile number</span><div class="phone"><i>+91</i><input id="f-phone" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></label>' +
-    '<div id="sum">' + sumHTML() + '</div>' + passUpsell() + (C.err ? '<div class="alert bad" role="alert">' + esc(C.err) + '</div>' : '') +
+    '<div id="pin-host">' + pinBlockHTML() + '</div><div id="sum">' + sumHTML() + '</div>' + passUpsell() + (C.err ? '<div class="alert bad" role="alert">' + esc(C.err) + '</div>' : '') +
     '<p class="fine">No payment is taken in the app — you pay at the salon after your service.</p></section>';
 }
 function renderBook() {
@@ -173,7 +189,7 @@ function myCard(b, hero) {
     '<button class="btn btn-ghost btn-sm" data-act="again" data-arg="' + esc(b.id) + '">' + ic('repeat', 14) + ' Book again</button></div></article>';
 }
 function walletCardHTML() {
-  const w = S.wallet, r = S.cfg.rewards, hasPhone = validPhone(C.phone) && w.phone === C.phone;
+  const w = S.wallet, r = S.cfg.rewards, hasPhone = walletOk();
   return '<a class="wal-mini" href="#/wallet"><span class="wm-ic">' + ic('coin', 18) + '</span><span class="wm-t">' + (hasPhone ? '<b>' + w.coins + ' coins</b> in your wallet · worth ' + inr(w.coins * r.coinValue) : 'Your coin wallet') + '</span><span class="wm-go">View ' + ic('chev', 14) + '</span></a>';
 }
 function coinsToEarn(b) {
@@ -192,7 +208,7 @@ function renderMy() {
     (mine.length ? '<div class="center pad"><button class="btn btn-primary btn-lg" data-act="go-book">' + ic('plus', 18) + ' New booking</button></div>' : '') + '</div>';
 }
 async function cLoadMy(quiet) {
-  if (validPhone(C.phone)) cWallet();
+  if (validPhone(C.phone) && !quiet) cWallet();
   if (!S.mine.length) { C.my = []; if (!quiet) renderMy(); return; }
   try {
     const d = await api('/api/my?ids=' + S.mine.join(',')), before = Object.fromEntries(C.my.map(b => [b.id, b.status]));
@@ -201,6 +217,7 @@ async function cLoadMy(quiet) {
       else if (b.status === 'declined') toast('The salon couldn’t take that time — please pick another.', 'bad', 5000);
       else if (b.status === 'done' && b.earned) toast('You earned ' + b.earned + ' coins! 🎉', 'good', 5000); } });
     const changed = JSON.stringify(d.bookings) !== JSON.stringify(C.my); C.my = d.bookings; C.myAt = Date.now();
+    if (changed && quiet && validPhone(C.phone)) cWallet();
     if (changed || !quiet) { if (UI.view === 'my') renderMy(); }
   } catch (e) { /* offline: keep what we have */ }
 }
@@ -209,14 +226,15 @@ async function cLoadMy(quiet) {
 async function cSubmit() {
   C.err = ''; C.sending = true; refreshBar();
   try {
-    const d = await api('/api/book', { body: { name: C.name, phone: C.phone, items: Array.from(C.sel), date: C.date, start: C.time, staff: C.pref || undefined, drinks: Array.from(C.drinks), note: C.note, coins: cQuote().coins, buyPass: C.buyPass } });
+    const d = await api('/api/book', { body: { name: C.name, phone: C.phone, items: Array.from(C.sel), date: C.date, start: C.time, staff: C.pref || undefined, drinks: Array.from(C.drinks), note: C.note, coins: cQuote().coins, buyPass: C.buyPass, pin: C.pin || wpinGet(C.phone) || undefined, proof: S.mine.slice(0, 10) } });
     const b = d.booking; S.mine = [b.id].concat(S.mine.filter(x => x !== b.id)).slice(0, 30);
-    lsSet('lr.mine', S.mine.join(',')); lsSet('lr.name', C.name); lsSet('lr.phone', C.phone);
+    lsSet('lr.mine', S.mine.join(',')); lsSet('lr.name', C.name); lsSet('lr.phone', C.phone); if (/^\d{4}$/.test(C.pin)) wpinSet(C.phone, C.pin); C.pin = '';
     C.just = b.id; C.sel = new Set(); C.time = null; C.drinks = new Set(); C.note = ''; C.coins = 0; C.buyPass = false; C.sending = false; C.step = 1;
     C.my = [b].concat(C.my.filter(x => x.id !== b.id)); loadWallet(C.phone).then(() => cRefreshLive());
     navigate('my');
   } catch (e) {
-    C.sending = false; C.err = e.message; C.busyAt = 0; await cLoadBusy(true);
+    C.sending = false; C.err = e.message; C.busyAt = 0; if (e.code === 'wrong_pin' || e.code === 'wallet_locked') { wpinDel(C.phone); C.pin = ''; S.wallet = emptyWallet(C.phone, 'locked', e.message); }
+    await cLoadBusy(true);
     if (e.code === 'slot_full' || /outside salon hours|just passed|pick a date/.test(e.message)) { C.time = null; C.step = 2; cRefreshConfig(true); }
     renderBook(); window.scrollTo(0, 0);
     if (C.step === 2) toast(e.message, 'bad', 5000);
@@ -241,6 +259,13 @@ function customerClick(e) {
   if (a === 'goto') { goStep(+arg); return true; }
   if (a === 'back') { goStep(C.step - 1); return true; }
   if (a === 'cta') { if (!cValid(C.step)) return true; if (C.step < 4) { if (C.step === 3 && C.time != null) { /* time stays */ } goStep(C.step + 1); } else { if (!cSlotOk()) { goStep(2); return true; } cSubmit(); } return true; }
+  if (a === 'w-open') { if (!/^\d{4}$/.test(C.pin)) { toast('Enter your 4-digit wallet PIN.', 'bad'); return true; } const pin = C.pin; loadWallet(C.phone, pin).then(() => { C.pin = ''; renderWallet(); renderHeader(); }); return true; }
+  if (a === 'w-create') {
+    if (!/^\d{4}$/.test(C.pin)) { toast('Choose a 4-digit PIN.', 'bad'); return true; }
+    const pin = C.pin; api('/api/wallet/setpin', { body: { phone: C.phone, pin, proof: S.mine.slice(0, 10), name: C.name } }).then(() => { wpinSet(C.phone, pin); C.pin = ''; toast('Wallet PIN set.', 'good'); return loadWallet(C.phone, pin); }).then(() => { renderWallet(); renderHeader(); }).catch(err => toast(err.message, 'bad', 6500));
+    return true;
+  }
+  if (a === 'w-lock') { wpinDel(C.phone); S.wallet = emptyWallet(C.phone, 'locked'); C.pin = ''; renderWallet(); renderHeader(); toast('Wallet locked on this phone.', 'info'); return true; }
   if (a === 'go-book') { navigate('book'); return true; }
   if (a === 'again') { const b = C.my.find(x => x.id === arg); if (b) { C.sel = new Set(b.items.map(i => i.id).filter(id => S.cfg.services.some(s => s.id === id))); C.time = null; C.date = nowIST().date; C.pref = b.pref || ''; C.step = 2; toast('Services added — pick a new time.', 'info'); navigate('book'); cLoadBusy(true).then(() => { if (UI.view === 'book') renderBook(); }); } return true; }
   if (a === 'cancel') {
@@ -255,8 +280,10 @@ let walT = null;
 function customerInput(e) {
   const t = e.target;
   if (t.id === 'f-name') { C.name = t.value; refreshBar(); }
-  else if (t.id === 'f-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; refreshBar(); clearTimeout(walT); if (validPhone(C.phone)) walT = setTimeout(cWallet, 250); else { S.wallet = { coins: 0, passUntil: null, phone: '' }; C.coins = 0; cRefreshLive(); } }
-  else if (t.id === 'w-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; if (validPhone(C.phone)) { lsSet('lr.phone', C.phone); loadWallet(C.phone).then(() => { if (UI.view === 'wallet') renderWallet(); renderHeader(); }); } }
+  else if (t.id === 'f-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; C.pin = ''; refreshBar(); clearTimeout(walT); if (validPhone(C.phone)) walT = setTimeout(cWallet, 250); else { S.wallet = emptyWallet('', 'none'); C.coins = 0; cRefreshLive(); } }
+  else if (t.id === 'f-wpin') { C.pin = t.value.replace(/\D/g, '').slice(0, 4); if (t.value !== C.pin) t.value = C.pin; refreshBar(); if (S.wallet.status === 'locked' && C.pin.length === 4 && !C.pinBusy) { C.pinBusy = true; const pin = C.pin; loadWallet(C.phone, pin).then(() => { C.pinBusy = false; C.pin = ''; C.coins = 0; cRefreshLive(); }); } }
+  else if (t.id === 'w-pin') { C.pin = t.value.replace(/\D/g, '').slice(0, 4); if (t.value !== C.pin) t.value = C.pin; }
+  else if (t.id === 'w-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; C.pin = ''; if (validPhone(C.phone)) { lsSet('lr.phone', C.phone); loadWallet(C.phone).then(() => { if (UI.view === 'wallet') renderWallet(); renderHeader(); }); } }
   else if (t.id === 'f-note') C.note = t.value;
   else if (t.id === 'coin-range') { C.coins = +t.value; const q = cQuote(); const s = $('#sum'); if (s) { const keep = $('#coin-range'); s.innerHTML = sumHTML(); const nr = $('#coin-range'); if (nr) nr.focus({ preventScroll: true }); } refreshBar(); }
 }
@@ -274,15 +301,18 @@ async function cRefreshConfig(force) {
 
 /* ---------- Wallet: coins + pass in one place ---------- */
 function renderWallet() {
-  const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, known = validPhone(C.phone) && w.phone === C.phone;
+  const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, known = walletOk(), st = validPhone(C.phone) && w.phone === C.phone ? w.status : 'none';
   const hist = (w.history || []).map(h => '<li><div><b>' + esc(h.label || 'Pass') + '</b><small>' + relDay(h.date) + (h.status !== 'done' ? ' · ' + (STATUS[h.status] || {}).label.toLowerCase() : '') + '</small></div><span class="' + (h.earned ? 'plus' : 'minus') + '">' +
     (h.earned ? '+' + h.earned : '') + (h.earned && h.used ? ' / ' : '') + (h.used ? '−' + h.used : '') + (h.pass && !h.earned && !h.used ? 'Pass' : '') + '</span></li>').join('');
   $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My <em>wallet</em></h1><p>Your coins and pass, all in one place.</p></section>' +
     (known ? '<div class="wallet big"><div class="w-main"><div class="w-ic">' + ic('coin', 30) + '</div><div><small>Coin balance</small><b>' + w.coins + '</b><span>= ' + inr(w.coins * r.coinValue) + ' off your next visit</span></div></div>' +
       '<div class="w-sub"><span class="tag">Lifetime earned ' + (w.earned || 0) + '</span>' + (w.passUntil ? '<span class="tag ok">' + ic('star', 14) + ' ' + esc(p.name) + ' · until ' + fmtUntil(w.passUntil) + '</span>' : '') + '</div></div>' :
-      '<section class="card"><div class="card-h"><h2>Find my wallet</h2></div><p class="hint">Enter the mobile number you book with.</p><div class="phone"><i>+91</i><input id="w-phone" inputmode="numeric" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div></section>') +
+      '<section class="card"><div class="card-h"><h2>' + (st === 'locked' ? 'Unlock my wallet' : st === 'claim' ? 'Set my wallet PIN' : 'Find my wallet') + '</h2></div><p class="hint">Your wallet is tied to your mobile number and a private 4-digit PIN.</p><div class="phone"><i>+91</i><input id="w-phone" inputmode="numeric" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div>' +
+      (st === 'new' ? '<p class="hint pin-note">' + ic('lock', 14) + ' No wallet yet for this number. It’s created with your first booking, locked with a PIN you choose.</p>' : '') +
+      (st === 'locked' || st === 'claim' ? '<label class="fld pin-f"><span>' + ic('lock', 14) + (st === 'claim' ? ' Choose a wallet PIN <em>(4 digits)</em>' : ' Wallet PIN') + '</span><input id="w-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="' + (st === 'claim' ? 'new-password' : 'current-password') + '" placeholder="• • • •" value="' + esc(C.pin) + '">' + (w.msg ? '<small class="bad-t">' + esc(w.msg) + '</small>' : '<small>' + (st === 'claim' ? 'You have past visits with this number. Set a PIN to unlock your coins.' : 'Forgot your PIN? Ask the salon to reset it.') + '</small>') + '</label><button class="btn btn-primary btn-block" data-act="' + (st === 'claim' ? 'w-create' : 'w-open') + '">' + (st === 'claim' ? 'Set PIN &amp; open wallet' : 'Open wallet') + '</button>' : '') + '</section>') +
     (known && !w.passUntil && p && p.on ? '<div class="passc"><div class="pi">' + ic('star', 22) + '</div><div class="pt"><b>Get the ' + esc(p.name) + '</b><small>' + p.pct + '% off every service for ' + p.days + ' days · ' + inr(p.price) + ', paid at the salon.</small></div><a class="btn btn-primary btn-sm" href="#/book">Add to booking</a></div>' : '') +
     '<section class="card"><div class="card-h"><h2>How coins work</h2></div><ol class="how"><li><b>Earn</b><span>' + r.earnPer100 + ' coins on every ₹100 you spend, added after your visit.</span></li><li><b>Use</b><span>1 coin = ₹' + r.coinValue + ' off. Cover up to ' + r.maxPct + '% of a bill, minimum ' + r.minRedeem + ' coins.</span></li><li><b>Save more</b><span>Bundles and the pass stack with coins.</span></li></ol></section>' +
     (known ? '<section class="card"><div class="card-h"><h2>Activity</h2></div>' + (hist ? '<ul class="hist">' + hist + '</ul>' : '<p class="muted pad">Coins from your visits will show up here.</p>') + '</section>' : '') +
+    (known ? '<div class="center"><button class="linkb" data-act="w-lock">' + ic('lock', 14) + ' Lock wallet on this phone</button></div>' : '') +
     '<div class="center pad"><a class="btn btn-primary btn-lg" href="#/book">' + ic('plus', 18) + ' Book &amp; earn coins</a></div></div>';
 }

@@ -32,7 +32,7 @@ function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */
 
 /* ---------- shared state ---------- */
 const S = {
-  wallet: { coins: 0, passUntil: null, phone: '' },   // coins + pass for the phone number on this device
+  wallet: { coins: 0, passUntil: null, phone: '', status: 'none' },   // coins + pass for the phone number on this device
   cfg: null,            // public config (customer) or full config (owner)
   net: 'ok',            // ok | down
   mine: (lsGet('lr.mine') || '').split(',').filter(Boolean),   // booking ids made on this device
@@ -44,6 +44,7 @@ async function api(path, opt) {
   opt = opt || {};
   const headers = { 'content-type': 'application/json' };
   if (opt.pin) headers['x-pin'] = opt.pin;
+  if (opt.wpin) headers['x-wpin'] = opt.wpin;
   /* Network blips and brief server hiccups are retried automatically (twice) before the person ever sees an error.
      Safe because bookings are idempotent on the server and everything else is a plain read or overwrite. */
   let res, data = {};
@@ -77,6 +78,7 @@ const ICONS = {
   sparkle: '<path d="M12 3.5l1.9 5.4 5.6 1.9-5.6 1.9L12 18.1l-1.9-5.4L4.5 10.8l5.6-1.9zM18.5 3v3M20 4.5h-3"/>', gem: '<path d="M7 4h10l4 5-9 11L3 9zM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/>', leaf: '<path d="M5 19c0-9 5.5-14 14-14 0 8.5-5 14-13.5 14M5 19l8-8"/>', brush: '<path d="M18 3.5 20.5 6l-8.2 8.2-2.5-2.5zM9.8 12.7c-2.3-.3-4 1.4-3.8 3.6.1 1.3-.4 2.2-1.5 3.2 2.6.5 6-.1 6.6-3.2.3-1.4-.2-2.8-1.3-3.6"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', chev: '<path d="m9 6 6 6-6 6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  lock: '<rect x="5" y="11" width="14" height="9.5" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/>',
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.6 3.7-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
@@ -119,9 +121,23 @@ function waDeclineText(b, salon) {
 
 /* ---------- wallet (coins + pass) ---------- */
 const validPhone = p => /^[6-9]\d{9}$/.test(p || '');
-async function loadWallet(phone) {
-  if (!validPhone(phone)) { S.wallet = { coins: 0, passUntil: null, phone: '' }; return S.wallet; }
-  try { const d = await api('/api/wallet?phone=' + phone); S.wallet = { coins: d.coins, passUntil: d.passUntil, phone, earned: d.earned || 0, history: d.history || [] }; } catch (e) { /* keep previous */ }
+/* A wallet is private to its phone number: it opens only with the 4-digit wallet PIN (remembered on this device once entered). */
+const wpins = () => { try { return JSON.parse(lsGet('lr.wpins') || '{}') || {}; } catch (e) { return {}; } };
+const wpinGet = ph => wpins()[ph] || '';
+const wpinSet = (ph, pin) => { const m = wpins(); m[ph] = pin; lsSet('lr.wpins', JSON.stringify(m)); };
+const wpinDel = ph => { const m = wpins(); delete m[ph]; lsSet('lr.wpins', JSON.stringify(m)); };
+const emptyWallet = (phone, status, msg) => ({ coins: 0, passUntil: null, phone: phone || '', status: status || 'none', earned: 0, history: [], msg: msg || '' });
+async function loadWallet(phone, pin) {
+  if (!validPhone(phone)) { S.wallet = emptyWallet('', 'none'); return S.wallet; }
+  const use = pin || wpinGet(phone);
+  try {
+    const d = await api('/api/wallet?phone=' + phone, { wpin: use });
+    S.wallet = d.status === 'ok' ? { coins: d.coins, passUntil: d.passUntil, phone, status: 'ok', earned: d.earned || 0, history: d.history || [], msg: '' } : emptyWallet(phone, d.status);
+    if (d.status === 'ok' && use) wpinSet(phone, use);
+  } catch (e) {
+    if (e.status === 401 || e.status === 429) { if (!pin) wpinDel(phone); S.wallet = emptyWallet(phone, 'locked', e.message); S.wallet.bad = true; }
+    /* any other error (offline): keep what we had */
+  }
   return S.wallet;
 }
 const fmtUntil = d => d ? dNum(d) + ' ' + mName(d) + ' ' + d.slice(0, 4) : '';

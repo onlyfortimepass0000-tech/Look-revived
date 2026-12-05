@@ -267,7 +267,7 @@ function settingsHTML() {
     '<button class="btn btn-ghost btn-sm" data-act="o-add-svc">' + ic('plus', 16) + ' Add service</button></details>' +
     '</div><div class="savebar' + (O.dirty ? ' show' : '') + '" id="savebar"><span>Unsaved changes</span><button class="btn btn-ghost btn-sm" data-act="o-discard">Discard</button><button class="btn btn-primary" data-act="o-save">' + (O.saving ? 'Saving…' : 'Save changes') + '</button></div>' +
     '<div class="center pad"><button class="btn btn-ghost btn-sm" data-act="o-csv">' + ic('download', 16) + ' Download all bookings (backup CSV)</button></div>' +
-    '<div class="center pad"><button class="btn btn-ghost btn-sm' + (O.wipeArm ? ' danger' : '') + '" data-act="o-wipe">' + (O.wipeArm ? 'Tap again — delete ALL bookings & coins' : 'Clear all bookings (start fresh)') + '</button></div>' +
+    '<section class="card danger-zone"><div class="card-h"><h2>Danger zone</h2></div><p class="muted">Clears every booking, customer record, coin and pass from the live app. A safety copy stays in the database, but it can’t be restored from here. You’ll be asked twice before anything happens.</p><button class="btn btn-ghost btn-sm danger" data-act="o-wipe">' + ic('x', 14) + ' Clear all data…</button></section>' +
     '<div class="center pad"><button class="linkb" data-act="o-logout">Sign out</button></div>';
 }
 const GS_SCRIPT = `function doPost(e) {
@@ -302,6 +302,15 @@ function modalHTML() {
       '<label class="fld"><span>Stylist</span><select id="a-staff" data-act="o-a-staff"><option value="">Any</option>' + cfg.staff.map(s => '<option value="' + esc(s.id) + '"' + (s.id === a.staff ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></label>' +
       (a.err ? '<div class="alert bad">' + esc(a.err) + '</div>' : '') +
       '<div class="m-act"><button class="btn btn-ghost" data-act="o-close">Cancel</button><button class="btn btn-primary" data-act="o-a-save">Add booking</button></div></div></div>'; }
+  if (m.type === 'wipe') {
+    const one = m.step === 1;
+    return '<div class="modal-bg" data-act="o-close"><div class="modal danger-m" role="alertdialog" aria-label="Delete all data" data-stop="1"><div class="dm-ic">' + ic('x', 26) + '</div>' +
+      (one ? '<h2>Delete ALL data?</h2><p class="muted">This will remove <b>every booking, customer record, coin balance and pass</b> from the live app. Your customers will start from zero.</p><p class="muted">Only do this to reset after testing — never on a working salon day.</p>' +
+        '<div class="m-act stack"><button class="btn btn-primary btn-block" data-act="o-close">No, keep my data</button><button class="btn btn-ghost btn-block danger" data-act="o-wipe2">Yes, I want to delete everything</button></div>' :
+        '<h2>Final confirmation</h2><p class="muted">This cannot be undone from the app. To continue, type <b>DELETE</b> and enter your owner PIN.</p>' +
+        '<label class="fld"><span>Type DELETE</span><input id="wipe-t" autocomplete="off" autocapitalize="characters" placeholder="DELETE"></label><label class="fld"><span>Owner PIN</span><input id="wipe-p" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="• • • •"></label>' +
+        '<div class="m-act stack"><button class="btn btn-primary btn-block" data-act="o-close">Cancel — keep my data</button><button class="btn btn-ghost btn-block danger" id="wipe-go" data-act="o-wipe-go" disabled>Delete everything</button></div>') + '</div></div>';
+  }
   return '';
 }
 function addSlots(date, mins, staff) {
@@ -380,12 +389,19 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-add-bundle') { const d = oDraft(), on = d.services.filter(x => x.on).slice(0, 2).map(x => x.id); d.bundles.push({ id: 'b' + Date.now().toString(36), name: 'New bundle', items: on, price: 0, on: true }); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-rm-bundle') { oDraft().bundles.splice(+arg, 1); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-b-item') { const p = arg.split('|'), b = oDraft().bundles[+p[0]]; if (b) { const k = b.items.indexOf(p[1]); k >= 0 ? b.items.splice(k, 1) : b.items.push(p[1]); O.dirty = true; const open = $$('.b-pick').map(x => x.open); renderOwner(); $$('.b-pick').forEach((x, i) => { x.open = !!open[i]; }); } return true; }
-  if (a === 'o-wipe') {
-    if (!O.wipeArm) { O.wipeArm = true; renderOwner(); setTimeout(() => { if (O.wipeArm) { O.wipeArm = false; if (UI.view === 'owner' && O.tab === 'settings') renderOwner(); } }, 4000); return true; }
-    O.wipeArm = false;
-    if (String(window.prompt('This clears every booking, customer record and pass from the live app (a safety copy is kept in the database).\n\nType DELETE to confirm.') || '').trim() !== 'DELETE') { renderOwner(); return true; }
-    try { await api('/api/owner/reset', { pin: O.pin, body: { confirm: 'DELETE' } }); O.live = new Map(); O.seen = new Set(); O.since = 0; oUpdatePending(); toast('All bookings cleared.', 'good'); } catch (e) { toast(e.message, 'bad', 5000); }
+  if (a === 'o-wipe') { if (O.sample) { toast('This is sample data — nothing to clear.', 'info'); return true; } O.modal = { type: 'wipe', step: 1 }; renderOwner(); return true; }
+  if (a === 'o-wipe2') { O.modal = { type: 'wipe', step: 2 }; renderOwner(); const t = $('#wipe-t'); if (t) t.focus({ preventScroll: true }); return true; }
+  if (a === 'o-wipe-go') {
+    const ok = (($('#wipe-t') || {}).value || '').trim() === 'DELETE' && (($('#wipe-p') || {}).value || '') === O.pin; if (!ok) { toast('Type DELETE and your owner PIN to continue.', 'bad'); return true; }
+    try { await api('/api/owner/reset', { pin: O.pin, body: { confirm: 'DELETE' } }); O.live = new Map(); O.seen = new Set(); O.since = 0; oUpdatePending(); O.modal = null; toast('All data cleared.', 'good'); } catch (e) { toast(e.message, 'bad', 5000); }
     renderOwner(); return true;
+  }
+  if (a === 'o-cx-pin') {
+    const c = oCustomers().find(x => x.phone === arg); if (!c) return true; if (O.sample) { toast('Not available in the sample view.', 'info'); return true; }
+    const pin = String(window.prompt('Set a new 4-digit wallet PIN for ' + c.name + ' (' + c.phone + ').\nTell them the PIN in person — they can use it to open their wallet.') || '').trim();
+    if (!pin) return true; if (!/^\d{4}$/.test(pin)) { toast('The PIN must be exactly 4 digits.', 'bad'); return true; }
+    try { await api('/api/owner/pin-reset', { pin: O.pin, body: { phone: c.phone, pin } }); toast('Wallet PIN reset for ' + c.name + '.', 'good'); } catch (e) { toast(e.message, 'bad', 5000); }
+    return true;
   }
   if (a === 'o-discard') { O.draft = null; O.dirty = false; renderOwner(); return true; }
   if (a === 'o-save') {
@@ -426,6 +442,7 @@ function ownerInput(e) {
     const v = t.hasAttribute('data-num') ? (t.value === '' ? 0 : +t.value) : t.value; setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
   }
   if (t.id === 'm-amt' || t.id === 'm-disp') { t.value = t.value.replace(/\D/g, ''); const n = $('#m-net'); if (n) n.innerHTML = modalNet(+($('#m-amt') || {}).value || 0, +($('#m-disp') || {}).value || 0); }
+  if (t.id === 'wipe-t' || t.id === 'wipe-p') { if (t.id === 'wipe-p') t.value = t.value.replace(/\D/g, '').slice(0, 4); const go = $('#wipe-go'); if (go) go.disabled = !((($('#wipe-t') || {}).value || '').trim() === 'DELETE' && (($('#wipe-p') || {}).value || '') === O.pin); return; }
   if (t.id === 'cx-q') { O.cx.q = t.value; const l = $('#cx-list'); if (l) l.innerHTML = cxListHTML(); return; }
   if (t.id === 'pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
   if (t.id === 'a-name' && O.add) O.add.name = t.value; if (t.id === 'a-phone' && O.add) { t.value = t.value.replace(/\D/g, '').slice(0, 10); O.add.phone = t.value; }
@@ -449,7 +466,7 @@ function cxRow(c) {
       (c.favSvc.length ? '<p class="cx-f"><small>Loves</small> ' + esc(c.favSvc.join(' · ')) + (c.favStaff ? ' <small>· with</small> ' + esc(c.favStaff) : '') + '</p>' : '') +
       (c.noshow || c.cancelled ? '<p class="cx-f"><small>' + (c.noshow ? c.noshow + ' no-show' + (c.noshow > 1 ? 's' : '') : '') + (c.noshow && c.cancelled ? ' · ' : '') + (c.cancelled ? c.cancelled + ' cancelled' : '') + '</small></p>' : '') +
       '<div class="cx-hist">' + c.hist.slice().reverse().slice(0, 6).map(b => '<div><span>' + relDay(b.date) + '</span><em>' + esc(itemsText(b)) + '</em>' + chip(b.status) + '<b>' + (b.status === 'done' ? inr(b.collected) : inr(b.total)) + '</b></div>').join('') + (c.hist.length > 6 ? '<small class="muted">+ ' + (c.hist.length - 6) + ' earlier</small>' : '') + '</div>' +
-      '<div class="sch-a"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(c.phone, cxMiss(c))) + '">' + ic('wa', 14) + ' WhatsApp</a><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(c.phone) + '">' + ic('phone', 14) + ' Call</a></div></div>' : '') + '</article>';
+      '<div class="sch-a"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(c.phone, cxMiss(c))) + '">' + ic('wa', 14) + ' WhatsApp</a><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(c.phone) + '">' + ic('phone', 14) + ' Call</a><button class="btn btn-ghost btn-sm" data-act="o-cx-pin" data-arg="' + esc(c.phone) + '">' + ic('lock', 14) + ' Reset wallet PIN</button></div></div>' : '') + '</article>';
 }
 function cxListHTML() {
   const l = cxFiltered(oCustomers());
