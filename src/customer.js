@@ -135,7 +135,7 @@ function stepBody() {
 function renderBook() {
   if (!S.cfg) { $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>'; return; }
   if (!C.date) C.date = nowIST().date;
-  $('#view').innerHTML = '<div class="shell c-shell">' + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
+  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your visit</h1><p>Pick services, choose a time — confirmed by the salon in minutes.</p></section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
 }
 function barHTML() {
   const q = cQuote(), v = cValid(C.step), last = C.step === 4;
@@ -162,15 +162,18 @@ function myCard(b, hero) {
   const msg = b.status === 'new' ? 'The salon has your request and will confirm shortly. This page updates by itself.' : b.status === 'confirmed' ? (b.staffName ? 'You’re booked with ' + esc(b.staffName) + '. Pay at the salon.' : 'You’re all set. Pay at the salon.') :
     b.status === 'declined' ? 'Sorry, the salon couldn’t take this time. Please book another slot.' : b.status === 'done' && b.earned ? 'You earned ' + b.earned + ' coins from this visit 🎉' : '';
   return '<article class="bk' + (hero ? ' hero-bk' : '') + (past ? ' past' : '') + '"><div class="bk-top"><div><b class="bk-when">' + relDay(b.date) + ' · ' + fmtTime(b.start) + '</b><small>' + longDay(b.date) + ' · ' + dur(b.dur) + '</small></div>' + chip(b.status) + '</div>' +
-    '<p class="bk-items">' + esc(itemsText(b)) + '</p>' + (hero || b.status === 'new' || b.status === 'confirmed' ? tracker(b) : '') + (msg ? '<p class="bk-msg">' + msg + '</p>' : '') + savedLine(b) +
+    '<p class="bk-items">' + esc(itemsText(b)) + '</p>' + (hero || b.status === 'new' || b.status === 'confirmed' ? tracker(b) : '') + (['new', 'confirmed'].includes(b.status) && coinsToEarn(b) ? '<div class="earn-b"><span class="eb-ic">' + ic('coin', 22) + '</span><div><b>+' + coinsToEarn(b) + ' coins</b><small>you’ll earn when this visit is complete</small></div></div>' : '') + (msg ? '<p class="bk-msg">' + msg + '</p>' : '') + savedLine(b) +
     '<div class="bk-foot"><span>Total <b>' + inr(b.total) + '</b> <em>· ' + (b.status === 'done' ? 'paid at salon' : 'pay at salon') + '</em></span><span class="bk-id">' + esc(b.id) + '</span></div>' +
     '<div class="bk-act">' + (canCancel ? '<button class="btn btn-ghost btn-sm' + (C.cancelArm === b.id ? ' danger' : '') + '" data-act="cancel" data-arg="' + esc(b.id) + '">' + (C.cancelArm === b.id ? 'Tap again to cancel' : 'Cancel') + '</button>' : '') +
     '<button class="btn btn-ghost btn-sm" data-act="again" data-arg="' + esc(b.id) + '">' + ic('repeat', 14) + ' Book again</button></div></article>';
 }
 function walletCardHTML() {
-  const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, hasPhone = validPhone(C.phone) && w.phone === C.phone;
-  return '<div class="wallet"><div class="w-main"><div class="w-ic">' + ic('coin', 28) + '</div><div><small>Your coins</small><b>' + (hasPhone ? w.coins : '—') + '</b><span>' + (hasPhone ? '= ₹' + w.coins * r.coinValue + ' off your next visit' : 'Book once to start earning') + '</span></div></div>' +
-    '<div class="w-sub">' + (w.passUntil ? '<span class="tag ok">' + ic('star', 14) + ' ' + esc(p.name) + ' active · until ' + fmtUntil(w.passUntil) + '</span>' : p && p.on ? '<span class="tag">' + ic('star', 14) + ' Get the ' + esc(p.name) + ': ' + p.pct + '% off for ' + p.days + ' days</span>' : '') + '<span class="tag">Earn ' + r.earnPer100 + ' coins per ₹100</span></div></div>';
+  const w = S.wallet, r = S.cfg.rewards, hasPhone = validPhone(C.phone) && w.phone === C.phone;
+  return '<a class="wal-mini" href="#/wallet"><span class="wm-ic">' + ic('coin', 18) + '</span><span class="wm-t">' + (hasPhone ? '<b>' + w.coins + ' coins</b> in your wallet · worth ' + inr(w.coins * r.coinValue) : 'Your coin wallet') + '</span><span class="wm-go">View ' + ic('chev', 14) + '</span></a>';
+}
+function coinsToEarn(b) {
+  const r = S.cfg.rewards, p = S.cfg.pass || {}, base = (b.total || 0) - (b.pass_buy ? (p.price || 0) : 0);
+  return r && r.on !== false ? Math.max(0, Math.floor(base / 100) * (r.earnPer100 || 0)) : 0;
 }
 function renderMy() {
   const mine = C.my.slice().sort((a, b) => (a.date + String(1000 + a.start)) < (b.date + String(1000 + b.start)) ? -1 : 1);
