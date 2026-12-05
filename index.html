@@ -442,6 +442,25 @@ h1 { font-size: 30px; letter-spacing: -.02em; }
 .bk-when { font-size: 17.5px; white-space: nowrap; } .wal-mini { margin-bottom: 14px; }
 .chart .gt, .chart .xt { font-size: 16px; }
 
+/* disposables */
+.srow { grid-template-columns: minmax(0, 2fr) 80px 66px 92px 92px 76px; }
+.mini.disp span { white-space: nowrap; }
+.net-n b { color: var(--ink); }
+.sub-t { font: 800 12px var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); margin: 16px 0 4px; }
+@media (max-width: 640px) { .srow { grid-template-columns: 1fr 1fr 1fr; } }
+
+/* header: logo never gets squeezed by the tabs */
+.brand { flex: none; } .mono { flex: none; }
+.hdr-in { gap: 8px; }
+@media (max-width: 480px) {
+  .hdr-in { padding: 10px 12px; gap: 8px; }
+  .tabs { gap: 0; margin-left: 0; min-width: 0; }
+  .tabs a { position: relative; padding: 8px 9px; }
+  .tabs em { position: absolute; top: 0; right: -2px; font-size: 10px; line-height: 15px; padding: 0 5px; min-width: 16px; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
+  .hdr-r { gap: 5px; } .hdr-r .ib { width: 34px; height: 34px; } .hdr-r .btn { padding: 6px 11px; min-height: 34px; }
+}
+@media (max-width: 350px) { .hdr-in { padding: 10px 8px; gap: 5px; } .tabs a { padding: 8px 6px; font-size: 12.5px; } .hdr-r .btn { padding: 6px 8px; } }
+
 </style>
 </head>
 <body>
@@ -539,6 +558,11 @@ function quote(cfg, ids, o) {
   const total = afterP - coins * cv + passPrice;
   return { list, mins, subtotal, bundleDisc, applied, passDisc, maxCoins, coins, coinDisc: coins * cv, passBuy, passPrice, total, earn: Math.floor((total - passPrice) / 100) * (r.earnPer100 || 0) };
 }
+
+/* ---------- disposables: supplies used per service (gloves, wax strips, towels…). Owner-editable. ---------- */
+function dispDefault(price) { return Math.round((price || 0) * 0.075 / 5) * 5; }   // ≈7.5% of price until the owner sets a value
+function dispOf(s) { return s && s.disp != null && s.disp !== '' && Number.isFinite(+s.disp) ? Math.max(0, Math.round(+s.disp)) : dispDefault(s ? s.price : 0); }
+function bookingDisp(cfg, items) { const by = {}; (cfg.services || []).forEach(s => { by[s.id] = s; }); return (items || []).reduce((a, i) => a + dispOf(by[i.id] || { price: i.price }), 0); }
 
 /* =====================================================================
    CORE · helpers, shared state, API client
@@ -1066,7 +1090,7 @@ function reqCard(b) {
 function schRow(b) {
   const done = b.status === 'done', conf = b.status === 'confirmed';
   return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
-    '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
+    '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
     '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf || done ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
     '<a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div></div></article>';
@@ -1099,8 +1123,8 @@ function calHTML() {
 function monthData() {
   const t = nowIST().date, m = ym(t), all = oAll().filter(b => ym(b.date) === m), done = all.filter(b => b.status === 'done');
   const day = dNum(t), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
-  const rev = done.reduce((a, b) => a + b.collected, 0);
-  return { t, m, all, done, rev, day, dim, pace: day ? rev / day * dim : 0 };
+  const rev = done.reduce((a, b) => a + b.collected, 0), disp = done.reduce((a, b) => a + (b.disp || 0), 0), net = rev - disp;
+  return { t, m, all, done, rev, disp, net, day, dim, pace: day ? rev / day * dim : 0 };
 }
 function barChart(vals, fmt) {
   const W = 640, H = 200, pl = 54, pr = 6, pt = 14, pb = 26, max = Math.max.apply(null, vals.map(v => v.v).concat([1])), step = niceStep(max);
@@ -1118,6 +1142,8 @@ function insightsHTML() {
   const days = Array.from({ length: 14 }, (_, i) => addDays(t, i - 13));
   const rev = d => oAll().filter(b => b.date === d && b.status === 'done').reduce((a, b) => a + b.collected, 0);
   const vals = days.map(d => ({ v: rev(d), label: longDay(d), tick: dNum(d) + '', hi: d === t }));
+  const dsp = d => oAll().filter(b => b.date === d && b.status === 'done').reduce((a, b) => a + (b.disp || 0), 0);
+  const dvals = days.map(d => ({ v: dsp(d), label: longDay(d), tick: dNum(d) + '', hi: d === t }));
   const has = md.done.length > 0 || vals.some(v => v.v);
   const pct = target ? Math.min(100, Math.round(md.rev / target * 100)) : 0, ppct = target ? Math.min(100, Math.round(md.pace / target * 100)) : 0;
   const need = target && md.day < md.dim ? Math.max(0, Math.round((target - md.rev) / (md.dim - md.day))) : 0;
@@ -1126,18 +1152,20 @@ function insightsHTML() {
   const top = Object.entries(svc).sort((a, b) => b[1] - a[1]).slice(0, 5), topMax = top.length ? top[0][1] : 1;
   const hrs = {}; last30.filter(b => ['confirmed', 'done'].includes(b.status)).forEach(b => { const h = Math.floor(b.start / 60); hrs[h] = (hrs[h] || 0) + 1; });
   const hMax = Math.max.apply(null, Object.values(hrs).concat([1]));
-  const staff = cfg.staff.map(s => { const mine = md.done.filter(b => b.staff === s.id), r = mine.reduce((a, b) => a + b.collected, 0); const pace = md.day ? r / md.day * md.dim : 0; return { s, n: mine.length, r, pace, p: s.target ? Math.min(100, Math.round(r / s.target * 100)) : 0, pp: s.target ? Math.min(100, Math.round(pace / s.target * 100)) : 0 }; });
+  const staff = cfg.staff.map(s => { const mine = md.done.filter(b => b.staff === s.id), r = mine.reduce((a, b) => a + b.collected - (b.disp || 0), 0); const pace = md.day ? r / md.day * md.dim : 0; return { s, n: mine.length, r, pace, p: s.target ? Math.min(100, Math.round(r / s.target * 100)) : 0, pp: s.target ? Math.min(100, Math.round(pace / s.target * 100)) : 0 }; });
   const noData = '<div class="empty sm"><div class="empty-ic">' + ic('chart', 24) + '</div><b>No completed bookings yet</b><p>Charts fill in as you mark bookings “Done”. Use <b>Sample view</b> to preview.</p></div>';
   return '<div class="ins-grid">' +
     '<section class="card span2"><div class="card-h"><h2>This month</h2><small>' + mName(t) + ' ' + t.slice(0, 4) + '</small></div>' +
     '<div class="big"><b>' + inr(md.rev) + '</b><span>collected so far' + (target ? ' of ' + inr(target) + ' target' : '') + '</span></div>' +
     (target ? '<div class="meter" role="img" aria-label="' + pct + '% of target"><i style="width:' + pct + '%"></i><u style="left:' + ppct + '%" title="On pace for ' + inr(md.pace) + '"></u></div>' +
       '<p class="meter-n">' + (md.rev ? 'On pace for <b>' + inr(md.pace) + '</b> by month end — ' + (md.pace >= target ? '<span class="good-t">on track ✓</span>' : 'about <b>' + inr(need) + '/day</b> needed to hit target') : 'Set your monthly target in Settings. Progress starts once you complete bookings.') + '</p>' : '<p class="meter-n">Set a monthly target in Settings to track progress.</p>') +
-    '<div class="mini3"><div><small>Bookings done</small><b>' + md.done.length + '</b></div><div><small>Average bill</small><b>' + (md.done.length ? inr(md.rev / md.done.length) : '—') + '</b></div><div><small>No-shows</small><b>' + md.all.filter(b => b.status === 'noshow').length + '</b></div></div></section>' +
+    (md.done.length ? '<p class="meter-n net-n">Disposables <b>−' + inr(md.disp) + '</b> · net after supplies <b>' + inr(md.net) + '</b></p>' : '') + '<div class="mini3"><div><small>Bookings done</small><b>' + md.done.length + '</b></div><div><small>Average bill</small><b>' + (md.done.length ? inr(md.rev / md.done.length) : '—') + '</b></div><div><small>No-shows</small><b>' + md.all.filter(b => b.status === 'noshow').length + '</b></div></div></section>' +
     '<section class="card span2"><div class="card-h"><h2>Revenue · last 14 days</h2></div>' + (has ? barChart(vals, short) : noData) + '</section>' +
+    '<section class="card span2"><div class="card-h"><h2>Disposable costs</h2><small>supplies used on completed work</small></div><div class="mini3"><div><small>This month</small><b>' + inr(md.disp) + '</b></div><div><small>% of revenue</small><b>' + (md.rev ? (md.disp / md.rev * 100).toFixed(1) + '%' : '—') + '</b></div><div><small>Per booking</small><b>' + (md.done.length ? inr(Math.round(md.disp / md.done.length)) : '—') + '</b></div></div>' +
+      (md.disp ? '<p class="sub-t">Last 14 days</p>' + barChart(dvals, short) : '<p class="muted pad">Appears once you complete a booking. Supplies per service are set in Settings → Services &amp; prices.</p>') + '</section>' +
     '<section class="card"><div class="card-h"><h2>Top services</h2><small>last 30 days</small></div>' + (top.length ? top.map(x => '<div class="hb"><span>' + esc(x[0]) + '</span><div><i style="width:' + Math.round(x[1] / topMax * 100) + '%"></i></div><b>' + x[1] + '</b></div>').join('') : '<p class="muted pad">Appears after your first completed booking.</p>') + '</section>' +
     '<section class="card"><div class="card-h"><h2>Busiest hours</h2><small>last 30 days</small></div>' + (Object.keys(hrs).length ? '<div class="hours">' + Array.from({ length: Math.ceil((cfg.salon.close - cfg.salon.open) / 60) }, (_, i) => Math.floor(cfg.salon.open / 60) + i).map(h => '<div title="' + fmtTime(h * 60) + ': ' + (hrs[h] || 0) + ' bookings"><i style="height:' + Math.round((hrs[h] || 0) / hMax * 100) + '%"></i><small>' + ((h % 12) || 12) + '</small></div>').join('') + '</div>' : '<p class="muted pad">Shows when you get busy once bookings come in.</p>') + '</section>' +
-    '<section class="card span2"><div class="card-h"><h2>Team vs monthly target</h2><small>marker = on pace for month end</small></div>' + staff.map(x => '<div class="tm"><div class="tm-n"><b>' + esc(x.s.name) + '</b><small>' + x.n + ' services · ' + inr(x.r) + (x.s.target ? ' of ' + inr(x.s.target) : '') + '</small></div><div class="meter sm"><i style="width:' + x.p + '%"></i>' + (x.s.target && x.r ? '<u style="left:' + x.pp + '%" title="On pace for ' + inr(x.pace) + '"></u>' : '') + '</div><span class="tm-p">' + (x.s.target ? x.p + '%' : '—') + '</span></div>').join('') + '</section>' +
+    '<section class="card span2"><div class="card-h"><h2>Team vs monthly target</h2><small>after disposables · tick = on pace for month end</small></div>' + staff.map(x => '<div class="tm"><div class="tm-n"><b>' + esc(x.s.name) + '</b><small>' + x.n + ' services · ' + inr(x.r) + ' net' + (x.s.target ? ' of ' + inr(x.s.target) : '') + '</small></div><div class="meter sm"><i style="width:' + x.p + '%"></i>' + (x.s.target && x.r ? '<u style="left:' + x.pp + '%" title="On pace for ' + inr(x.pace) + '"></u>' : '') + '</div><span class="tm-p">' + (x.s.target ? x.p + '%' : '—') + '</span></div>').join('') + '</section>' +
     '</div>' + (O.sample ? '' : '<div class="center pad"><button class="btn btn-ghost" data-act="o-csv">' + ic('download', 16) + ' Export all bookings (CSV)</button></div>');
 }
 
@@ -1181,6 +1209,7 @@ function settingsHTML() {
       return head + '<div class="srow' + (s.on ? '' : ' off') + '"><input class="sn" aria-label="Service name" data-set="services.' + i + '.name" value="' + esc(s.name) + '" maxlength="48">' +
         '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="services.' + i + '.price" data-num="1" value="' + s.price + '"></label>' +
         '<label class="mini"><span>min</span><input inputmode="numeric" data-set="services.' + i + '.mins" data-num="1" value="' + s.mins + '"></label>' +
+        '<label class="mini disp" title="Disposables used per service"><span>supplies ₹</span><input inputmode="numeric" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s) + '"></label>' +
         '<select aria-label="For" data-set="services.' + i + '.g"><option value="w"' + (s.g === 'w' ? ' selected' : '') + '>Women</option><option value="m"' + (s.g === 'm' ? ' selected' : '') + '>Men</option><option value="u"' + (s.g === 'u' ? ' selected' : '') + '>Both</option></select>' +
         '<label class="sw"><input type="checkbox" data-set="services.' + i + '.on" data-bool="1"' + (s.on ? ' checked' : '') + '><i></i><span>' + (s.on ? 'On' : 'Off') + '</span></label></div>'; }).join('') +
     '<button class="btn btn-ghost btn-sm" data-act="o-add-svc">' + ic('plus', 16) + ' Add service</button></details>' +
@@ -1195,7 +1224,7 @@ function modalHTML() {
   const m = O.modal; if (!m) return '';
   if (m.type === 'collect') { const b = O.sample ? O.sdata.map.get(m.id) : O.live.get(m.id); if (!b) return '';
     return '<div class="modal-bg" data-act="o-close"><div class="modal" role="dialog" aria-label="Collect payment" data-stop="1"><h2>Collect ' + esc(b.name.split(' ')[0]) + '’s payment</h2><p class="muted">Record what the customer paid at the salon. No payment is taken through this app.</p>' +
-      '<label class="fld"><span>Amount collected (₹)</span><input id="m-amt" inputmode="numeric" value="' + b.total + '"></label><div class="fld"><span>Paid by</span><div class="chips">' + ['cash', 'upi', 'card'].map(x => '<button class="chip-b' + (m.method === x ? ' on' : '') + '" data-act="o-method" data-arg="' + x + '">' + x.toUpperCase() + '</button>').join('') + '</div></div>' +
+      '<label class="fld"><span>Amount collected (₹)</span><input id="m-amt" inputmode="numeric" value="' + b.total + '"></label><label class="fld"><span>Disposables used (₹)</span><input id="m-disp" inputmode="numeric" value="' + bookingDisp(oCfg(), b.items) + '"></label><p class="hint" id="m-net">' + modalNet(b.total, bookingDisp(oCfg(), b.items)) + '</p><div class="fld"><span>Paid by</span><div class="chips">' + ['cash', 'upi', 'card'].map(x => '<button class="chip-b' + (m.method === x ? ' on' : '') + '" data-act="o-method" data-arg="' + x + '">' + x.toUpperCase() + '</button>').join('') + '</div></div>' +
       '<div class="m-act"><button class="btn btn-ghost" data-act="o-close">Cancel</button><button class="btn btn-primary" data-act="o-done" data-arg="' + esc(b.id) + '">Mark done</button></div></div></div>'; }
   if (m.type === 'add') { const a = O.add, t = nowIST().date, cfg = oCfg(), days = Array.from({ length: 8 }, (_, i) => addDays(t, i));
     const picked = cfg.services.filter(s => a.sel.has(s.id)), mins = picked.reduce((x, s) => x + s.mins, 0), total = picked.reduce((x, s) => x + s.price, 0), slots = addSlots(a.date, mins || 30, a.staff);
@@ -1218,11 +1247,12 @@ function addSlots(date, mins, staff) {
   }
   return out;
 }
+function modalNet(amt, disp) { return 'Supplies for this visit are taken off — stylist revenue counted: <b>' + inr(Math.max(0, amt - Math.min(amt, disp))) + '</b>'; }
 function oRefreshModal() { const host = $('#modal-host'); if (host) host.innerHTML = modalHTML(); else renderOwner(); }
 
 /* ---------- actions ---------- */
 async function oStatus(id, status, extra) {
-  if (O.sample) { const b = O.sdata.map.get(id); if (!b) return null; Object.assign(b, { status, updated: Date.now() }, extra || {}); if (status === 'done' && b.collected == null) b.collected = b.total; if (status === 'confirmed' && !b.staff) b.staff = (extra && extra.staff) || b.pref || null; return b; }
+  if (O.sample) { const b = O.sdata.map.get(id); if (!b) return null; Object.assign(b, { status, updated: Date.now() }, extra || {}); if (status === 'done' && b.collected == null) b.collected = b.total; if (status === 'done' && b.disp == null) b.disp = bookingDisp(O.sdata.cfg, b.items); if (status === 'confirmed' && !b.staff) b.staff = (extra && extra.staff) || b.pref || null; return b; }
   const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status }, extra || {}) });
   O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; return d.booking;
 }
@@ -1249,8 +1279,8 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-collect') { O.modal = { type: 'collect', id: arg, method: 'cash' }; renderOwner(); return true; }
   if (a === 'o-method') { O.modal.method = arg; oRefreshModal(); return true; }
   if (a === 'o-done') {
-    const amt = Math.round(+(($('#m-amt') || {}).value) || 0);
-    try { await oStatus(arg, 'done', { collected: amt, method: O.modal.method }); O.modal = null; toast('Done — ' + inr(amt) + ' recorded', 'good'); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); }
+    const amt = Math.round(+(($('#m-amt') || {}).value) || 0), dsp = Math.min(amt, Math.round(+(($('#m-disp') || {}).value) || 0));
+    try { await oStatus(arg, 'done', { collected: amt, disp: dsp, method: O.modal.method }); O.modal = null; toast('Done — ' + inr(amt) + ' recorded', 'good'); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); }
     return true;
   }
   if (a === 'o-noshow') { try { await oStatus(arg, 'noshow'); toast('Marked as no-show', 'info'); renderOwner(); } catch (e) { toast(e.message, 'bad'); } return true; }
@@ -1268,7 +1298,7 @@ async function ownerAct(a, arg, el) {
   /* settings */
   if (a === 'o-add-staff') { oDraft().staff.push({ id: 's' + Date.now().toString(36), name: 'New stylist', target: 100000 }); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-rm-staff') { const d = oDraft(); if (d.staff.length > 1) { d.staff.splice(+arg, 1); O.dirty = true; renderOwner(); } else toast('Keep at least one stylist.', 'info'); return true; }
-  if (a === 'o-add-svc') { oDraft().services.push({ id: 'x' + Date.now().toString(36), name: 'New service', cat: 'hair', g: 'u', mins: 30, price: 500, on: true }); O.dirty = true; renderOwner(); const rows = $$('.srow .sn'); if (rows.length) { const last = rows[rows.length - 1]; last.focus(); last.select(); } return true; }
+  if (a === 'o-add-svc') { oDraft().services.push({ id: 'x' + Date.now().toString(36), name: 'New service', cat: 'hair', g: 'u', mins: 30, price: 500, disp: 40, on: true }); O.dirty = true; renderOwner(); const rows = $$('.srow .sn'); if (rows.length) { const last = rows[rows.length - 1]; last.focus(); last.select(); } return true; }
   if (a === 'o-add-bundle') { const d = oDraft(), on = d.services.filter(x => x.on).slice(0, 2).map(x => x.id); d.bundles.push({ id: 'b' + Date.now().toString(36), name: 'New bundle', items: on, price: 0, on: true }); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-rm-bundle') { oDraft().bundles.splice(+arg, 1); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-b-item') { const p = arg.split('|'), b = oDraft().bundles[+p[0]]; if (b) { const k = b.items.indexOf(p[1]); k >= 0 ? b.items.splice(k, 1) : b.items.push(p[1]); O.dirty = true; const open = $$('.b-pick').map(x => x.open); renderOwner(); $$('.b-pick').forEach((x, i) => { x.open = !!open[i]; }); } return true; }
@@ -1315,11 +1345,12 @@ function ownerInput(e) {
     if (t.getAttribute('data-set') === 'salon.pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
     const v = t.hasAttribute('data-num') ? (t.value === '' ? 0 : +t.value) : t.value; setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
   }
+  if (t.id === 'm-amt' || t.id === 'm-disp') { t.value = t.value.replace(/\D/g, ''); const n = $('#m-net'); if (n) n.innerHTML = modalNet(+($('#m-amt') || {}).value || 0, +($('#m-disp') || {}).value || 0); }
   if (t.id === 'pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
   if (t.id === 'a-name' && O.add) O.add.name = t.value; if (t.id === 'a-phone' && O.add) { t.value = t.value.replace(/\D/g, '').slice(0, 10); O.add.phone = t.value; }
 }
 function oCsv() {
-  const rows = [['ID', 'Date', 'Time', 'Name', 'Phone', 'Services', 'Stylist', 'Status', 'Total', 'Collected', 'Paid by']].concat(oAll().sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1).map(b => [b.id, b.date, fmtTime(b.start), b.name, b.phone, itemsText(b), oStaff(b.staff), b.status, b.total, b.collected || 0, b.method || '']));
+  const rows = [['ID', 'Date', 'Time', 'Name', 'Phone', 'Services', 'Stylist', 'Status', 'Total', 'Collected', 'Disposables', 'Net', 'Paid by']].concat(oAll().sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1).map(b => [b.id, b.date, fmtTime(b.start), b.name, b.phone, itemsText(b), oStaff(b.staff), b.status, b.total, b.collected || 0, b.disp || 0, (b.collected || 0) - (b.disp || 0), b.method || '']));
   const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'look-revived-bookings.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
@@ -1352,7 +1383,7 @@ function startSample() {
       else status = 'confirmed';
       const id = 'LR-SMP' + (n++);
       map.set(id, { id, name: SAMPLE_NAMES[Math.floor(rnd() * SAMPLE_NAMES.length)], phone: '98' + String(10000000 + Math.floor(rnd() * 89999999)), items: parts.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price })),
-        staff: status === 'cancelled' ? null : staff, pref: null, date, start, dur: mins, total, status, note: '', drinks: rnd() < 0.3 ? ['Tea'] : [], collected, method, created: Date.now() - (5 - off) * 86400000, updated: Date.now() });
+        staff: status === 'cancelled' ? null : staff, pref: null, date, start, dur: mins, total, status, note: '', drinks: rnd() < 0.3 ? ['Tea'] : [], collected, disp: status === 'done' ? bookingDisp(cfg, parts) : 0, method, created: Date.now() - (5 - off) * 86400000, updated: Date.now() });
     }
   }
   /* two fresh inquiries so the "new request" flow can be shown */
