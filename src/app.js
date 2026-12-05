@@ -63,7 +63,8 @@ document.addEventListener('keydown', e => {
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (UI.view !== 'owner') cRefreshConfig(); if (UI.view === 'owner') oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
-setInterval(() => { if (document.hidden) return; if (UI.view === 'my') cLoadMy(true); }, 4000);
+/* only poll while a booking is still waiting on the salon (keeps load low when thousands use the app) */
+setInterval(() => { if (document.hidden) return; if (UI.view === 'my' && C.my.some(b => ['new', 'confirmed'].includes(b.status))) cLoadMy(true); }, 6000);
 setInterval(() => { if (!document.hidden && UI.view !== 'owner') cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */

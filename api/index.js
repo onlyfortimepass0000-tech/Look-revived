@@ -8,7 +8,7 @@ import { CATS, DEFAULTS, quote, dispOf, bookingDisp } from './_shared.js';
 const IST_MIN = 330;                       // salon runs on Indian Standard Time
 const OPEN_STATES = ['new', 'confirmed'];
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const json = (o, status = 200, cache) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache || 'no-store' } });
 const fail = (error, status = 400, extra) => json(Object.assign({ error }, extra || {}), status);
 
 function istNow() { const d = new Date(Date.now() + IST_MIN * 60000); return { date: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), ms: Date.now() }; }
@@ -27,27 +27,39 @@ function parse(v, d) { if (v && typeof v === 'object') return v; try { return JS
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
+const SCHEMA_V = '4';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
-  if (!readyP) readyP = tx(db, [
-    ['SELECT pg_advisory_xact_lock(7001)'],
-    ['CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, name TEXT, phone TEXT, items JSONB, staff TEXT, pref TEXT, day TEXT, start_min INT, dur INT, subtotal INT DEFAULT 0, bundle_disc INT DEFAULT 0, pass_disc INT DEFAULT 0, coins_used INT DEFAULT 0, pass_buy INT DEFAULT 0, total INT, status TEXT, note TEXT, drinks JSONB, collected INT DEFAULT 0, method TEXT, earned INT DEFAULT 0, created BIGINT, updated BIGINT)'],
-    ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS disp INT DEFAULT 0'],
-    ['CREATE INDEX IF NOT EXISTS b_day ON bookings(day)'],
-    ['CREATE INDEX IF NOT EXISTS b_upd ON bookings(updated)'],
-    ['CREATE INDEX IF NOT EXISTS b_phone ON bookings(phone)'],
-    ['CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)'],
-    ['CREATE TABLE IF NOT EXISTS passes (phone TEXT PRIMARY KEY, valid_to TEXT)'],
-    ['CREATE TABLE IF NOT EXISTS bookings_archive (LIKE bookings INCLUDING DEFAULTS)'],
-    ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS disp INT DEFAULT 0'],
-    ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS archived BIGINT'],
-    ['CREATE TABLE IF NOT EXISTS passes_archive (phone TEXT, valid_to TEXT, archived BIGINT)']
-  ]).catch(e => { readyP = null; throw e; });
+  if (!readyP) readyP = (async () => {
+    let v = ''; try { const r = await db.q("SELECT v FROM kv WHERE k = 'schema'"); v = r[0] ? String(r[0].v) : ''; } catch (e) { /* tables not created yet */ }
+    if (v === SCHEMA_V) return;      // normal case: nothing to do, no locks taken (keeps cold starts cheap under heavy traffic)
+    await tx(db, [
+      ['SELECT pg_advisory_xact_lock(7001)'],
+      ['CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, name TEXT, phone TEXT, items JSONB, staff TEXT, pref TEXT, day TEXT, start_min INT, dur INT, subtotal INT DEFAULT 0, bundle_disc INT DEFAULT 0, pass_disc INT DEFAULT 0, coins_used INT DEFAULT 0, pass_buy INT DEFAULT 0, total INT, status TEXT, note TEXT, drinks JSONB, collected INT DEFAULT 0, method TEXT, earned INT DEFAULT 0, created BIGINT, updated BIGINT)'],
+      ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS disp INT DEFAULT 0'],
+      ['CREATE INDEX IF NOT EXISTS b_day ON bookings(day)'],
+      ['CREATE INDEX IF NOT EXISTS b_upd ON bookings(updated)'],
+      ['CREATE INDEX IF NOT EXISTS b_phone ON bookings(phone)'],
+      ['CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)'],
+      ['CREATE TABLE IF NOT EXISTS passes (phone TEXT PRIMARY KEY, valid_to TEXT)'],
+      ['CREATE TABLE IF NOT EXISTS accounts (phone TEXT PRIMARY KEY, name TEXT, salt TEXT, pin_hash TEXT, fails INT DEFAULT 0, locked_until BIGINT DEFAULT 0, created BIGINT)'],
+      ['CREATE TABLE IF NOT EXISTS bookings_archive (LIKE bookings INCLUDING DEFAULTS)'],
+      ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS disp INT DEFAULT 0'],
+      ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS archived BIGINT'],
+      ['CREATE TABLE IF NOT EXISTS passes_archive (phone TEXT, valid_to TEXT, archived BIGINT)'],
+      ["INSERT INTO kv (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_V]]
+    ]);
+  })().catch(e => { readyP = null; throw e; });
   return readyP;
 }
 
-async function getConfig(db) {
+let cfgCache = null;     // customers share a 5-second copy of the settings (thousands of readers, one writer)
+async function getConfig(db, fresh) {
+  if (!fresh && cfgCache && Date.now() - cfgCache.at < 5000) return cfgCache.cfg;
+  const cfg = await loadConfig(db); cfgCache = { at: Date.now(), cfg }; return cfg;
+}
+async function loadConfig(db) {
   const rows = await db.q('SELECT v FROM kv WHERE k = $1', ['config']);
   const saved = rows[0] ? parse(rows[0].v, {}) : {};
   const pick = (k, d) => Array.isArray(d) ? (Array.isArray(saved[k]) && saved[k].length ? saved[k] : d) : Object.assign({}, d, saved[k] || {});
@@ -61,6 +73,43 @@ const publicConfig = cfg => ({
   staff: cfg.staff.map(s => ({ id: s.id, name: s.name })), services: cfg.services.filter(s => s.on).map(s => { const o = Object.assign({}, s); delete o.disp; return o; }),
   rewards: cfg.rewards, pass: cfg.pass, bundles: cfg.bundles.filter(b => b.on), v: cfg.v
 });
+
+/* ---------- accounts: a wallet belongs to a phone number AND a private 4-digit wallet PIN ---------- */
+const goodPin = p => /^\d{4}$/.test(String(p || ''));
+const hex = a => Array.from(a, x => x.toString(16).padStart(2, '0')).join('');
+async function pinHash(phone, pin, salt) { return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + phone + ':' + pin)))); }
+async function getAcct(db, phone) { const r = await db.q('SELECT phone, salt, pin_hash, fails, locked_until FROM accounts WHERE phone = $1', [phone]); return r[0] || null; }
+async function hasHistory(db, phone) { return (await db.q('SELECT 1 AS x FROM bookings WHERE phone = $1 LIMIT 1', [phone])).length > 0; }
+async function setPin(db, phone, name, pin, replace) {
+  const salt = hex(crypto.getRandomValues(new Uint8Array(12))), h = await pinHash(phone, pin, salt);
+  await db.q('INSERT INTO accounts (phone, name, salt, pin_hash, created) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (phone) DO ' + (replace ? 'UPDATE SET salt = EXCLUDED.salt, pin_hash = EXCLUDED.pin_hash, fails = 0, locked_until = 0' : 'NOTHING'), [phone, name || '', salt, h, Date.now()]);
+}
+/* Wrong guesses are counted per phone: 5 misses lock that wallet for 15 minutes, so a PIN cannot be brute-forced. */
+async function verifyPin(db, acct, pin, now) {
+  if (num(acct.locked_until) > now.ms) return { ok: false, locked: true, mins: Math.max(1, Math.ceil((num(acct.locked_until) - now.ms) / 60000)) };
+  if (!goodPin(pin)) return { ok: false };
+  if (await pinHash(acct.phone, String(pin), acct.salt) === acct.pin_hash) { if (num(acct.fails)) await db.q('UPDATE accounts SET fails = 0, locked_until = 0 WHERE phone = $1', [acct.phone]); return { ok: true }; }
+  const f = num(acct.fails) + 1, lock = f >= 5;
+  await db.q('UPDATE accounts SET fails = $1, locked_until = $2 WHERE phone = $3', [lock ? 0 : f, lock ? now.ms + 900000 : 0, acct.phone]);
+  return { ok: false, wrong: true, locked: lock, mins: 15, left: lock ? 0 : 5 - f };
+}
+const pinFail = v => v.locked ? fail('wallet_locked', 429, { message: 'Too many wrong PINs. This wallet is locked for ' + v.mins + ' minutes.' }) : fail('wrong_pin', 401, { message: v.wrong ? 'That wallet PIN is not right. ' + v.left + (v.left === 1 ? ' try' : ' tries') + ' left.' : 'Enter your 4-digit wallet PIN.' });
+async function proofOk(db, phone, ids) {
+  const list = (Array.isArray(ids) ? ids : []).map(String).filter(s => /^LR-[A-Z0-9]{6}$/.test(s)).slice(0, 30); if (!list.length) return false;
+  return (await db.q('SELECT 1 AS x FROM bookings WHERE phone = $1 AND id = ANY($2::text[]) LIMIT 1', [phone, list])).length > 0;
+}
+/* Decide whether this request may see / spend the wallet of `phone`. */
+async function walletAuth(db, phone, name, pin, proof, now) {
+  const acct = await getAcct(db, phone);
+  if (!acct) {
+    if (!goodPin(pin)) return { verified: false, status: 'new' };
+    if (await hasHistory(db, phone) && !(await proofOk(db, phone, proof))) return { verified: false, status: 'claim' };
+    await setPin(db, phone, name, String(pin), false); return { verified: true, status: 'ok' };
+  }
+  if (pin === undefined || pin === null || pin === '') return { verified: false, status: 'locked' };
+  const v = await verifyPin(db, acct, pin, now);
+  return v.ok ? { verified: true, status: 'ok' } : { verified: false, error: v };
+}
 
 /* ---------- wallet: coins and pass for a phone number ---------- */
 async function wallet(db, phone, today) {
@@ -83,7 +132,10 @@ async function createBooking(db, cfg, body, byOwner) {
   const ids = Array.isArray(body.items) ? body.items.slice(0, 14) : [];
   const live = cfg.services.filter(s => s.on);
   if (!ids.length || ids.length !== new Set(ids).size || !ids.every(id => live.some(s => s.id === id))) return fail('Please choose at least one service.');
-  const now = istNow(), w = await wallet(db, phone, now.date);
+  const now = istNow();
+  let w = { coins: 0, passUntil: null }, wstatus = 'ok';
+  if (byOwner) w = await wallet(db, phone, now.date);
+  else { const au = await walletAuth(db, phone, name, body.pin, body.proof, now); if (au.error) return pinFail(au.error); wstatus = au.status; if (au.verified) w = await wallet(db, phone, now.date); }
   const q = quote(Object.assign({}, cfg, { services: live }), ids, { passActive: !!w.passUntil, balance: w.coins, coins: byOwner ? 0 : num(body.coins), buyPass: !byOwner && !!body.buyPass });
   const date = String(body.date || ''), start = Number(body.start), { open, close, step } = cfg.salon;
   if (!validDate(date) || !Number.isInteger(start)) return fail('Please pick a date and time.');
@@ -97,7 +149,7 @@ async function createBooking(db, cfg, body, byOwner) {
   }
   if (!byOwner) {   // a double-tap or an automatic retry must not create two bookings: hand back the one just made
     const dup = await db.q("SELECT " + BK + " FROM bookings WHERE phone = $1 AND day = $2 AND start_min = $3 AND status IN ('new','confirmed') AND created > $4 ORDER BY created DESC LIMIT 1", [phone, date, start, now.ms - 120000]);
-    if (dup[0]) return json({ ok: true, booking: rowOut(dup[0]) });
+    if (dup[0]) return json({ ok: true, booking: rowOut(dup[0]), wallet: wstatus });
   }
   const drinks = (Array.isArray(body.drinks) ? body.drinks : []).map(d => cleanText(d, 20)).filter(Boolean).slice(0, 3);
   const items = q.list.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price }));
@@ -122,7 +174,7 @@ async function createBooking(db, cfg, body, byOwner) {
     }
     const row = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [id]);
     await sheetPush(db, cfg, [rowOut(row[0])]);
-    return json({ ok: true, booking: rowOut(row[0]) });
+    return json({ ok: true, booking: rowOut(row[0]), wallet: wstatus });
   }
 }
 
@@ -189,6 +241,7 @@ async function saveConfig(db, cfg, body) {
   if (body.sheet) { const u = String(body.sheet.url || '').trim(); next.sheet = { on: !!body.sheet.on && SHEET_OK.test(u), url: SHEET_OK.test(u) ? u : '' }; if (u && !SHEET_OK.test(u)) return fail('That does not look like a Google Apps Script web-app link (it starts with https://script.google.com/macros/s/…).'); }
   next.v = Date.now();
   await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['config', JSON.stringify(next)]);
+  cfgCache = null;
   return json({ ok: true, config: next });
 }
 
@@ -217,24 +270,36 @@ async function handle(request) {
   const url = new URL(request.url), method = request.method;
   let path = url.searchParams.get('route'); path = '/api/' + (path != null ? path : url.pathname.replace(/^\/api\/?/, '')).replace(/^\/+/, '');
   const db = getDb(); await ensure(db);
-  const cfg = await getConfig(db), now = istNow();
+  const cfg = await getConfig(db, path.startsWith('/api/owner/')), now = istNow();
   let body = {};
   if (method === 'POST') { try { body = await request.json(); } catch (e) { return fail('Bad request.'); } }
   const q = k => url.searchParams.get(k);
 
-  if (path === '/api/config') return json({ config: publicConfig(cfg), now });
+  if (path === '/api/config') return json({ config: publicConfig(cfg), now }, 200, 'public, s-maxage=8, stale-while-revalidate=20');
   if (path === '/api/wallet') {
-    const ph = cleanPhone(q('phone')); if (ph.length !== 10) return json({ coins: 0, passUntil: null, history: [] });
+    const none = status => json({ status, coins: 0, passUntil: null, earned: 0, history: [] });
+    const ph = cleanPhone(q('phone')); if (ph.length !== 10) return none('none');
+    const acct = await getAcct(db, ph);
+    if (!acct) return none(await hasHistory(db, ph) ? 'claim' : 'new');
+    const pin = request.headers.get('x-wpin') || ''; if (!pin) return none('locked');
+    const v = await verifyPin(db, acct, pin, now); if (!v.ok) return pinFail(v);
     const w = await wallet(db, ph, now.date);
     const rows = await db.q("SELECT id, day, items, coins_used, earned, status, pass_buy FROM bookings WHERE phone = $1 AND status IN ('new','confirmed','done') ORDER BY created DESC LIMIT 30", [ph]);
     const history = rows.map(r => ({ id: r.id, date: r.day, label: parse(r.items, []).map(i => i.name).join(' · '), status: r.status, earned: r.status === 'done' ? num(r.earned) : 0, used: num(r.coins_used), pass: !!num(r.pass_buy) })).filter(h => h.earned || h.used || h.pass);
-    return json({ coins: w.coins, passUntil: w.passUntil, earned: w.earned, history });
+    return json({ status: 'ok', coins: w.coins, passUntil: w.passUntil, earned: w.earned, history });
+  }
+  if (path === '/api/wallet/setpin' && method === 'POST') {
+    const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Enter a valid 10-digit mobile number.');
+    if (!goodPin(body.pin)) return fail('Choose a 4-digit PIN.');
+    if (await getAcct(db, ph)) return fail('exists', 409, { message: 'This number already has a wallet PIN. Enter it to open the wallet, or ask the salon to reset it.' });
+    if (await hasHistory(db, ph) && !(await proofOk(db, ph, body.proof))) return fail('need_salon', 403, { message: 'For your security, please ask the salon to set your wallet PIN (show them your mobile number).' });
+    await setPin(db, ph, cleanText(body.name, 40), String(body.pin), false); return json({ ok: true });
   }
   if (path === '/api/busy') {
     const from = validDate(q('from')) ? q('from') : now.date;
     const rows = await db.q("SELECT day, start_min, dur, staff, pref FROM bookings WHERE day >= $1 AND day <= $2 AND status IN ('new','confirmed')", [from, addDays(from, 9)]);
     const days = {}; rows.forEach(r => { (days[r.day] = days[r.day] || []).push({ s: num(r.start_min), e: num(r.start_min) + num(r.dur), p: r.staff || r.pref || null }); });
-    return json({ days, now });
+    return json({ days, now }, 200, 'public, s-maxage=3, stale-while-revalidate=6');
   }
   if (path === '/api/book' && method === 'POST') return createBooking(db, cfg, body, false);
   if (path === '/api/my') {
@@ -277,6 +342,10 @@ async function handle(request) {
       if (body.mode === 'all') list = (await db.q('SELECT ' + BK + ' FROM bookings ORDER BY day, start_min LIMIT 5000')).map(rowOut);
       else list = [{ id: 'LR-TEST00', name: 'Test row (safe to delete)', phone: '9999999999', items: [{ name: 'Connection test' }], staff: null, status: 'new', date: istNow().date, start: 600, total: 0, collected: 0, disp: 0, created: Date.now() }];
       const r = await sheetPush(db, cfg, list); return json({ ok: r.ok, n: list.length, error: r.err });
+    }
+    if (path === '/api/owner/pin-reset' && method === 'POST') {
+      const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.'); if (!goodPin(body.pin)) return fail('PIN must be 4 digits.');
+      await setPin(db, ph, '', String(body.pin), true); return json({ ok: true });
     }
     if (path === '/api/owner/sheet-status') { const r = await db.q('SELECT v FROM kv WHERE k = $1', ['sheet_status']); return json({ status: r[0] ? parse(r[0].v, null) : null }); }
     if (path === '/api/owner/reset' && method === 'POST') { if (body.confirm !== 'DELETE') return fail('Confirmation missing.', 400); 
