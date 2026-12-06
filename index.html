@@ -720,7 +720,7 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
    ===================================================================== */
 const CATS = { hair: 'Hair', skin: 'Skin & Facials', nails: 'Hands & Feet', wax: 'Waxing & Threading', makeup: 'Makeup & Bridal', spa: 'Massage & Spa' };
 const DEFAULTS = {
-  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '' },
+  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '', disp: 60 },
   staff: [
     { id: 'riya', name: 'Riya', target: 100000 },
     { id: 'imran', name: 'Imran', target: 100000 },
@@ -809,9 +809,11 @@ function quote(cfg, ids, o) {
 }
 
 /* ---------- disposables: supplies used per service (gloves, wax strips, towels…). Owner-editable. ---------- */
-function dispDefault(price) { return Math.round((price || 0) * 0.075 / 5) * 5; }   // ≈7.5% of price until the owner sets a value
-function dispOf(s) { return s && s.disp != null && s.disp !== '' && Number.isFinite(+s.disp) ? Math.max(0, Math.round(+s.disp)) : dispDefault(s ? s.price : 0); }
-function bookingDisp(cfg, items) { const by = {}; (cfg.services || []).forEach(s => { by[s.id] = s; }); return (items || []).reduce((a, i) => a + dispOf(by[i.id] || { price: i.price }), 0); }
+/* Flat rupees per service (not a % of price). The owner sets the salon-wide amount (salon.disp) and can override any service. */
+const DISP_FALLBACK = 60;
+function dispBase(cfg) { const d = cfg && cfg.salon ? cfg.salon.disp : null; return d != null && d !== '' && Number.isFinite(+d) ? Math.max(0, Math.round(+d)) : DISP_FALLBACK; }
+function dispOf(s, base) { return s && s.disp != null && s.disp !== '' && Number.isFinite(+s.disp) ? Math.max(0, Math.round(+s.disp)) : (base != null ? base : DISP_FALLBACK); }
+function bookingDisp(cfg, items) { const by = {}, base = dispBase(cfg); (cfg.services || []).forEach(s => { by[s.id] = s; }); return (items || []).reduce((a, i) => a + dispOf(by[i.id], base), 0); }
 
 /* =====================================================================
    CORE · helpers, shared state, API client
@@ -1440,7 +1442,8 @@ function monthData() {
   const t = nowIST().date, m = ym(t), all = oAll().filter(b => ym(b.date) === m), done = all.filter(b => b.status === 'done');
   const day = dNum(t), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
   const rev = done.reduce((a, b) => a + b.collected, 0), disp = done.reduce((a, b) => a + (b.disp || 0), 0), net = rev - disp;
-  return { t, m, all, done, rev, disp, net, day, dim, pace: day ? rev / day * dim : 0 };
+  const nSvc = done.reduce((a, b) => a + (b.items || []).length, 0);
+  return { t, m, all, done, rev, disp, net, nSvc, day, dim, pace: day ? rev / day * dim : 0 };
 }
 function barChart(vals, fmt) {
   const W = 640, H = 200, pl = 54, pr = 6, pt = 14, pb = 26, max = Math.max.apply(null, vals.map(v => v.v).concat([1])), step = niceStep(max);
@@ -1477,7 +1480,7 @@ function insightsHTML() {
       '<p class="meter-n">' + (md.rev ? 'On pace for <b>' + inr(md.pace) + '</b> by month end — ' + (md.pace >= target ? '<span class="good-t">on track ✓</span>' : 'about <b>' + inr(need) + '/day</b> needed to hit target') : 'Set your monthly target in Settings. Progress starts once you complete bookings.') + '</p>' : '<p class="meter-n">Set a monthly target in Settings to track progress.</p>') +
     (md.done.length ? '<p class="meter-n net-n">Disposables <b>−' + inr(md.disp) + '</b> · net after supplies <b>' + inr(md.net) + '</b></p>' : '') + '<div class="mini3"><div><small>Bookings done</small><b>' + md.done.length + '</b></div><div><small>Average bill</small><b>' + (md.done.length ? inr(md.rev / md.done.length) : '—') + '</b></div><div><small>No-shows</small><b>' + md.all.filter(b => b.status === 'noshow').length + '</b></div></div></section>' +
     '<section class="card span2"><div class="card-h"><h2>Revenue · last 14 days</h2></div>' + (has ? barChart(vals, short) : noData) + '</section>' +
-    '<section class="card span2"><div class="card-h"><h2>Disposable costs</h2><small>supplies used on completed work</small></div><div class="mini3"><div><small>This month</small><b>' + inr(md.disp) + '</b></div><div><small>% of revenue</small><b>' + (md.rev ? (md.disp / md.rev * 100).toFixed(1) + '%' : '—') + '</b></div><div><small>Per booking</small><b>' + (md.done.length ? inr(Math.round(md.disp / md.done.length)) : '—') + '</b></div></div>' +
+    '<section class="card span2"><div class="card-h"><h2>Disposable costs</h2><small>supplies used on completed work</small></div><div class="mini3"><div><small>This month</small><b>' + inr(md.disp) + '</b></div><div><small>Per service</small><b>' + (md.nSvc ? inr(Math.round(md.disp / md.nSvc)) : '—') + '</b></div><div><small>Per booking</small><b>' + (md.done.length ? inr(Math.round(md.disp / md.done.length)) : '—') + '</b></div></div>' +
       (md.disp ? '<p class="sub-t">Last 14 days</p>' + barChart(dvals, short) : '<p class="muted pad">Appears once you complete a booking. Supplies per service are set in Settings → Services &amp; prices.</p>') + '</section>' +
     '<section class="card"><div class="card-h"><h2>Top services</h2><small>last 30 days</small></div>' + (top.length ? top.map(x => '<div class="hb"><span>' + esc(x[0]) + '</span><div><i style="width:' + Math.round(x[1] / topMax * 100) + '%"></i></div><b>' + x[1] + '</b></div>').join('') : '<p class="muted pad">Appears after your first completed booking.</p>') + '</section>' +
     '<section class="card"><div class="card-h"><h2>Busiest hours</h2><small>last 30 days</small></div>' + (Object.keys(hrs).length ? '<div class="hours">' + Array.from({ length: Math.ceil((cfg.salon.close - cfg.salon.open) / 60) }, (_, i) => Math.floor(cfg.salon.open / 60) + i).map(h => '<div title="' + fmtTime(h * 60) + ': ' + (hrs[h] || 0) + ' bookings"><i style="height:' + Math.round((hrs[h] || 0) / hMax * 100) + '%"></i><small>' + ((h % 12) || 12) + '</small></div>').join('') + '</div>' : '<p class="muted pad">Shows when you get busy once bookings come in.</p>') + '</section>' +
@@ -1523,9 +1526,9 @@ function settingsHTML() {
     '<button class="btn btn-ghost btn-sm" data-act="o-add-bundle">' + ic('plus', 16) + ' Add bundle</button></section>' +
     '<section class="card span2 dp-card"><div class="card-h"><h2>' + ic('drop', 20) + ' Disposable costs</h2><small>taken off stylist revenue</small></div>' +
       '<p class="fine left">Gloves, wax strips, towels, sachets… set what each service uses up. You can still change the amount for any single visit when you tap “Done · collect”.</p>' +
-      '<div class="dp-bulk"><label class="mini"><span>% of price</span><input id="dp-pct" inputmode="decimal" value="' + (O.dpPct || '7.5') + '" aria-label="Percent of price"></label><button class="btn btn-ghost btn-sm" data-act="o-dp-apply">Set all services to this %</button></div>' +
-      '<details id="dp-fold" class="dp-fold"' + (O.dpOpen ? ' open' : '') + '><summary>Edit per service <small>' + d.services.length + ' services · average ₹' + Math.round(d.services.reduce((a, s) => a + dispOf(s), 0) / Math.max(1, d.services.length)) + '</small></summary>' +
-      svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s) + '"></label></div>'; }).join('') + '</details></section>' +
+      '<div class="dp-bulk"><label class="mini"><span>₹ per service</span><input inputmode="numeric" data-set="salon.disp" data-num="1" aria-label="Disposable cost per service in rupees" value="' + dispBase(d) + '"></label><button class="btn btn-ghost btn-sm" data-act="o-dp-apply">Set all services to this ₹ amount</button></div>' +
+      '<details id="dp-fold" class="dp-fold"' + (O.dpOpen ? ' open' : '') + '><summary>Edit per service <small>' + d.services.length + ' services · average ₹' + Math.round(d.services.reduce((a, s) => a + dispOf(s, dispBase(d)), 0) / Math.max(1, d.services.length)) + '</small></summary>' +
+      svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s, dispBase(d)))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s, dispBase(d)) + '"></label></div>'; }).join('') + '</details></section>' +
     '<section class="card span2"><div class="card-h"><h2>' + ic('sheet', 20) + ' Google Sheet</h2><label class="sw"><input type="checkbox" data-set="sheet.on" data-bool="1"' + ((d.sheet || {}).on ? ' checked' : '') + '><i></i><span>' + ((d.sheet || {}).on ? 'On' : 'Off') + '</span></label></div>' +
       '<p class="fine left">Every booking and payment is copied into your own Google Sheet, live. Paste the link from the one-time setup below.</p>' +
       '<label class="fld"><span>Sheet link (Apps Script web app)</span><input data-set="sheet.url" value="' + esc((d.sheet || {}).url || '') + '" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" spellcheck="false"></label>' +
@@ -1652,7 +1655,7 @@ async function ownerAct(a, arg, el) {
   /* settings */
   if (a === 'o-add-staff') { oDraft().staff.push({ id: 's' + Date.now().toString(36), name: 'New stylist', target: 100000 }); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-rm-staff') { const d = oDraft(); if (d.staff.length > 1) { d.staff.splice(+arg, 1); O.dirty = true; renderOwner(); } else toast('Keep at least one stylist.', 'info'); return true; }
-  if (a === 'o-dp-apply') { const pct = parseFloat(String(($('#dp-pct') || {}).value || '').replace(',', '.')); if (!(pct >= 0 && pct <= 60)) { toast('Enter a percentage between 0 and 60.', 'bad'); return true; } O.dpPct = String(pct); oDraft().services.forEach(s => { s.disp = Math.round(s.price * pct / 100 / 5) * 5; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Updated every service to ' + pct + '% — tap Save to keep it.', 'good', 4200); return true; }
+  if (a === 'o-dp-apply') { const d = oDraft(), amt = Math.round(+d.salon.disp); if (!(amt >= 0 && amt <= 5000)) { toast('Enter an amount in rupees between 0 and 5000.', 'bad'); return true; } d.services.forEach(s => { s.disp = amt; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Every service now uses ' + inr(amt) + ' of supplies — tap Save to keep it.', 'good', 4200); return true; }
   if (a === 'o-gs-copy') { try { await navigator.clipboard.writeText(GS_SCRIPT); toast('Script copied', 'good'); } catch (e) { const c = $('#gs-code'); if (c) { const r = document.createRange(); r.selectNodeContents(c); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select & copy the script below', ''); } return true; }
   if (a === 'o-gs-test' || a === 'o-gs-all') {
     if (O.dirty) { O.gsMsg = { ok: false, t: 'Tap Save first, then test.' }; renderOwner(); return true; }
@@ -1660,7 +1663,7 @@ async function ownerAct(a, arg, el) {
     try { const r = await api('/api/owner/sheet', { pin: O.pin, body: { mode: a === 'o-gs-all' ? 'all' : 'test' } }); O.gsMsg = r.ok ? { ok: true, t: 'Done ✓ ' + r.n + (r.n === 1 ? ' row' : ' rows') + ' sent — check your sheet.' } : { ok: false, t: r.error || 'The sheet did not accept it.' }; } catch (e) { O.gsMsg = { ok: false, t: e.message }; }
     renderOwner(); return true;
   }
-  if (a === 'o-add-svc') { oDraft().services.push({ id: 'x' + Date.now().toString(36), name: 'New service', cat: 'hair', g: 'u', mins: 30, price: 500, disp: 40, on: true }); O.dirty = true; renderOwner(); const rows = $$('.srow .sn'); if (rows.length) { const last = rows[rows.length - 1]; last.focus(); last.select(); } return true; }
+  if (a === 'o-add-svc') { oDraft().services.push({ id: 'x' + Date.now().toString(36), name: 'New service', cat: 'hair', g: 'u', mins: 30, price: 500, disp: dispBase(oDraft()), on: true }); O.dirty = true; renderOwner(); const rows = $$('.srow .sn'); if (rows.length) { const last = rows[rows.length - 1]; last.focus(); last.select(); } return true; }
   if (a === 'o-add-bundle') { const d = oDraft(), on = d.services.filter(x => x.on).slice(0, 2).map(x => x.id); d.bundles.push({ id: 'b' + Date.now().toString(36), name: 'New bundle', items: on, price: 0, on: true }); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-rm-bundle') { oDraft().bundles.splice(+arg, 1); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-b-item') { const p = arg.split('|'), b = oDraft().bundles[+p[0]]; if (b) { const k = b.items.indexOf(p[1]); k >= 0 ? b.items.splice(k, 1) : b.items.push(p[1]); O.dirty = true; const open = $$('.b-pick').map(x => x.open); renderOwner(); $$('.b-pick').forEach((x, i) => { x.open = !!open[i]; }); } return true; }

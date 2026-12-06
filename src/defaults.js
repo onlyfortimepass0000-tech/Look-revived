@@ -4,7 +4,7 @@
    ===================================================================== */
 const CATS = { hair: 'Hair', skin: 'Skin & Facials', nails: 'Hands & Feet', wax: 'Waxing & Threading', makeup: 'Makeup & Bridal', spa: 'Massage & Spa' };
 const DEFAULTS = {
-  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '' },
+  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '', disp: 60 },
   staff: [
     { id: 'riya', name: 'Riya', target: 100000 },
     { id: 'imran', name: 'Imran', target: 100000 },
