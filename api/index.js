@@ -3,7 +3,7 @@
    No payment code: the salon collects payment in person; the app only records it.
    ===================================================================== */
 import { getDb } from './_db.js';
-import { CATS, DEFAULTS, quote, dispOf, bookingDisp } from './_shared.js';
+import { CATS, DEFAULTS, quote, dispOf, dispBase, bookingDisp } from './_shared.js';
 
 const IST_MIN = 330;                       // salon runs on Indian Standard Time
 const OPEN_STATES = ['new', 'confirmed'];
@@ -66,6 +66,7 @@ async function loadConfig(db) {
   const cfg = { salon: pick('salon', DEFAULTS.salon), staff: pick('staff', DEFAULTS.staff), services: pick('services', DEFAULTS.services), rewards: pick('rewards', DEFAULTS.rewards), pass: pick('pass', DEFAULTS.pass),
     bundles: Array.isArray(saved.bundles) ? saved.bundles : DEFAULTS.bundles, sheet: pick('sheet', DEFAULTS.sheet) };
   cfg.v = saved.v || 0;
+  if (!saved.salon || saved.salon.disp == null) { cfg.salon.disp = 60; cfg.services = cfg.services.map(s => { const o = Object.assign({}, s); delete o.disp; return o; }); }
   return cfg;
 }
 const publicConfig = cfg => ({
@@ -221,6 +222,7 @@ async function saveConfig(db, cfg, body) {
     const open = Math.round(+s.open), close = Math.round(+s.close);
     if (Number.isFinite(open) && Number.isFinite(close) && open >= 0 && close <= 1440 && close - open >= 120) { next.salon.open = open; next.salon.close = close; }
     if (s.target !== undefined) next.salon.target = Math.max(0, Math.round(+s.target) || 0);
+    if (s.disp !== undefined) next.salon.disp = Math.min(5000, Math.max(0, Math.round(+s.disp) || 0));
     if (s.review !== undefined) { const r = String(s.review || '').trim().slice(0, 300); next.salon.review = /^https:\/\/[^\s]+$/.test(r) ? r : ''; }
     if (s.pin !== undefined) { if (!/^\d{4}$/.test(String(s.pin))) return fail('PIN must be 4 digits.'); next.salon.pin = String(s.pin); }
   }
@@ -230,7 +232,7 @@ async function saveConfig(db, cfg, body) {
   }
   if (Array.isArray(body.services)) {
     next.services = uniq(body.services.slice(0, 120), (s, i) => ({ id: cleanText(s.id, 24) || ('x' + Date.now().toString(36) + i), name: cleanText(s.name, 48) || 'Service', cat: Object.keys(CATS).includes(s.cat) ? s.cat : 'hair', g: ['w', 'm', 'u'].includes(s.g) ? s.g : 'u',
-      mins: Math.min(480, Math.max(5, Math.round(+s.mins) || 30)), price: Math.min(200000, Math.max(0, Math.round(+s.price) || 0)), disp: dispOf({ price: Math.round(+s.price) || 0, disp: s.disp }), on: s.on !== false }));
+      mins: Math.min(480, Math.max(5, Math.round(+s.mins) || 30)), price: Math.min(200000, Math.max(0, Math.round(+s.price) || 0)), disp: Math.min(5000, dispOf({ disp: s.disp }, dispBase(next))), on: s.on !== false }));
   }
   if (body.rewards) { const r = body.rewards; next.rewards = { earnPer100: Math.min(100, Math.max(0, Math.round(+r.earnPer100) || 0)), coinValue: Math.min(100, Math.max(1, Math.round(+r.coinValue) || 1)), maxPct: Math.min(100, Math.max(0, Math.round(+r.maxPct) || 0)), minRedeem: Math.max(0, Math.round(+r.minRedeem) || 0) }; }
   if (body.pass) { const p = body.pass; next.pass = { on: p.on !== false, name: cleanText(p.name, 30) || 'Look Revived Pass', price: Math.min(100000, Math.max(0, Math.round(+p.price) || 0)), days: Math.min(730, Math.max(1, Math.round(+p.days) || 90)), pct: Math.min(60, Math.max(0, Math.round(+p.pct) || 0)) }; }

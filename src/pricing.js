@@ -23,6 +23,8 @@ function quote(cfg, ids, o) {
 }
 
 /* ---------- disposables: supplies used per service (gloves, wax strips, towels…). Owner-editable. ---------- */
-function dispDefault(price) { return Math.round((price || 0) * 0.075 / 5) * 5; }   // ≈7.5% of price until the owner sets a value
-function dispOf(s) { return s && s.disp != null && s.disp !== '' && Number.isFinite(+s.disp) ? Math.max(0, Math.round(+s.disp)) : dispDefault(s ? s.price : 0); }
-function bookingDisp(cfg, items) { const by = {}; (cfg.services || []).forEach(s => { by[s.id] = s; }); return (items || []).reduce((a, i) => a + dispOf(by[i.id] || { price: i.price }), 0); }
+/* Flat rupees per service (not a % of price). The owner sets the salon-wide amount (salon.disp) and can override any service. */
+const DISP_FALLBACK = 60;
+function dispBase(cfg) { const d = cfg && cfg.salon ? cfg.salon.disp : null; return d != null && d !== '' && Number.isFinite(+d) ? Math.max(0, Math.round(+d)) : DISP_FALLBACK; }
+function dispOf(s, base) { return s && s.disp != null && s.disp !== '' && Number.isFinite(+s.disp) ? Math.max(0, Math.round(+s.disp)) : (base != null ? base : DISP_FALLBACK); }
+function bookingDisp(cfg, items) { const by = {}, base = dispBase(cfg); (cfg.services || []).forEach(s => { by[s.id] = s; }); return (items || []).reduce((a, i) => a + dispOf(by[i.id], base), 0); }
