@@ -14,7 +14,7 @@ const C = {
 /* ---------- derived ---------- */
 const cSvcs = () => (S.cfg ? S.cfg.services : []).filter(s => C.g === 'all' || s.g === 'u' || s.g === C.g);
 function cQuote(coins) {
-  return quote(S.cfg, Array.from(C.sel), { passActive: !!S.wallet.passUntil, balance: S.wallet.coins, coins: coins == null ? C.coins : coins, buyPass: C.buyPass });
+  return quote(S.cfg, Array.from(C.sel), { passActive: !!S.wallet.passUntil, balance: S.wallet.coins, coins: 0, buyPass: C.buyPass });
 }
 function cDays() { const t = nowIST().date; return Array.from({ length: 8 }, (_, i) => addDays(t, i)); }
 const walletOk = () => validPhone(C.phone) && S.wallet.phone === C.phone && S.wallet.status === 'ok';
@@ -53,7 +53,7 @@ function cRefreshLive() {
 function rewardsHTML() {
   const r = S.cfg.rewards, w = S.wallet, ok = walletOk();
   return '<div class="rw"><div class="rw-ic">' + ic('coin', 26) + '</div><div class="rw-t"><b>Earn ' + r.earnPer100 + ' coins on every ₹100</b>' +
-    '<small>' + (ok ? (w.coins > 0 ? 'You have <b>' + w.coins + ' coins</b> = ₹' + w.coins * r.coinValue + ' off — use them at checkout.' : 'Your coins will show here after your first visit.') : '1 coin = ₹' + r.coinValue + ' off · use up to ' + r.maxPct + '% of any bill · your coins are private to your mobile number, protected by a wallet PIN.') + '</small></div></div>';
+    '<small>' + (ok ? (w.coins > 0 ? 'You have <b>' + w.coins + ' coins</b> = ₹' + w.coins * r.coinValue + ' off — coins can be redeemed at the shop counter.' : 'Your coins will show here after your first visit.') + (w.due > 0 ? ' <b class="bad-t">Balance due ₹' + w.due + '</b> from a past visit.' : '') : '1 coin = ₹' + r.coinValue + ' off · coins can be redeemed at the shop counter · your coins are private to your mobile number, protected by a wallet PIN.') + '</small></div></div>';
 }
 function bundlesHTML() {
   const bs = S.cfg.bundles || []; if (!bs.length) return '';
@@ -93,15 +93,12 @@ function sumHTML() {
   let h = '<div class="sumbox">' + q.list.map(s => line(esc(s.name), (s.from ? 'from ' : '') + inr(s.price) + (s.from ? '*' : ''))).join('');
   if (q.bundleDisc) h += line('Bundle saving', '−' + inr(q.bundleDisc), 'save');
   if (q.passDisc) h += line(esc(S.cfg.pass.name) + ' · ' + S.cfg.pass.pct + '% off', '−' + inr(q.passDisc), 'save');
-  if (q.coins) h += line('Coins used (' + q.coins + ')', '−' + inr(q.coinDisc), 'save');
   if (q.passBuy) h += line(esc(S.cfg.pass.name) + ' (new)', inr(q.passPrice));
   h += '<div class="ln tot"><span>' + (q.est ? 'Estimated total at the salon' : 'To pay at the salon') + '</span><b>' + (q.est ? 'from ' : '') + inr(q.total) + '</b></div></div>' + (q.est ? '<p class="from-note">' + FROM_NOTE + '</p>' : '');
-  if (ok && w.coins > 0 && q.maxCoins >= r.minRedeem) {
-    h += '<div class="coinbox"><div class="cb-h"><b>' + ic('coin', 18) + ' Use your coins</b><small>You have ' + w.coins + ' · up to ' + q.maxCoins + ' on this bill</small></div>' +
-      '<input id="coin-range" type="range" min="0" max="' + q.maxCoins + '" step="1" value="' + q.coins + '" aria-label="Coins to use"><div class="cb-f"><span>' + q.coins + ' coins = <b>−' + inr(q.coinDisc) + '</b></span><button class="btn btn-ghost btn-xs" data-act="coin-max">Use max</button></div></div>';
-  } else if (ok && w.coins === 0) h += '<p class="hint">' + ic('coin', 14) + ' No coins yet — you’ll earn <b>' + q.earn + '</b> on this visit.</p>';
-  else if (!validPhone(C.phone)) h += '<p class="hint">' + ic('coin', 14) + ' Enter your mobile number above to see and use your coins.</p>';
-  else if (!ok && w.phone === C.phone && w.status === 'locked') h += '<p class="hint">' + ic('lock', 14) + ' Enter your wallet PIN above to use your coins and pass on this booking.</p>';
+  if (ok && w.coins > 0) h += '<p class="hint">' + ic('coin', 14) + ' You have <b>' + w.coins + ' coins</b> — they can be redeemed at the shop counter.</p>';
+  else if (ok && w.coins === 0) h += '<p class="hint">' + ic('coin', 14) + ' No coins yet — you’ll earn <b>' + q.earn + '</b> on this visit.</p>';
+  else if (!validPhone(C.phone)) h += '<p class="hint">' + ic('coin', 14) + ' Enter your mobile number above to see your coins.</p>';
+  else if (!ok && w.phone === C.phone && w.status === 'locked') h += '<p class="hint">' + ic('lock', 14) + ' Enter your wallet PIN above to see your coins and use your pass on this booking.</p>';
   if (q.earn && validPhone(C.phone)) h += '<p class="earn">' + ic('star', 14) + ' You’ll earn <b>' + q.earn + ' coins</b> after this visit.</p>';
   return h;
 }
@@ -186,14 +183,14 @@ function myCard(b, hero) {
   const msg = b.status === 'new' ? 'The salon has your request and will confirm shortly. This page updates by itself.' : b.status === 'confirmed' ? (b.staffName ? 'You’re booked with ' + esc(b.staffName) + '. Pay at the salon.' : 'You’re all set. Pay at the salon.') :
     b.status === 'declined' ? 'Sorry, the salon couldn’t take this time. Please book another slot.' : b.status === 'done' && b.earned ? 'You earned ' + b.earned + ' coins from this visit 🎉' : '';
   return '<article class="bk' + (hero ? ' hero-bk' : '') + (past ? ' past' : '') + '"><div class="bk-top"><div><b class="bk-when">' + relDay(b.date) + ' · ' + fmtTime(b.start) + '</b><small>' + longDay(b.date) + ' · ' + dur(b.dur) + '</small></div>' + chip(b.status) + '</div>' +
-    '<p class="bk-items">' + esc(itemsText(b)) + '</p>' + (hero || b.status === 'new' || b.status === 'confirmed' ? tracker(b) : '') + (['new', 'confirmed'].includes(b.status) && coinsToEarn(b) ? '<div class="earn-b"><span class="eb-ic">' + ic('coin', 22) + '</span><div><b>+' + coinsToEarn(b) + ' coins</b><small>you’ll earn when this visit is complete</small></div></div>' : '') + (msg ? '<p class="bk-msg">' + msg + '</p>' : '') + savedLine(b) +
+    '<p class="bk-items">' + esc(itemsText(b)) + '</p>' + (hero || b.status === 'new' || b.status === 'confirmed' ? tracker(b) : '') + (['new', 'confirmed'].includes(b.status) && coinsToEarn(b) ? '<div class="earn-b"><span class="eb-ic">' + ic('coin', 22) + '</span><div><b>+' + coinsToEarn(b) + ' coins</b><small>you’ll earn when this visit is complete</small></div></div>' : '') + (msg ? '<p class="bk-msg">' + msg + '</p>' : '') + (b.status === 'done' && b.due ? '<p class="bk-due">' + ic('coin', 14) + ' Balance ₹' + b.due + ' to pay at your next visit</p>' : '') + savedLine(b) +
     '<div class="bk-foot"><span>Total <b>' + inr(b.total) + '</b> <em>· ' + (b.status === 'done' ? 'paid at salon' : 'pay at salon') + '</em></span><span class="bk-id">' + esc(b.id) + '</span></div>' +
     '<div class="bk-act">' + (canCancel ? '<button class="btn btn-ghost btn-sm' + (C.cancelArm === b.id ? ' danger' : '') + '" data-act="cancel" data-arg="' + esc(b.id) + '">' + (C.cancelArm === b.id ? 'Tap again to cancel' : 'Cancel') + '</button>' : '') +
     '<button class="btn btn-ghost btn-sm" data-act="again" data-arg="' + esc(b.id) + '">' + ic('repeat', 14) + ' Book again</button></div></article>';
 }
 function walletCardHTML() {
   const w = S.wallet, r = S.cfg.rewards, hasPhone = walletOk();
-  return '<a class="wal-mini" href="#/wallet"><span class="wm-ic">' + ic('coin', 18) + '</span><span class="wm-t">' + (hasPhone ? '<b>' + w.coins + ' coins</b> in your wallet · worth ' + inr(w.coins * r.coinValue) : 'Your coin wallet') + '</span><span class="wm-go">View ' + ic('chev', 14) + '</span></a>';
+  return '<a class="wal-mini" href="#/wallet"><span class="wm-ic">' + ic('coin', 18) + '</span><span class="wm-t">' + (hasPhone ? '<b>' + w.coins + ' coins</b> in your wallet · worth ' + inr(w.coins * r.coinValue) + (w.due > 0 ? ' · <b class="bad-t">₹' + w.due + ' due</b>' : '') : 'Your coin wallet') + '</span><span class="wm-go">View ' + ic('chev', 14) + '</span></a>';
 }
 function coinsToEarn(b) {
   const r = S.cfg.rewards, p = S.cfg.pass || {}, base = (b.total || 0) - (b.pass_buy ? (p.price || 0) : 0);
@@ -258,7 +255,6 @@ function customerClick(e) {
   }
   if (a === 'pref') { C.pref = arg; if (C.time != null && !cSlotOk()) { C.time = null; C.step = 2; toast('That stylist is busy at your time — please pick another slot.', 'info', 4500); } renderBook(); return true; }
   if (a === 'drink') { C.drinks.has(arg) ? C.drinks.delete(arg) : C.drinks.add(arg); renderBook(); return true; }
-  if (a === 'coin-max') { C.coins = cQuote(1e9).maxCoins; cRefreshLive(); return true; }
   if (a === 'goto') { goStep(+arg); return true; }
   if (a === 'back') { goStep(C.step - 1); return true; }
   if (a === 'cta') { if (!cValid(C.step)) return true; if (C.step < 4) { if (C.step === 3 && C.time != null) { /* time stays */ } goStep(C.step + 1); } else { if (!cSlotOk()) { goStep(2); return true; } cSubmit(); } return true; }
@@ -289,7 +285,6 @@ function customerInput(e) {
   else if (t.id === 'w-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; C.pin = ''; if (validPhone(C.phone)) { lsSet('lr.phone', C.phone); loadWallet(C.phone).then(() => { if (UI.view === 'wallet') renderWallet(); renderHeader(); }); } }
   else if (t.id === 'f-q') { C.q = t.value; const h = $('#svc-host'); if (h) h.innerHTML = svcListHTML(); }
   else if (t.id === 'f-note') C.note = t.value;
-  else if (t.id === 'coin-range') { C.coins = +t.value; const q = cQuote(); const s = $('#sum'); if (s) { const keep = $('#coin-range'); s.innerHTML = sumHTML(); const nr = $('#coin-range'); if (nr) nr.focus({ preventScroll: true }); } refreshBar(); }
 }
 
 /* ---------- keep the salon's latest hours/offers in sync with the owner's settings ---------- */
@@ -308,15 +303,17 @@ function renderWallet() {
   const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, known = walletOk(), st = validPhone(C.phone) && w.phone === C.phone ? w.status : 'none';
   const hist = (w.history || []).map(h => '<li><div><b>' + esc(h.label || 'Pass') + '</b><small>' + relDay(h.date) + (h.status !== 'done' ? ' · ' + (STATUS[h.status] || {}).label.toLowerCase() : '') + '</small></div><span class="' + (h.earned ? 'plus' : 'minus') + '">' +
     (h.earned ? '+' + h.earned : '') + (h.earned && h.used ? ' / ' : '') + (h.used ? '−' + h.used : '') + (h.pass && !h.earned && !h.used ? 'Pass' : '') + '</span></li>').join('');
+  const adjH = (w.adj || []).map(x => '<li><div><b>' + esc(x.note || 'Salon adjustment') + '</b><small>' + relDay(new Date(x.t + 19800000).toISOString().slice(0, 10)) + '</small></div><span class="' + (x.delta > 0 ? 'plus' : 'minus') + '">' + (x.delta > 0 ? '+' : '−') + Math.abs(x.delta) + '</span></li>').join('');
   $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My <em>wallet</em></h1><p>Your coins and pass, all in one place.</p></section>' +
-    (known ? '<div class="wallet big"><div class="w-main"><div class="w-ic">' + ic('coin', 30) + '</div><div><small>Coin balance</small><b>' + w.coins + '</b><span>= ' + inr(w.coins * r.coinValue) + ' off your next visit</span></div></div>' +
+    (known ? '<div class="wallet big"><div class="w-main"><div class="w-ic">' + ic('coin', 30) + '</div><div><small>Coin balance</small><b>' + w.coins + '</b><span>= ' + inr(w.coins * r.coinValue) + ' · redeem at the shop counter</span></div></div>' +
       '<div class="w-sub"><span class="tag">Lifetime earned ' + (w.earned || 0) + '</span>' + (w.passUntil ? '<span class="tag ok">' + ic('star', 14) + ' ' + esc(p.name) + ' · until ' + fmtUntil(w.passUntil) + '</span>' : '') + '</div></div>' :
       '<section class="card"><div class="card-h"><h2>' + (st === 'locked' ? 'Unlock my wallet' : st === 'claim' ? 'Set my wallet PIN' : 'Find my wallet') + '</h2></div><p class="hint">Your wallet is tied to your mobile number and a private 4-digit PIN.</p><div class="phone"><i>+91</i><input id="w-phone" inputmode="numeric" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div>' +
       (st === 'new' ? '<p class="hint pin-note">' + ic('lock', 14) + ' No wallet yet for this number. It’s created with your first booking, locked with a PIN you choose.</p>' : '') +
       (st === 'locked' || st === 'claim' ? '<label class="fld pin-f"><span>' + ic('lock', 14) + (st === 'claim' ? ' Choose a wallet PIN <em>(4 digits)</em>' : ' Wallet PIN') + '</span><input id="w-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="' + (st === 'claim' ? 'new-password' : 'current-password') + '" placeholder="• • • •" value="' + esc(C.pin) + '">' + (w.msg ? '<small class="bad-t">' + esc(w.msg) + '</small>' : '<small>' + (st === 'claim' ? 'You have past visits with this number. Set a PIN to unlock your coins.' : 'Forgot your PIN? Ask the salon to reset it.') + '</small>') + '</label><button class="btn btn-primary btn-block" data-act="' + (st === 'claim' ? 'w-create' : 'w-open') + '">' + (st === 'claim' ? 'Set PIN &amp; open wallet' : 'Open wallet') + '</button>' : '') + '</section>') +
+    (known && w.due > 0 ? '<section class="card due-card"><div class="card-h"><h2>' + ic('coin', 20) + ' Balance due</h2><b class="due-big">₹' + w.due + '</b></div><p class="hint">This is left over from an earlier visit. You can pay it at your next visit — no need to do anything now.</p>' + ((w.dues || []).length ? '<ul class="hist">' + w.dues.map(x => '<li><div><b>' + esc(x.note || (x.delta > 0 ? 'Balance' : 'Paid')) + '</b><small>' + relDay(new Date(x.t + 19800000).toISOString().slice(0, 10)) + '</small></div><span class="' + (x.delta > 0 ? 'minus' : 'plus') + '">' + (x.delta > 0 ? '+₹' + x.delta : '−₹' + (-x.delta)) + '</span></li>').join('') + '</ul>' : '') + '</section>' : '') +
     (known && !w.passUntil && p && p.on ? '<div class="passc"><div class="pi">' + ic('star', 22) + '</div><div class="pt"><b>Get the ' + esc(p.name) + '</b><small>' + p.pct + '% off every service for ' + p.days + ' days · ' + inr(p.price) + ', paid at the salon.</small></div><a class="btn btn-primary btn-sm" href="#/book">Add to booking</a></div>' : '') +
-    '<section class="card"><div class="card-h"><h2>How coins work</h2></div><ol class="how"><li><b>Earn</b><span>' + r.earnPer100 + ' coins on every ₹100 you spend, added after your visit.</span></li><li><b>Use</b><span>1 coin = ₹' + r.coinValue + ' off. Cover up to ' + r.maxPct + '% of a bill, minimum ' + r.minRedeem + ' coins.</span></li><li><b>Save more</b><span>Bundles and the pass stack with coins.</span></li></ol></section>' +
-    (known ? '<section class="card"><div class="card-h"><h2>Activity</h2></div>' + (hist ? '<ul class="hist">' + hist + '</ul>' : '<p class="muted pad">Coins from your visits will show up here.</p>') + '</section>' : '') +
+    '<section class="card"><div class="card-h"><h2>How coins work</h2></div><ol class="how"><li><b>Earn</b><span>' + r.earnPer100 + ' coins on every ₹100 you spend, added after your visit.</span></li><li><b>Use</b><span>Coins can be redeemed at the shop counter — just ask the team. 1 coin = ₹' + r.coinValue + ' off.</span></li><li><b>Save more</b><span>Bundles and the pass stack with coins.</span></li></ol></section>' +
+    (known ? '<section class="card"><div class="card-h"><h2>Activity</h2></div>' + (hist || adjH ? '<ul class="hist">' + adjH + hist + '</ul>' : '<p class="muted pad">Coins from your visits will show up here.</p>') + '</section>' : '') +
     (known ? '<div class="center"><button class="linkb" data-act="w-lock">' + ic('lock', 14) + ' Lock wallet on this phone</button></div>' : '') +
     '<div class="center pad"><a class="btn btn-primary btn-lg" href="#/book">' + ic('plus', 18) + ' Book &amp; earn coins</a></div></div>';
 }

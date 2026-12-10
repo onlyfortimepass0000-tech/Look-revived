@@ -740,3 +740,16 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .t-edit { margin: 0 0 12px; }
 .ins-more { margin-top: 4px; } .ins-more > summary { cursor: pointer; font-weight: 800; color: var(--brand); padding: 10px 0; list-style: none; display: flex; justify-content: space-between; gap: 10px; } .ins-more > summary::-webkit-details-marker { display: none; } .ins-more > summary small { color: var(--ink-3); font-weight: 600; }
 .ins-more .ins-grid { margin-top: 8px; }
+
+/* ===== Dues · coins desk ===== */
+.due-t { color: var(--bad, #b3261e) !important; } .bad-t { color: var(--bad, #b3261e); }
+.due-chip { display: inline-block; justify-self: start; margin: 2px 0 3px; padding: 2px 8px; border-radius: 999px; font: 800 11px var(--sans); background: #FBE3E0; color: #9B2A20; }
+.due-ban { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: #FBE9E6; color: #7C2A22; border: 1px solid #F0C9C3; } .due-ban span { display: flex; align-items: center; gap: 6px; }
+.cx-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+.cx-tabs button { border: 0; background: none; padding: 9px; border-radius: 9px; font-weight: 800; color: var(--ink-2); cursor: pointer; } .cx-tabs button.on { background: var(--surface); color: var(--brand); box-shadow: var(--shadow); }
+.desk { display: grid; gap: 10px; } .desk-top { display: flex; align-items: flex-end; justify-content: space-between; } .desk-top small { display: block; color: var(--ink-3); } .desk-top b { font-size: 30px; line-height: 1.1; display: block; } .desk-top span { color: var(--ink-2); font-size: 13px; }
+.desk-f { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: end; } .desk-f .mini { margin: 0; } .desk-f .mini input { width: 100%; }
+.led { list-style: none; margin: 0; padding: 0; } .led li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); } .led b { display: block; font-size: 13.5px; font-weight: 700; } .led small { color: var(--ink-3); } .led .plus { color: var(--good); font-weight: 800; white-space: nowrap; } .led .minus { color: var(--bad, #b3261e); font-weight: 800; white-space: nowrap; }
+.inl { display: flex; gap: 8px; align-items: center; } .inl input { flex: 1; min-width: 0; }
+.bk-due { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; color: #9B2A20; font-weight: 700; font-size: 13.5px; }
+.due-card .card-h { align-items: center; } .due-big { font-size: 26px; color: var(--bad, #b3261e); }

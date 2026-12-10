@@ -19,15 +19,16 @@ const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').r
 const newId = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); return 'LR-' + Array.from(a, x => ALPHABET[x % ALPHABET.length]).join(''); };
 const num = v => Number(v) || 0;
 
-const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,created,updated';
+const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,created,updated';
+const inrS = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 const rowOut = r => r && ({ id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
   subtotal: num(r.subtotal), bundle_disc: num(r.bundle_disc), pass_disc: num(r.pass_disc), coins_used: num(r.coins_used), pass_buy: num(r.pass_buy), total: num(r.total),
-  status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), disp: num(r.disp), created: num(r.created), updated: num(r.updated) });
+  status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), disp: num(r.disp), paid: r.paid == null ? null : num(r.paid), coinpay: num(r.coinpay), due: num(r.due), created: num(r.created), updated: num(r.updated) });
 function parse(v, d) { if (v && typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return d; } }
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '5';
+const SCHEMA_V = '6';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -47,6 +48,18 @@ function ensure(db) {
       ['CREATE TABLE IF NOT EXISTS bookings_archive (LIKE bookings INCLUDING DEFAULTS)'],
       ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS disp INT DEFAULT 0'],
       ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS archived BIGINT'],
+      ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid INT'],
+      ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS coinpay INT DEFAULT 0'],
+      ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS due INT DEFAULT 0'],
+      ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS paid INT'],
+      ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS coinpay INT DEFAULT 0'],
+      ['ALTER TABLE bookings_archive ADD COLUMN IF NOT EXISTS due INT DEFAULT 0'],
+      ['CREATE TABLE IF NOT EXISTS dues (id TEXT PRIMARY KEY, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT)'],
+      ['CREATE INDEX IF NOT EXISTS dues_phone ON dues(phone)'],
+      ['CREATE TABLE IF NOT EXISTS coin_adj (id TEXT PRIMARY KEY, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT)'],
+      ['CREATE INDEX IF NOT EXISTS coin_adj_phone ON coin_adj(phone)'],
+      ['CREATE TABLE IF NOT EXISTS dues_archive (id TEXT, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT, archived BIGINT)'],
+      ['CREATE TABLE IF NOT EXISTS coin_adj_archive (id TEXT, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT, archived BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS passes_archive (phone TEXT, valid_to TEXT, archived BIGINT)'],
       ["INSERT INTO kv (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_V]]
     ]);
@@ -124,10 +137,11 @@ async function walletAuth(db, phone, name, pin, proof, now) {
 
 /* ---------- wallet: coins and pass for a phone number ---------- */
 async function wallet(db, phone, today) {
-  const r = await db.q("SELECT COALESCE(SUM(CASE WHEN status = 'done' THEN earned ELSE 0 END), 0) AS earned, COALESCE(SUM(CASE WHEN status IN ('new','confirmed','done') THEN coins_used ELSE 0 END), 0) AS used FROM bookings WHERE phone = $1", [phone]);
+  const r = await db.q("SELECT COALESCE(SUM(CASE WHEN status = 'done' THEN earned ELSE 0 END), 0) AS earned, COALESCE(SUM(CASE WHEN status IN ('new','confirmed','done') THEN coins_used ELSE 0 END), 0) AS used, " +
+    "(SELECT COALESCE(SUM(delta), 0) FROM coin_adj WHERE phone = $1) AS adj, (SELECT COALESCE(SUM(delta), 0) FROM dues WHERE phone = $1) AS due FROM bookings WHERE phone = $1", [phone]);
   const p = await db.q('SELECT valid_to FROM passes WHERE phone = $1', [phone]);
-  const until = p[0] && p[0].valid_to >= today ? p[0].valid_to : null;
-  return { coins: Math.max(0, num(r[0] && r[0].earned) - num(r[0] && r[0].used)), passUntil: until, earned: num(r[0] && r[0].earned) };
+  const until = p[0] && p[0].valid_to >= today ? p[0].valid_to : null, x = r[0] || {};
+  return { coins: Math.max(0, num(x.earned) - num(x.used) + num(x.adj)), passUntil: until, earned: num(x.earned), due: Math.max(0, num(x.due)) };
 }
 
 async function overlapping(db, date, start, dur, exceptId) {
@@ -147,7 +161,7 @@ async function createBooking(db, cfg, body, byOwner) {
   let w = { coins: 0, passUntil: null }, wstatus = 'ok';
   if (byOwner) w = await wallet(db, phone, now.date);
   else { const au = await walletAuth(db, phone, name, body.pin, body.proof, now); if (au.error) return pinFail(au.error); wstatus = au.status; if (au.verified) w = await wallet(db, phone, now.date); }
-  const q = quote(Object.assign({}, cfg, { services: live }), ids, { passActive: !!w.passUntil, balance: w.coins, coins: byOwner ? 0 : num(body.coins), buyPass: !byOwner && !!body.buyPass });
+  const q = quote(Object.assign({}, cfg, { services: live }), ids, { passActive: !!w.passUntil, balance: w.coins, coins: 0, buyPass: !byOwner && !!body.buyPass });
   const date = String(body.date || ''), start = Number(body.start), { open, close, step } = cfg.salon;
   if (!validDate(date) || !Number.isInteger(start)) return fail('Please pick a date and time.');
   if (date < now.date || date > addDays(now.date, 30)) return fail('That date is not available.');
@@ -196,7 +210,7 @@ async function setStatus(db, cfg, body) {
   const row = rows[0]; if (!row) return fail('Booking not found.', 404);
   const status = body.status || row.status;
   if (!STATUSES.includes(status)) return fail('Unknown status.');
-  let staff = row.staff, collected = num(row.collected), method = row.method, earned = num(row.earned), disp = num(row.disp);
+  let staff = row.staff, collected = num(row.collected), method = row.method, earned = num(row.earned), disp = num(row.disp), paid = row.paid == null ? null : num(row.paid), coinpay = num(row.coinpay), due = num(row.due);
   if (body.staff !== undefined) staff = cfg.staff.some(s => s.id === body.staff) ? body.staff : null;
   if (status === 'confirmed') {
     if (!staff) staff = row.pref || null;
@@ -210,13 +224,30 @@ async function setStatus(db, cfg, body) {
     disp = Math.min(collected, Math.max(0, disp));
     method = ['cash', 'upi', 'card'].includes(body.method) ? body.method : (row.method || 'cash');
     earned = Math.floor(Math.max(0, collected - (num(row.pass_buy) ? cfg.pass.price : 0)) / 100) * num(cfg.rewards.earnPer100);
+    /* coins the customer agreed to spend at the counter, cash actually received, and what is left to pay next visit */
+    const cv = Math.max(1, num(cfg.rewards.coinValue) || 1);
+    let cpay = body.coins !== undefined && body.coins !== '' ? Math.max(0, Math.round(+body.coins) || 0) : 0;
+    if (cpay) {
+      const prev = (await db.q('SELECT delta FROM coin_adj WHERE id = $1', ['c:' + row.id]))[0], w = await wallet(db, row.phone, now.date), avail = w.coins - (prev ? num(prev.delta) : 0);
+      if (cpay > avail) return fail('Not enough coins — this customer has ' + Math.max(0, avail) + '.');
+      cpay = Math.min(cpay, Math.floor(collected / cv));
+    }
+    coinpay = cpay;
+    const given = body.paid !== undefined && body.paid !== '' && Number.isFinite(+body.paid) ? Math.max(0, Math.round(+body.paid)) : null;
+    paid = given == null ? Math.max(0, collected - cpay * cv) : given;
+    due = Math.max(0, collected - cpay * cv - paid);
     if (num(row.pass_buy) && row.status !== 'done') {
       const ex = await db.q('SELECT valid_to FROM passes WHERE phone = $1', [row.phone]);
       const base = ex[0] && ex[0].valid_to > now.date ? ex[0].valid_to : now.date;
       await db.q('INSERT INTO passes (phone, valid_to) VALUES ($1, $2) ON CONFLICT (phone) DO UPDATE SET valid_to = EXCLUDED.valid_to', [row.phone, addDays(base, num(cfg.pass.days) || 90)]);
     }
-  } else if (row.status === 'done') { collected = 0; method = null; earned = 0; disp = 0; }
-  await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, disp=$6, updated=$7 WHERE id=$8', [status, staff, collected, method, earned, disp, Date.now(), row.id]);
+  } else if (row.status === 'done') { collected = 0; method = null; earned = 0; disp = 0; paid = null; coinpay = 0; due = 0; }
+  await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, disp=$6, paid=$7, coinpay=$8, due=$9, updated=$10 WHERE id=$11', [status, staff, collected, method, earned, disp, paid, coinpay, due, Date.now(), row.id]);
+  if (status === 'done' || row.status === 'done') {
+    const ts = Date.now(), up = (tbl, id, delta, note) => db.q('INSERT INTO ' + tbl + ' (id, phone, booking_id, delta, note, created) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO UPDATE SET delta = EXCLUDED.delta, note = EXCLUDED.note, created = EXCLUDED.created', [id, row.phone, row.id, delta, note, ts]);
+    if (status === 'done' && coinpay) await up('coin_adj', 'c:' + row.id, -coinpay, 'Used at the counter'); else await db.q('DELETE FROM coin_adj WHERE id = $1', ['c:' + row.id]);
+    if (status === 'done' && due) await up('dues', 'd:' + row.id, due, cleanText(body.note, 80) || 'Pay next visit'); else await db.q('DELETE FROM dues WHERE id = $1', ['d:' + row.id]);
+  }
   const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [row.id]);
   await sheetPush(db, cfg, [rowOut(out[0])]);
   return json({ ok: true, booking: rowOut(out[0]) });
@@ -314,7 +345,7 @@ async function handle(request) {
 
   if (path === '/api/config') return json({ config: publicConfig(cfg), now }, 200, 'public, s-maxage=8, stale-while-revalidate=20');
   if (path === '/api/wallet') {
-    const none = status => json({ status, coins: 0, passUntil: null, earned: 0, history: [] });
+    const none = status => json({ status, coins: 0, passUntil: null, earned: 0, due: 0, dues: [], history: [] });
     const ph = cleanPhone(q('phone')); if (ph.length !== 10) return none('none');
     const acct = await getAcct(db, ph);
     if (!acct) return none(await hasHistory(db, ph) ? 'claim' : 'new');
@@ -323,7 +354,9 @@ async function handle(request) {
     const w = await wallet(db, ph, now.date);
     const rows = await db.q("SELECT id, day, items, coins_used, earned, status, pass_buy FROM bookings WHERE phone = $1 AND status IN ('new','confirmed','done') ORDER BY created DESC LIMIT 30", [ph]);
     const history = rows.map(r => ({ id: r.id, date: r.day, label: parse(r.items, []).map(i => i.name).join(' · '), status: r.status, earned: r.status === 'done' ? num(r.earned) : 0, used: num(r.coins_used), pass: !!num(r.pass_buy) })).filter(h => h.earned || h.used || h.pass);
-    return json({ status: 'ok', coins: w.coins, passUntil: w.passUntil, earned: w.earned, history });
+    const dr = await db.q('SELECT id, delta, note, created FROM dues WHERE phone = $1 ORDER BY created DESC LIMIT 20', [ph]);
+    const ad = await db.q('SELECT id, delta, note, created FROM coin_adj WHERE phone = $1 ORDER BY created DESC LIMIT 20', [ph]);
+    return json({ status: 'ok', coins: w.coins, passUntil: w.passUntil, earned: w.earned, due: w.due, dues: dr.map(r => ({ id: r.id, delta: num(r.delta), note: r.note || '', t: num(r.created) })), adj: ad.map(r => ({ id: r.id, delta: num(r.delta), note: r.note || '', t: num(r.created) })), history });
   }
   if (path === '/api/wallet/setpin' && method === 'POST') {
     const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Enter a valid 10-digit mobile number.');
@@ -384,12 +417,44 @@ async function handle(request) {
       const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.'); if (!goodPin(body.pin)) return fail('PIN must be 4 digits.');
       await setPin(db, ph, '', String(body.pin), true); return json({ ok: true });
     }
+    if (path === '/api/owner/coins' && method === 'POST') {
+      const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.');
+      const delta = Math.round(+body.delta); if (!delta || Math.abs(delta) > 100000) return fail('Enter a number of coins (not zero).');
+      const w = await wallet(db, ph, now.date); if (w.coins + delta < 0) return fail('This customer only has ' + w.coins + ' coins.');
+      await db.q('INSERT INTO coin_adj (id, phone, booking_id, delta, note, created) VALUES ($1,$2,NULL,$3,$4,$5)', ['a:' + newId(), ph, delta, cleanText(body.note, 80) || (delta > 0 ? 'Added by the salon' : 'Used at the counter'), Date.now()]);
+      return json({ ok: true, coins: w.coins + delta });
+    }
+    if (path === '/api/owner/dues' && method === 'POST') {
+      const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.');
+      const delta = Math.round(+body.delta); if (!delta || Math.abs(delta) > 1000000) return fail('Enter an amount in rupees (not zero).');
+      const w = await wallet(db, ph, now.date); if (w.due + delta < 0) return fail('Only ' + inrS(w.due) + ' is outstanding.');
+      await db.q('INSERT INTO dues (id, phone, booking_id, delta, note, created) VALUES ($1,$2,NULL,$3,$4,$5)', ['m:' + newId(), ph, delta, cleanText(body.note, 80) || (delta > 0 ? 'Added by the salon' : 'Paid'), Date.now()]);
+      return json({ ok: true, due: w.due + delta });
+    }
+    if (path === '/api/owner/wallets') {
+      const rows = await db.q("SELECT p.phone, COALESCE(b.earned, 0) - COALESCE(b.used, 0) + COALESCE(a.adj, 0) AS coins, COALESCE(d.due, 0) AS due FROM (SELECT phone FROM bookings UNION SELECT phone FROM coin_adj UNION SELECT phone FROM dues) p " +
+        "LEFT JOIN (SELECT phone, SUM(CASE WHEN status = 'done' THEN earned ELSE 0 END) AS earned, SUM(CASE WHEN status IN ('new','confirmed','done') THEN coins_used ELSE 0 END) AS used FROM bookings GROUP BY phone) b ON b.phone = p.phone " +
+        "LEFT JOIN (SELECT phone, SUM(delta) AS adj FROM coin_adj GROUP BY phone) a ON a.phone = p.phone LEFT JOIN (SELECT phone, SUM(delta) AS due FROM dues GROUP BY phone) d ON d.phone = p.phone");
+      const wallets = {}; rows.forEach(r => { const c = Math.max(0, num(r.coins)), d = Math.max(0, num(r.due)); if (c || d) wallets[r.phone] = { coins: c, due: d }; });
+      return json({ wallets });
+    }
+    if (path === '/api/owner/ledger') {
+      const ph = cleanPhone(q('phone')); if (ph.length !== 10) return fail('Invalid number.');
+      const w = await wallet(db, ph, now.date);
+      const adj = await db.q('SELECT id, delta, note, created FROM coin_adj WHERE phone = $1 ORDER BY created DESC LIMIT 60', [ph]);
+      const dues = await db.q('SELECT id, delta, note, booking_id, created FROM dues WHERE phone = $1 ORDER BY created DESC LIMIT 60', [ph]);
+      const won = await db.q("SELECT id, items, earned, coins_used, updated FROM bookings WHERE phone = $1 AND status = 'done' AND (earned > 0 OR coins_used > 0) ORDER BY updated DESC LIMIT 60", [ph]);
+      const coinEntries = adj.map(r => ({ id: r.id, delta: num(r.delta), note: r.note || '', t: num(r.created) }))
+        .concat(won.flatMap(r => { const l = parse(r.items, []).map(i => i.name).join(' · '); return [num(r.earned) ? { id: r.id + ':e', delta: num(r.earned), note: 'Visit · ' + l, t: num(r.updated) } : null, num(r.coins_used) ? { id: r.id + ':u', delta: -num(r.coins_used), note: 'Used when booking · ' + l, t: num(r.updated) } : null].filter(Boolean); }))
+        .sort((x, y) => y.t - x.t).slice(0, 60);
+      return json({ coins: w.coins, due: w.due, coinEntries, dueEntries: dues.map(r => ({ id: r.id, delta: num(r.delta), note: r.note || '', booking: r.booking_id, t: num(r.created) })) });
+    }
     if (path === '/api/owner/fetch-csv' && method === 'POST') return fetchCsv(body);
     if (path === '/api/owner/sheet-status') { const r = await db.q('SELECT v FROM kv WHERE k = $1', ['sheet_status']); return json({ status: r[0] ? parse(r[0].v, null) : null }); }
     if (path === '/api/owner/reset' && method === 'POST') { if (body.confirm !== 'DELETE') return fail('Confirmation missing.', 400); 
       /* Never lose data: everything is copied to an archive table first, then cleared, all in one transaction. */
-      const cols = 'id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,created,updated';
-      await tx(db, [['INSERT INTO bookings_archive (' + cols + ',archived) SELECT ' + cols + ', $1 FROM bookings', [Date.now()]], ['INSERT INTO passes_archive (phone, valid_to, archived) SELECT phone, valid_to, $1 FROM passes', [Date.now()]], ['DELETE FROM bookings'], ['DELETE FROM passes']]);
+      const cols = 'id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,created,updated';
+      await tx(db, [['INSERT INTO bookings_archive (' + cols + ',archived) SELECT ' + cols + ', $1 FROM bookings', [Date.now()]], ['INSERT INTO passes_archive (phone, valid_to, archived) SELECT phone, valid_to, $1 FROM passes', [Date.now()]], ['INSERT INTO dues_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM dues', [Date.now()]], ['INSERT INTO coin_adj_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM coin_adj', [Date.now()]], ['DELETE FROM dues'], ['DELETE FROM coin_adj'], ['DELETE FROM bookings'], ['DELETE FROM passes']]);
       return json({ ok: true }); }
   }
   return fail('Unknown endpoint', 404);

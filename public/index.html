@@ -753,6 +753,19 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .ins-more { margin-top: 4px; } .ins-more > summary { cursor: pointer; font-weight: 800; color: var(--brand); padding: 10px 0; list-style: none; display: flex; justify-content: space-between; gap: 10px; } .ins-more > summary::-webkit-details-marker { display: none; } .ins-more > summary small { color: var(--ink-3); font-weight: 600; }
 .ins-more .ins-grid { margin-top: 8px; }
 
+/* ===== Dues · coins desk ===== */
+.due-t { color: var(--bad, #b3261e) !important; } .bad-t { color: var(--bad, #b3261e); }
+.due-chip { display: inline-block; justify-self: start; margin: 2px 0 3px; padding: 2px 8px; border-radius: 999px; font: 800 11px var(--sans); background: #FBE3E0; color: #9B2A20; }
+.due-ban { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: #FBE9E6; color: #7C2A22; border: 1px solid #F0C9C3; } .due-ban span { display: flex; align-items: center; gap: 6px; }
+.cx-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+.cx-tabs button { border: 0; background: none; padding: 9px; border-radius: 9px; font-weight: 800; color: var(--ink-2); cursor: pointer; } .cx-tabs button.on { background: var(--surface); color: var(--brand); box-shadow: var(--shadow); }
+.desk { display: grid; gap: 10px; } .desk-top { display: flex; align-items: flex-end; justify-content: space-between; } .desk-top small { display: block; color: var(--ink-3); } .desk-top b { font-size: 30px; line-height: 1.1; display: block; } .desk-top span { color: var(--ink-2); font-size: 13px; }
+.desk-f { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: end; } .desk-f .mini { margin: 0; } .desk-f .mini input { width: 100%; }
+.led { list-style: none; margin: 0; padding: 0; } .led li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); } .led b { display: block; font-size: 13.5px; font-weight: 700; } .led small { color: var(--ink-3); } .led .plus { color: var(--good); font-weight: 800; white-space: nowrap; } .led .minus { color: var(--bad, #b3261e); font-weight: 800; white-space: nowrap; }
+.inl { display: flex; gap: 8px; align-items: center; } .inl input { flex: 1; min-width: 0; }
+.bk-due { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; color: #9B2A20; font-weight: 700; font-size: 13.5px; }
+.due-card .card-h { align-items: center; } .due-big { font-size: 26px; color: var(--bad, #b3261e); }
+
 </style>
 </head>
 <body>
@@ -1106,13 +1119,13 @@ const wpins = () => { try { return JSON.parse(lsGet('lr.wpins') || '{}') || {}; 
 const wpinGet = ph => wpins()[ph] || '';
 const wpinSet = (ph, pin) => { const m = wpins(); m[ph] = pin; lsSet('lr.wpins', JSON.stringify(m)); };
 const wpinDel = ph => { const m = wpins(); delete m[ph]; lsSet('lr.wpins', JSON.stringify(m)); };
-const emptyWallet = (phone, status, msg) => ({ coins: 0, passUntil: null, phone: phone || '', status: status || 'none', earned: 0, history: [], msg: msg || '' });
+const emptyWallet = (phone, status, msg) => ({ coins: 0, passUntil: null, phone: phone || '', status: status || 'none', earned: 0, due: 0, dues: [], adj: [], history: [], msg: msg || '' });
 async function loadWallet(phone, pin) {
   if (!validPhone(phone)) { S.wallet = emptyWallet('', 'none'); return S.wallet; }
   const use = pin || wpinGet(phone);
   try {
     const d = await api('/api/wallet?phone=' + phone, { wpin: use });
-    S.wallet = d.status === 'ok' ? { coins: d.coins, passUntil: d.passUntil, phone, status: 'ok', earned: d.earned || 0, history: d.history || [], msg: '' } : emptyWallet(phone, d.status);
+    S.wallet = d.status === 'ok' ? { coins: d.coins, passUntil: d.passUntil, phone, status: 'ok', earned: d.earned || 0, due: d.due || 0, dues: d.dues || [], adj: d.adj || [], history: d.history || [], msg: '' } : emptyWallet(phone, d.status);
     if (d.status === 'ok' && use) wpinSet(phone, use);
   } catch (e) {
     if (e.status === 401 || e.status === 429) { if (!pin) wpinDel(phone); S.wallet = emptyWallet(phone, 'locked', e.message); S.wallet.bad = true; }
@@ -1138,7 +1151,7 @@ const C = {
 /* ---------- derived ---------- */
 const cSvcs = () => (S.cfg ? S.cfg.services : []).filter(s => C.g === 'all' || s.g === 'u' || s.g === C.g);
 function cQuote(coins) {
-  return quote(S.cfg, Array.from(C.sel), { passActive: !!S.wallet.passUntil, balance: S.wallet.coins, coins: coins == null ? C.coins : coins, buyPass: C.buyPass });
+  return quote(S.cfg, Array.from(C.sel), { passActive: !!S.wallet.passUntil, balance: S.wallet.coins, coins: 0, buyPass: C.buyPass });
 }
 function cDays() { const t = nowIST().date; return Array.from({ length: 8 }, (_, i) => addDays(t, i)); }
 const walletOk = () => validPhone(C.phone) && S.wallet.phone === C.phone && S.wallet.status === 'ok';
@@ -1177,7 +1190,7 @@ function cRefreshLive() {
 function rewardsHTML() {
   const r = S.cfg.rewards, w = S.wallet, ok = walletOk();
   return '<div class="rw"><div class="rw-ic">' + ic('coin', 26) + '</div><div class="rw-t"><b>Earn ' + r.earnPer100 + ' coins on every ₹100</b>' +
-    '<small>' + (ok ? (w.coins > 0 ? 'You have <b>' + w.coins + ' coins</b> = ₹' + w.coins * r.coinValue + ' off — use them at checkout.' : 'Your coins will show here after your first visit.') : '1 coin = ₹' + r.coinValue + ' off · use up to ' + r.maxPct + '% of any bill · your coins are private to your mobile number, protected by a wallet PIN.') + '</small></div></div>';
+    '<small>' + (ok ? (w.coins > 0 ? 'You have <b>' + w.coins + ' coins</b> = ₹' + w.coins * r.coinValue + ' off — coins can be redeemed at the shop counter.' : 'Your coins will show here after your first visit.') + (w.due > 0 ? ' <b class="bad-t">Balance due ₹' + w.due + '</b> from a past visit.' : '') : '1 coin = ₹' + r.coinValue + ' off · coins can be redeemed at the shop counter · your coins are private to your mobile number, protected by a wallet PIN.') + '</small></div></div>';
 }
 function bundlesHTML() {
   const bs = S.cfg.bundles || []; if (!bs.length) return '';
@@ -1217,15 +1230,12 @@ function sumHTML() {
   let h = '<div class="sumbox">' + q.list.map(s => line(esc(s.name), (s.from ? 'from ' : '') + inr(s.price) + (s.from ? '*' : ''))).join('');
   if (q.bundleDisc) h += line('Bundle saving', '−' + inr(q.bundleDisc), 'save');
   if (q.passDisc) h += line(esc(S.cfg.pass.name) + ' · ' + S.cfg.pass.pct + '% off', '−' + inr(q.passDisc), 'save');
-  if (q.coins) h += line('Coins used (' + q.coins + ')', '−' + inr(q.coinDisc), 'save');
   if (q.passBuy) h += line(esc(S.cfg.pass.name) + ' (new)', inr(q.passPrice));
   h += '<div class="ln tot"><span>' + (q.est ? 'Estimated total at the salon' : 'To pay at the salon') + '</span><b>' + (q.est ? 'from ' : '') + inr(q.total) + '</b></div></div>' + (q.est ? '<p class="from-note">' + FROM_NOTE + '</p>' : '');
-  if (ok && w.coins > 0 && q.maxCoins >= r.minRedeem) {
-    h += '<div class="coinbox"><div class="cb-h"><b>' + ic('coin', 18) + ' Use your coins</b><small>You have ' + w.coins + ' · up to ' + q.maxCoins + ' on this bill</small></div>' +
-      '<input id="coin-range" type="range" min="0" max="' + q.maxCoins + '" step="1" value="' + q.coins + '" aria-label="Coins to use"><div class="cb-f"><span>' + q.coins + ' coins = <b>−' + inr(q.coinDisc) + '</b></span><button class="btn btn-ghost btn-xs" data-act="coin-max">Use max</button></div></div>';
-  } else if (ok && w.coins === 0) h += '<p class="hint">' + ic('coin', 14) + ' No coins yet — you’ll earn <b>' + q.earn + '</b> on this visit.</p>';
-  else if (!validPhone(C.phone)) h += '<p class="hint">' + ic('coin', 14) + ' Enter your mobile number above to see and use your coins.</p>';
-  else if (!ok && w.phone === C.phone && w.status === 'locked') h += '<p class="hint">' + ic('lock', 14) + ' Enter your wallet PIN above to use your coins and pass on this booking.</p>';
+  if (ok && w.coins > 0) h += '<p class="hint">' + ic('coin', 14) + ' You have <b>' + w.coins + ' coins</b> — they can be redeemed at the shop counter.</p>';
+  else if (ok && w.coins === 0) h += '<p class="hint">' + ic('coin', 14) + ' No coins yet — you’ll earn <b>' + q.earn + '</b> on this visit.</p>';
+  else if (!validPhone(C.phone)) h += '<p class="hint">' + ic('coin', 14) + ' Enter your mobile number above to see your coins.</p>';
+  else if (!ok && w.phone === C.phone && w.status === 'locked') h += '<p class="hint">' + ic('lock', 14) + ' Enter your wallet PIN above to see your coins and use your pass on this booking.</p>';
   if (q.earn && validPhone(C.phone)) h += '<p class="earn">' + ic('star', 14) + ' You’ll earn <b>' + q.earn + ' coins</b> after this visit.</p>';
   return h;
 }
@@ -1310,14 +1320,14 @@ function myCard(b, hero) {
   const msg = b.status === 'new' ? 'The salon has your request and will confirm shortly. This page updates by itself.' : b.status === 'confirmed' ? (b.staffName ? 'You’re booked with ' + esc(b.staffName) + '. Pay at the salon.' : 'You’re all set. Pay at the salon.') :
     b.status === 'declined' ? 'Sorry, the salon couldn’t take this time. Please book another slot.' : b.status === 'done' && b.earned ? 'You earned ' + b.earned + ' coins from this visit 🎉' : '';
   return '<article class="bk' + (hero ? ' hero-bk' : '') + (past ? ' past' : '') + '"><div class="bk-top"><div><b class="bk-when">' + relDay(b.date) + ' · ' + fmtTime(b.start) + '</b><small>' + longDay(b.date) + ' · ' + dur(b.dur) + '</small></div>' + chip(b.status) + '</div>' +
-    '<p class="bk-items">' + esc(itemsText(b)) + '</p>' + (hero || b.status === 'new' || b.status === 'confirmed' ? tracker(b) : '') + (['new', 'confirmed'].includes(b.status) && coinsToEarn(b) ? '<div class="earn-b"><span class="eb-ic">' + ic('coin', 22) + '</span><div><b>+' + coinsToEarn(b) + ' coins</b><small>you’ll earn when this visit is complete</small></div></div>' : '') + (msg ? '<p class="bk-msg">' + msg + '</p>' : '') + savedLine(b) +
+    '<p class="bk-items">' + esc(itemsText(b)) + '</p>' + (hero || b.status === 'new' || b.status === 'confirmed' ? tracker(b) : '') + (['new', 'confirmed'].includes(b.status) && coinsToEarn(b) ? '<div class="earn-b"><span class="eb-ic">' + ic('coin', 22) + '</span><div><b>+' + coinsToEarn(b) + ' coins</b><small>you’ll earn when this visit is complete</small></div></div>' : '') + (msg ? '<p class="bk-msg">' + msg + '</p>' : '') + (b.status === 'done' && b.due ? '<p class="bk-due">' + ic('coin', 14) + ' Balance ₹' + b.due + ' to pay at your next visit</p>' : '') + savedLine(b) +
     '<div class="bk-foot"><span>Total <b>' + inr(b.total) + '</b> <em>· ' + (b.status === 'done' ? 'paid at salon' : 'pay at salon') + '</em></span><span class="bk-id">' + esc(b.id) + '</span></div>' +
     '<div class="bk-act">' + (canCancel ? '<button class="btn btn-ghost btn-sm' + (C.cancelArm === b.id ? ' danger' : '') + '" data-act="cancel" data-arg="' + esc(b.id) + '">' + (C.cancelArm === b.id ? 'Tap again to cancel' : 'Cancel') + '</button>' : '') +
     '<button class="btn btn-ghost btn-sm" data-act="again" data-arg="' + esc(b.id) + '">' + ic('repeat', 14) + ' Book again</button></div></article>';
 }
 function walletCardHTML() {
   const w = S.wallet, r = S.cfg.rewards, hasPhone = walletOk();
-  return '<a class="wal-mini" href="#/wallet"><span class="wm-ic">' + ic('coin', 18) + '</span><span class="wm-t">' + (hasPhone ? '<b>' + w.coins + ' coins</b> in your wallet · worth ' + inr(w.coins * r.coinValue) : 'Your coin wallet') + '</span><span class="wm-go">View ' + ic('chev', 14) + '</span></a>';
+  return '<a class="wal-mini" href="#/wallet"><span class="wm-ic">' + ic('coin', 18) + '</span><span class="wm-t">' + (hasPhone ? '<b>' + w.coins + ' coins</b> in your wallet · worth ' + inr(w.coins * r.coinValue) + (w.due > 0 ? ' · <b class="bad-t">₹' + w.due + ' due</b>' : '') : 'Your coin wallet') + '</span><span class="wm-go">View ' + ic('chev', 14) + '</span></a>';
 }
 function coinsToEarn(b) {
   const r = S.cfg.rewards, p = S.cfg.pass || {}, base = (b.total || 0) - (b.pass_buy ? (p.price || 0) : 0);
@@ -1382,7 +1392,6 @@ function customerClick(e) {
   }
   if (a === 'pref') { C.pref = arg; if (C.time != null && !cSlotOk()) { C.time = null; C.step = 2; toast('That stylist is busy at your time — please pick another slot.', 'info', 4500); } renderBook(); return true; }
   if (a === 'drink') { C.drinks.has(arg) ? C.drinks.delete(arg) : C.drinks.add(arg); renderBook(); return true; }
-  if (a === 'coin-max') { C.coins = cQuote(1e9).maxCoins; cRefreshLive(); return true; }
   if (a === 'goto') { goStep(+arg); return true; }
   if (a === 'back') { goStep(C.step - 1); return true; }
   if (a === 'cta') { if (!cValid(C.step)) return true; if (C.step < 4) { if (C.step === 3 && C.time != null) { /* time stays */ } goStep(C.step + 1); } else { if (!cSlotOk()) { goStep(2); return true; } cSubmit(); } return true; }
@@ -1413,7 +1422,6 @@ function customerInput(e) {
   else if (t.id === 'w-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; C.pin = ''; if (validPhone(C.phone)) { lsSet('lr.phone', C.phone); loadWallet(C.phone).then(() => { if (UI.view === 'wallet') renderWallet(); renderHeader(); }); } }
   else if (t.id === 'f-q') { C.q = t.value; const h = $('#svc-host'); if (h) h.innerHTML = svcListHTML(); }
   else if (t.id === 'f-note') C.note = t.value;
-  else if (t.id === 'coin-range') { C.coins = +t.value; const q = cQuote(); const s = $('#sum'); if (s) { const keep = $('#coin-range'); s.innerHTML = sumHTML(); const nr = $('#coin-range'); if (nr) nr.focus({ preventScroll: true }); } refreshBar(); }
 }
 
 /* ---------- keep the salon's latest hours/offers in sync with the owner's settings ---------- */
@@ -1432,15 +1440,17 @@ function renderWallet() {
   const w = S.wallet, r = S.cfg.rewards, p = S.cfg.pass, known = walletOk(), st = validPhone(C.phone) && w.phone === C.phone ? w.status : 'none';
   const hist = (w.history || []).map(h => '<li><div><b>' + esc(h.label || 'Pass') + '</b><small>' + relDay(h.date) + (h.status !== 'done' ? ' · ' + (STATUS[h.status] || {}).label.toLowerCase() : '') + '</small></div><span class="' + (h.earned ? 'plus' : 'minus') + '">' +
     (h.earned ? '+' + h.earned : '') + (h.earned && h.used ? ' / ' : '') + (h.used ? '−' + h.used : '') + (h.pass && !h.earned && !h.used ? 'Pass' : '') + '</span></li>').join('');
+  const adjH = (w.adj || []).map(x => '<li><div><b>' + esc(x.note || 'Salon adjustment') + '</b><small>' + relDay(new Date(x.t + 19800000).toISOString().slice(0, 10)) + '</small></div><span class="' + (x.delta > 0 ? 'plus' : 'minus') + '">' + (x.delta > 0 ? '+' : '−') + Math.abs(x.delta) + '</span></li>').join('');
   $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My <em>wallet</em></h1><p>Your coins and pass, all in one place.</p></section>' +
-    (known ? '<div class="wallet big"><div class="w-main"><div class="w-ic">' + ic('coin', 30) + '</div><div><small>Coin balance</small><b>' + w.coins + '</b><span>= ' + inr(w.coins * r.coinValue) + ' off your next visit</span></div></div>' +
+    (known ? '<div class="wallet big"><div class="w-main"><div class="w-ic">' + ic('coin', 30) + '</div><div><small>Coin balance</small><b>' + w.coins + '</b><span>= ' + inr(w.coins * r.coinValue) + ' · redeem at the shop counter</span></div></div>' +
       '<div class="w-sub"><span class="tag">Lifetime earned ' + (w.earned || 0) + '</span>' + (w.passUntil ? '<span class="tag ok">' + ic('star', 14) + ' ' + esc(p.name) + ' · until ' + fmtUntil(w.passUntil) + '</span>' : '') + '</div></div>' :
       '<section class="card"><div class="card-h"><h2>' + (st === 'locked' ? 'Unlock my wallet' : st === 'claim' ? 'Set my wallet PIN' : 'Find my wallet') + '</h2></div><p class="hint">Your wallet is tied to your mobile number and a private 4-digit PIN.</p><div class="phone"><i>+91</i><input id="w-phone" inputmode="numeric" placeholder="10-digit number" value="' + esc(C.phone) + '" maxlength="10"></div>' +
       (st === 'new' ? '<p class="hint pin-note">' + ic('lock', 14) + ' No wallet yet for this number. It’s created with your first booking, locked with a PIN you choose.</p>' : '') +
       (st === 'locked' || st === 'claim' ? '<label class="fld pin-f"><span>' + ic('lock', 14) + (st === 'claim' ? ' Choose a wallet PIN <em>(4 digits)</em>' : ' Wallet PIN') + '</span><input id="w-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="' + (st === 'claim' ? 'new-password' : 'current-password') + '" placeholder="• • • •" value="' + esc(C.pin) + '">' + (w.msg ? '<small class="bad-t">' + esc(w.msg) + '</small>' : '<small>' + (st === 'claim' ? 'You have past visits with this number. Set a PIN to unlock your coins.' : 'Forgot your PIN? Ask the salon to reset it.') + '</small>') + '</label><button class="btn btn-primary btn-block" data-act="' + (st === 'claim' ? 'w-create' : 'w-open') + '">' + (st === 'claim' ? 'Set PIN &amp; open wallet' : 'Open wallet') + '</button>' : '') + '</section>') +
+    (known && w.due > 0 ? '<section class="card due-card"><div class="card-h"><h2>' + ic('coin', 20) + ' Balance due</h2><b class="due-big">₹' + w.due + '</b></div><p class="hint">This is left over from an earlier visit. You can pay it at your next visit — no need to do anything now.</p>' + ((w.dues || []).length ? '<ul class="hist">' + w.dues.map(x => '<li><div><b>' + esc(x.note || (x.delta > 0 ? 'Balance' : 'Paid')) + '</b><small>' + relDay(new Date(x.t + 19800000).toISOString().slice(0, 10)) + '</small></div><span class="' + (x.delta > 0 ? 'minus' : 'plus') + '">' + (x.delta > 0 ? '+₹' + x.delta : '−₹' + (-x.delta)) + '</span></li>').join('') + '</ul>' : '') + '</section>' : '') +
     (known && !w.passUntil && p && p.on ? '<div class="passc"><div class="pi">' + ic('star', 22) + '</div><div class="pt"><b>Get the ' + esc(p.name) + '</b><small>' + p.pct + '% off every service for ' + p.days + ' days · ' + inr(p.price) + ', paid at the salon.</small></div><a class="btn btn-primary btn-sm" href="#/book">Add to booking</a></div>' : '') +
-    '<section class="card"><div class="card-h"><h2>How coins work</h2></div><ol class="how"><li><b>Earn</b><span>' + r.earnPer100 + ' coins on every ₹100 you spend, added after your visit.</span></li><li><b>Use</b><span>1 coin = ₹' + r.coinValue + ' off. Cover up to ' + r.maxPct + '% of a bill, minimum ' + r.minRedeem + ' coins.</span></li><li><b>Save more</b><span>Bundles and the pass stack with coins.</span></li></ol></section>' +
-    (known ? '<section class="card"><div class="card-h"><h2>Activity</h2></div>' + (hist ? '<ul class="hist">' + hist + '</ul>' : '<p class="muted pad">Coins from your visits will show up here.</p>') + '</section>' : '') +
+    '<section class="card"><div class="card-h"><h2>How coins work</h2></div><ol class="how"><li><b>Earn</b><span>' + r.earnPer100 + ' coins on every ₹100 you spend, added after your visit.</span></li><li><b>Use</b><span>Coins can be redeemed at the shop counter — just ask the team. 1 coin = ₹' + r.coinValue + ' off.</span></li><li><b>Save more</b><span>Bundles and the pass stack with coins.</span></li></ol></section>' +
+    (known ? '<section class="card"><div class="card-h"><h2>Activity</h2></div>' + (hist || adjH ? '<ul class="hist">' + adjH + hist + '</ul>' : '<p class="muted pad">Coins from your visits will show up here.</p>') + '</section>' : '') +
     (known ? '<div class="center"><button class="linkb" data-act="w-lock">' + ic('lock', 14) + ' Lock wallet on this phone</button></div>' : '') +
     '<div class="center pad"><a class="btn btn-primary btn-lg" href="#/book">' + ic('plus', 18) + ' Book &amp; earn coins</a></div></div>';
 }
@@ -1455,7 +1465,7 @@ const O = {
   tab: 'today', authed: false, pin: S.pin, checking: false, loginErr: '',
   live: new Map(), cfg: null, since: 0, cfgv: -1, seen: new Set(), firstLoad: true,
   sample: false, sdata: null,
-  cx: { q: '', seg: 'all', sort: 'recent', open: '' }, team: { sel: '', date: null }, more: 'insights', setOpen: {}, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
+  cx: { q: '', seg: 'all', sort: 'recent', open: '', tab: 'visits', cn: '', cnote: '', bn: '', bnote: '' }, wal: {}, walOk: false, walAt: 0, led: null, team: { sel: '', date: null }, more: 'insights', setOpen: {}, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
 };
 const OTABS = [['today', 'Today', 'home'], ['team', 'Team', 'user'], ['customers', 'Customers', 'coin'], ['menu', 'Menu', 'scissors'], ['more', 'More', 'gear']];
 const oDraftTab = () => O.tab === 'menu' || (O.tab === 'more' && O.more === 'settings');
@@ -1483,7 +1493,7 @@ async function oPoll() {
     });
     if (fresh.length && !O.firstLoad) oAlert(fresh);
     O.firstLoad = false;
-    oUpdatePending();
+    oUpdatePending(); oWallets();
     if (changed && UI.view === 'owner' && !O.modal && !oEditing() && !oDraftTab()) renderOwner();
     else if (UI.view === 'owner') oUpdateBadges();
   } catch (e) {
@@ -1492,6 +1502,18 @@ async function oPoll() {
   }
 }
 function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'more' || O.tab === 'customers' || O.tab === 'menu' || O.tab === 'team'); }
+async function oWallets(force) {
+  if (O.sample || !O.authed) return; if (!force && Date.now() - O.walAt < 8000) return; O.walAt = Date.now();
+  try {
+    const d = await api('/api/owner/wallets', { pin: O.pin }), was = JSON.stringify(O.wal); O.wal = d.wallets || {}; O.walOk = true;
+    if (was !== JSON.stringify(O.wal) && UI.view === 'owner' && !O.modal && !oEditing() && (O.tab === 'customers' || (O.tab === 'more' && O.more === 'insights'))) renderOwner();
+  } catch (e) { /* keep the last known balances */ }
+}
+async function oLedger(phone) {
+  if (O.sample || !phone) return; O.led = { phone, loading: true };
+  try { const d = await api('/api/owner/ledger?phone=' + phone, { pin: O.pin }); O.led = { phone, d }; } catch (e) { O.led = { phone, err: e.message }; }
+  if (UI.view === 'owner' && O.tab === 'customers' && O.cx.open === phone && !oEditing()) renderOwner();
+}
 function oStartPolling() { clearInterval(pollT); pollT = setInterval(oPoll, 3000); }
 function oUpdatePending() {
   O.pending = oAll().filter(b => b.status === 'new').length;
@@ -1578,7 +1600,7 @@ function thanksFor(b) { const c = oCfg(); return waThanksText(b, c.salon.name, {
 function schRow(b) {
   const done = b.status === 'done', conf = b.status === 'confirmed';
   return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
-    '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
+    '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
     '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
     (done ? '<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, thanksFor(b))) + '">' + ic('wa', 14) + ' Thank &amp; ask feedback</a>' : '') +
@@ -1651,7 +1673,7 @@ function insightsHTML() {
     '<div class="big"><b>' + inr(md.rev) + '</b><span>collected so far' + (target ? ' of ' + inr(target) + ' target' : '') + '</span></div>' +
     (target ? '<div class="meter" role="img" aria-label="' + pct + '% of target"><i style="width:' + pct + '%"></i><u style="left:' + ppct + '%" title="On pace for ' + inr(md.pace) + '"></u></div>' +
       '<p class="meter-n">' + (md.rev ? 'On pace for <b>' + inr(md.pace) + '</b> by month end — ' + (md.pace >= target ? '<span class="good-t">on track ✓</span>' : 'about <b>' + inr(need) + '/day</b> needed to hit target') : 'Set your monthly target in Settings. Progress starts once you complete bookings.') + '</p>' : '<p class="meter-n">Set a monthly target in Settings to track progress.</p>') +
-    (md.done.length ? '<p class="meter-n net-n">Disposables <b>−' + inr(md.disp) + '</b> · net after supplies <b>' + inr(md.net) + '</b></p>' : '') + '<div class="mini3"><div><small>Bookings done</small><b>' + md.done.length + '</b></div><div><small>Average bill</small><b>' + (md.done.length ? inr(md.rev / md.done.length) : '—') + '</b></div><div><small>No-shows</small><b>' + md.all.filter(b => b.status === 'noshow').length + '</b></div></div></section>' +
+    (O.walOk && !O.sample && Object.values(O.wal).some(w => w.due > 0) ? '<p class="meter-n net-n">Outstanding balances <b class="due-t">' + inr(Object.values(O.wal).reduce((a, w) => a + (w.due || 0), 0)) + '</b> from ' + Object.values(O.wal).filter(w => w.due > 0).length + ' customers — see Customers → Owes</p>' : '') + (md.done.length ? '<p class="meter-n net-n">Disposables <b>−' + inr(md.disp) + '</b> · net after supplies <b>' + inr(md.net) + '</b></p>' : '') + '<div class="mini3"><div><small>Bookings done</small><b>' + md.done.length + '</b></div><div><small>Average bill</small><b>' + (md.done.length ? inr(md.rev / md.done.length) : '—') + '</b></div><div><small>No-shows</small><b>' + md.all.filter(b => b.status === 'noshow').length + '</b></div></div></section>' +
     '<section class="card span2"><div class="card-h"><h2>Revenue · last 14 days</h2></div>' + (has ? barChart(vals, short) : noData) + '</section>' +
     '<section class="card span2"><div class="card-h"><h2>Team vs monthly target</h2><small>after disposables · tick = on pace for month end</small></div>' + staff.map(x => '<div class="tm"><div class="tm-n"><b>' + esc(x.s.name) + '</b><small>' + x.n + ' services · ' + inr(x.r) + ' net' + (x.s.target ? ' of ' + inr(x.s.target) : '') + '</small></div><div class="meter sm"><i style="width:' + x.p + '%"></i>' + (x.s.target && x.r ? '<u style="left:' + x.pp + '%" title="On pace for ' + inr(x.pace) + '"></u>' : '') + '</div><span class="tm-p">' + (x.s.target ? x.p + '%' : '—') + '</span></div>').join('') + '</section>' +
     '<details class="ins-more span2"><summary>More insights <small>supplies, top services, busiest hours</small></summary><div class="ins-grid">' +
@@ -1727,8 +1749,14 @@ function modalHTML() {
   const m = O.modal; if (!m) return '';
   if (m.type === 'import') return importModalHTML();
   if (m.type === 'collect') { const b = O.sample ? O.sdata.map.get(m.id) : O.live.get(m.id); if (!b) return '';
+    const cv = (oCfg().rewards || {}).coinValue || 1, w = O.sample ? {} : (O.wal[b.phone] || {}), bal = w.coins || 0, old = w.due || 0;
     return '<div class="modal-bg" data-act="o-close"><div class="modal" role="dialog" aria-label="Collect payment" data-stop="1"><h2>Collect ' + esc(b.name.split(' ')[0]) + '’s payment</h2><p class="muted">Record what the customer paid at the salon. No payment is taken through this app.</p>' + (b.items.some(i => i.from) ? '<div class="alert info">★ This visit includes a <b>starting-price</b> service (' + esc(b.items.filter(i => i.from).map(i => i.name).join(', ')) + '). Enter the final price you actually charged.</div>' : '') +
-      '<label class="fld"><span>Amount collected (₹)</span><input id="m-amt" inputmode="numeric" value="' + b.total + '"></label><label class="fld"><span>Disposables used (₹)</span><input id="m-disp" inputmode="numeric" value="' + bookingDisp(oCfg(), b.items) + '"></label><p class="hint" id="m-net">' + modalNet(b.total, bookingDisp(oCfg(), b.items)) + '</p><div class="fld"><span>Paid by</span><div class="chips">' + ['cash', 'upi', 'card'].map(x => '<button class="chip-b' + (m.method === x ? ' on' : '') + '" data-act="o-method" data-arg="' + x + '">' + x.toUpperCase() + '</button>').join('') + '</div></div>' +
+      '<label class="fld"><span>Final bill (₹)</span><input id="m-amt" inputmode="numeric" value="' + b.total + '"></label>' +
+      (bal > 0 ? '<label class="fld"><span>Use coins <em>(has ' + bal + ' · 1 coin = ' + inr(cv) + ' · only if they agree)</em></span><input id="m-coins" inputmode="numeric" value="0"></label>' : '') +
+      '<label class="fld"><span>Received now (₹)</span><input id="m-paid" inputmode="numeric" value="' + b.total + '"></label><p class="hint" id="m-due"></p>' +
+      '<label class="fld" id="m-note-w" hidden><span>Note for the balance <em>(optional)</em></span><input id="m-note" maxlength="80" placeholder="e.g. will pay on her next visit"></label>' +
+      (old > 0 ? '<label class="fld"><span>Old balance <b class="due-t">' + inr(old) + '</b> — received today (₹)</span><div class="inl"><input id="m-old" inputmode="numeric" value="0"><button type="button" class="btn btn-ghost btn-xs" data-act="o-m-old" data-arg="' + old + '">All ' + inr(old) + '</button></div></label>' : '') +
+      '<label class="fld"><span>Disposables used (₹)</span><input id="m-disp" inputmode="numeric" value="' + bookingDisp(oCfg(), b.items) + '"></label><p class="hint" id="m-net">' + modalNet(b.total, bookingDisp(oCfg(), b.items)) + '</p><div class="fld"><span>Paid by</span><div class="chips">' + ['cash', 'upi', 'card'].map(x => '<button class="chip-b' + (m.method === x ? ' on' : '') + '" data-act="o-method" data-arg="' + x + '">' + x.toUpperCase() + '</button>').join('') + '</div></div>' +
       '<div class="m-act"><button class="btn btn-ghost" data-act="o-close">Cancel</button><button class="btn btn-primary" data-act="o-done" data-arg="' + esc(b.id) + '">Mark done</button></div></div></div>'; }
   if (m.type === 'add') { const a = O.add, t = nowIST().date, cfg = oCfg(), days = Array.from({ length: 8 }, (_, i) => addDays(t, i));
     const picked = cfg.services.filter(s => a.sel.has(s.id)), mins = picked.reduce((x, s) => x + s.mins, 0), total = picked.reduce((x, s) => x + s.price, 0), slots = addSlots(a.date, mins || 30, a.staff);
@@ -1761,6 +1789,15 @@ function addSlots(date, mins, staff) {
   return out;
 }
 function modalNet(amt, disp) { return 'Supplies for this visit are taken off — stylist revenue counted: <b>' + inr(Math.max(0, amt - Math.min(amt, disp))) + '</b>'; }
+function mCalc(src) {
+  const m = O.modal; if (!m || m.type !== 'collect') return; const b = O.sample ? O.sdata.map.get(m.id) : O.live.get(m.id); if (!b) return;
+  const cv = (oCfg().rewards || {}).coinValue || 1, bal = (O.sample ? {} : (O.wal[b.phone] || {})).coins || 0, g = id => +(($('#' + id) || {}).value) || 0;
+  const amt = g('m-amt'), ce = $('#m-coins'); let coins = ce ? Math.max(0, Math.min(g('m-coins'), bal, Math.floor(amt / cv))) : 0; if (ce && +ce.value !== coins && ce.value !== '') ce.value = coins;
+  const pe = $('#m-paid'); if (src === 'paid') m.touched = true; else if (!m.touched && pe) pe.value = Math.max(0, amt - coins * cv);
+  const paid = g('m-paid'), due = Math.max(0, amt - coins * cv - paid), h = $('#m-due');
+  if (h) { h.className = 'hint' + (due ? ' due-t' : ''); h.innerHTML = due ? '<b>Balance ' + inr(due) + '</b> — saved as “pay next visit” and shown to the customer.' : coins ? 'Coins cover ' + inr(coins * cv) + ' of the bill.' : (paid > amt ? 'Received more than the bill.' : 'Paid in full.'); }
+  const nw = $('#m-note-w'); if (nw) nw.hidden = !due;
+}
 function oRefreshModal() { const host = $('#modal-host'); if (host) host.innerHTML = modalHTML(); else renderOwner(); }
 
 /* ---------- actions ---------- */
@@ -1795,11 +1832,19 @@ async function ownerAct(a, arg, el) {
     return true;
   }
   if (a === 'o-wa-no') { const b = O.sample ? O.sdata.map.get(arg) : O.live.get(arg); if (b) window.open(waLink(b.phone, waDeclineText(b, oCfg().salon.name)), '_blank', 'noopener'); return true; }
-  if (a === 'o-collect') { O.modal = { type: 'collect', id: arg, method: 'cash' }; renderOwner(); return true; }
-  if (a === 'o-method') { O.modal.method = arg; oRefreshModal(); return true; }
+  if (a === 'o-collect') { O.modal = { type: 'collect', id: arg, method: 'cash', touched: false }; renderOwner(); mCalc(); oWallets(true).then(() => { if (O.modal && O.modal.type === 'collect' && O.modal.id === arg && !O.modal.touched && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('.modal'))) { oRefreshModal(); mCalc(); } }); return true; }
+  if (a === 'o-method') { O.modal.method = arg; $$('.modal [data-act="o-method"]').forEach(x => x.classList.toggle('on', x.getAttribute('data-arg') === arg)); return true; }
+  if (a === 'o-m-old') { const e = $('#m-old'); if (e) e.value = arg; return true; }
   if (a === 'o-done') {
-    const amt = Math.round(+(($('#m-amt') || {}).value) || 0), dsp = Math.min(amt, Math.round(+(($('#m-disp') || {}).value) || 0));
-    try { await oStatus(arg, 'done', { collected: amt, disp: dsp, method: O.modal.method }); O.modal = null; toast('Done — ' + inr(amt) + ' recorded', 'good', 7000, { act: 'o-wa-thanks', arg: arg, label: 'Thank on WhatsApp' }); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); }
+    const g = id => Math.round(+(($('#' + id) || {}).value) || 0), amt = g('m-amt'), dsp = Math.min(amt, g('m-disp')), bk = O.sample ? O.sdata.map.get(arg) : O.live.get(arg);
+    const cv = (oCfg().rewards || {}).coinValue || 1, coins = g('m-coins'), paid = ($('#m-paid') || {}).value === '' ? 0 : g('m-paid'), old = g('m-old'), due = Math.max(0, amt - coins * cv - paid), note = (($('#m-note') || {}).value || '').trim();
+    try {
+      await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: O.modal.method, paid, due, coinpay: 0 } : { collected: amt, disp: dsp, method: O.modal.method, paid, coins, note });
+      const oldDue = (O.wal[bk && bk.phone] || {}).due || 0;
+      if (!O.sample && old > 0 && oldDue > 0) await api('/api/owner/dues', { pin: O.pin, body: { phone: bk.phone, delta: -Math.min(old, oldDue), note: 'Paid at visit' } });
+      O.modal = null; oWallets(true);
+      toast(due ? 'Done — ' + inr(paid) + ' received · ' + inr(due) + ' balance tracked' : 'Done — ' + inr(amt) + ' recorded', 'good', 7000, { act: 'o-wa-thanks', arg: arg, label: 'Thank on WhatsApp' }); renderOwner();
+    } catch (e) { toast(e.message, 'bad', 5000); }
     return true;
   }
   if (a === 'o-noshow') { try { await oStatus(arg, 'noshow'); toast('Marked as no-show', 'info'); renderOwner(); } catch (e) { toast(e.message, 'bad'); } return true; }
@@ -1812,7 +1857,23 @@ async function ownerAct(a, arg, el) {
     catch (e) { x.err = e.message; oRefreshModal(); }
     return true;
   }
-  if (a === 'o-cx-open') { O.cx.open = O.cx.open === arg ? '' : arg; renderOwner(); return true; }
+  if (a === 'o-cx-open') { O.cx.open = O.cx.open === arg ? '' : arg; O.cx.tab = 'visits'; O.cx.cn = O.cx.cnote = O.cx.bn = O.cx.bnote = ''; O.led = null; renderOwner(); return true; }
+  if (a === 'o-cx-tab') { O.cx.tab = arg; if (arg !== 'visits' && O.cx.open) { if (!O.led || O.led.phone !== O.cx.open) oLedger(O.cx.open); } renderOwner(); return true; }
+  if (a === 'o-coin') {
+    const p = arg.split('|'), sign = +p[1], c = oCustomers().find(x => x.phone === p[0]); if (!c) return true; if (O.sample) { toast('Not available in the sample view.', 'info'); return true; }
+    const n = Math.round(+O.cx.cn) || 0; if (n < 1) { toast('Type how many coins first.', 'bad'); return true; }
+    if (sign < 0 && !window.confirm('Use ' + n + ' coins from ' + c.name + '’s wallet?\n\nOnly do this if ' + c.name.split(' ')[0] + ' agreed.')) return true;
+    try { const r = await api('/api/owner/coins', { pin: O.pin, body: { phone: c.phone, delta: sign * n, note: O.cx.cnote } }); O.cx.cn = O.cx.cnote = ''; toast((sign > 0 ? n + ' coins added' : n + ' coins used') + ' — balance ' + r.coins, 'good'); await oWallets(true); await oLedger(c.phone); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); }
+    return true;
+  }
+  if (a === 'o-due') {
+    const p = arg.split('|'), kind = p[1], c = oCustomers().find(x => x.phone === p[0]); if (!c) return true; if (O.sample) { toast('Not available in the sample view.', 'info'); return true; }
+    let n = Math.round(+O.cx.bn) || 0; if (!n && kind !== 'add') n = c.due; if (n < 1) { toast('Type the amount first.', 'bad'); return true; }
+    if (kind === 'waive' && !window.confirm('Waive ' + inr(n) + ' for ' + c.name + '? They will no longer owe this.')) return true;
+    const note = O.cx.bnote.trim() || (kind === 'waive' ? 'Waived' : kind === 'paid' ? 'Paid' : '');
+    try { const r = await api('/api/owner/dues', { pin: O.pin, body: { phone: c.phone, delta: kind === 'add' ? n : -n, note } }); O.cx.bn = O.cx.bnote = ''; toast(kind === 'add' ? inr(n) + ' added — ' + inr(r.due) + ' due' : kind === 'waive' ? 'Waived ' + inr(n) : 'Received ' + inr(n) + (r.due ? ' — ' + inr(r.due) + ' still due' : ' — all settled'), 'good'); await oWallets(true); await oLedger(c.phone); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); }
+    return true;
+  }
   if (a === 'o-cx-seg') { O.cx.seg = arg; O.cx.open = ''; renderOwner(); return true; }
   if (a === 'o-csv') { oCsv(); return true; }
   if (a === 'o-csv-cust') { oCustomersCsv(); return true; }
@@ -1886,7 +1947,9 @@ function ownerInput(e) {
     if (t.getAttribute('data-set') === 'salon.pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
     const v = t.hasAttribute('data-num') ? (t.value === '' ? 0 : +t.value) : t.value; setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
   }
-  if (t.id === 'm-amt' || t.id === 'm-disp') { t.value = t.value.replace(/\D/g, ''); const n = $('#m-net'); if (n) n.innerHTML = modalNet(+($('#m-amt') || {}).value || 0, +($('#m-disp') || {}).value || 0); }
+  if (t.id === 'm-amt' || t.id === 'm-disp' || t.id === 'm-coins' || t.id === 'm-paid' || t.id === 'm-old') { t.value = t.value.replace(/\D/g, ''); const n = $('#m-net'); if (n) n.innerHTML = modalNet(+($('#m-amt') || {}).value || 0, +($('#m-disp') || {}).value || 0); if (t.id !== 'm-disp' && t.id !== 'm-old') mCalc(t.id === 'm-paid' ? 'paid' : ''); }
+  if (t.id === 'cd-n' || t.id === 'bd-n') { t.value = t.value.replace(/\D/g, ''); (t.id === 'cd-n' ? O.cx.cn = t.value : O.cx.bn = t.value); return; }
+  if (t.id === 'cd-note') { O.cx.cnote = t.value; return; } if (t.id === 'bd-note') { O.cx.bnote = t.value; return; }
   if (t.id === 'wipe-t' || t.id === 'wipe-p') { if (t.id === 'wipe-p') t.value = t.value.replace(/\D/g, '').slice(0, 4); const go = $('#wipe-go'); if (go) go.disabled = !((($('#wipe-t') || {}).value || '').trim() === 'DELETE' && (($('#wipe-p') || {}).value || '') === O.pin); return; }
   if (t.id === 'cx-q') { O.cx.q = t.value; const l = $('#cx-list'); if (l) l.innerHTML = cxListHTML(); return; }
   if (t.id === 'pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
@@ -1899,7 +1962,7 @@ const tUnassigned = () => oAll().filter(b => b.status === 'confirmed' && !b.staf
 function teamRow(b, assign) {
   const conf = b.status === 'confirmed';
   return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
-    '<p>' + esc(itemsText(b)) + '</p><small>' + (assign ? relDay(b.date) + ' · ' : '') + dur(b.dur) + ' · ' + (b.status === 'done' ? 'collected ' + inr(b.collected) : inr(b.total)) + '</small>' +
+    '<p>' + esc(itemsText(b)) + '</p><small>' + (assign ? relDay(b.date) + ' · ' : '') + dur(b.dur) + ' · ' + (b.status === 'done' ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') : inr(b.total)) + '</small>' +
     (assign ? '<label class="sel"><span>Give to</span><select data-act="o-t-assign" data-arg="' + esc(b.id) + '"><option value="">Choose stylist…</option>' + freeStaff(b).map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('') + '</select></label>' : '') +
     (conf ? '<div class="sch-a"><button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Attend</button><button class="btn btn-ghost btn-sm danger" data-act="o-t-cancel" data-arg="' + esc(b.id) + '">' + ic('x', 14) + ' Cancel</button><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div>' : '') + '</div></article>';
 }
@@ -1926,12 +1989,12 @@ function teamHTML() {
 }
 
 /* ---------- Customers tab ---------- */
-const CX_SEG = [['all', 'All'], ['Regular', 'Regulars'], ['Returning', 'Returning'], ['New', 'New'], ['Lapsed', 'Lapsed']];
+const CX_SEG = [['all', 'All'], ['due', 'Owes'], ['Regular', 'Regulars'], ['Returning', 'Returning'], ['New', 'New'], ['Lapsed', 'Lapsed']];
 const CX_SORT = [['recent', 'Recent'], ['spent', 'Top spenders'], ['visits', 'Most visits'], ['name', 'A–Z']];
 const initials = n => n.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
 function cxFiltered(all) {
   const q = (O.cx.q || '').trim().toLowerCase(), qd = q.replace(/\D/g, '');
-  let l = all.filter(c => (O.cx.seg === 'all' || c.seg === O.cx.seg) && (!q || c.name.toLowerCase().includes(q) || (qd && c.phone.includes(qd))));
+  let l = all.filter(c => (O.cx.seg === 'all' || (O.cx.seg === 'due' ? c.due > 0 : c.seg === O.cx.seg)) && (!q || c.name.toLowerCase().includes(q) || (qd && c.phone.includes(qd))));
   const by = { recent: (a, b) => (b.last || '0') < (a.last || '0') ? -1 : (b.last || '0') > (a.last || '0') ? 1 : (b.first < a.first ? -1 : 1), spent: (a, b) => b.spent - a.spent, visits: (a, b) => b.visits - a.visits || b.spent - a.spent, name: (a, b) => a.name.localeCompare(b.name) };
   return l.sort(by[O.cx.sort] || by.recent);
 }
@@ -1939,24 +2002,44 @@ function cxMiss(c) { const s = oCfg().salon.name, f = c.name.split(' ')[0]; retu
 function cxRow(c) {
   const open = O.cx.open === c.phone, pill = '<span class="seg seg-' + c.seg.replace(/\W/g, '').toLowerCase() + '">' + c.seg + '</span>';
   return '<article class="cx' + (open ? ' open' : '') + '"><button class="cx-h" data-act="o-cx-open" data-arg="' + esc(c.phone) + '" aria-expanded="' + open + '"><span class="mono sm">' + esc(initials(c.name)) + '</span>' +
-    '<span class="cx-m"><b>' + esc(c.name) + '</b>' + pill + '<small>' + esc(c.phone) + '</small></span><span class="cx-s"><b>' + inr(c.spent) + '</b><small>' + c.visits + (c.visits === 1 ? ' visit' : ' visits') + (c.since != null ? ' · ' + (c.since === 0 ? 'today' : c.since + ' d ago') : '') + '</small></span>' + ic('chev', 16) + '</button>' +
-    (open ? '<div class="cx-d"><div class="cx-grid"><div><small>Average bill</small><b>' + (c.visits ? inr(c.avg) : '—') + '</b></div><div><small>Coins</small><b>' + c.coins + '</b></div><div><small>Next visit</small><b>' + (c.next ? relDay(c.next) : '—') + '</b></div><div><small>Customer since</small><b>' + longDay(c.first).replace(/^\w+, /, '') + '</b></div></div>' +
-      (c.favSvc.length ? '<p class="cx-f"><small>Loves</small> ' + esc(c.favSvc.join(' · ')) + (c.favStaff ? ' <small>· with</small> ' + esc(c.favStaff) : '') + '</p>' : '') +
-      (c.noshow || c.cancelled ? '<p class="cx-f"><small>' + (c.noshow ? c.noshow + ' no-show' + (c.noshow > 1 ? 's' : '') : '') + (c.noshow && c.cancelled ? ' · ' : '') + (c.cancelled ? c.cancelled + ' cancelled' : '') + '</small></p>' : '') +
-      '<div class="cx-hist">' + c.hist.slice().reverse().slice(0, 6).map(b => '<div><span>' + relDay(b.date) + '</span><em>' + esc(itemsText(b)) + '</em>' + chip(b.status) + '<b>' + (b.status === 'done' ? inr(b.collected) : inr(b.total)) + '</b></div>').join('') + (c.hist.length > 6 ? '<small class="muted">+ ' + (c.hist.length - 6) + ' earlier</small>' : '') + '</div>' +
+    '<span class="cx-m"><b>' + esc(c.name) + '</b>' + pill + (c.due ? '<span class="due-chip">' + inr(c.due) + ' due</span>' : '') + '<small>' + esc(c.phone) + '</small></span><span class="cx-s"><b>' + inr(c.spent) + '</b><small>' + c.visits + (c.visits === 1 ? ' visit' : ' visits') + (c.since != null ? ' · ' + (c.since === 0 ? 'today' : c.since + ' d ago') : '') + '</small></span>' + ic('chev', 16) + '</button>' +
+    (open ? '<div class="cx-d"><div class="cx-grid"><div><small>Average bill</small><b>' + (c.visits ? inr(c.avg) : '—') + '</b></div><div><small>Coins</small><b>' + c.coins + '</b></div><div><small>Balance due</small><b' + (c.due ? ' class="due-t"' : '') + '>' + (c.due ? inr(c.due) : '—') + '</b></div><div><small>Next visit</small><b>' + (c.next ? relDay(c.next) : '—') + '</b></div></div>' +
+      '<div class="cx-tabs" role="tablist">' + [['visits', 'Visits'], ['coins', 'Coins'], ['bal', 'Balance']].map(x => '<button class="' + (O.cx.tab === x[0] ? 'on' : '') + '" data-act="o-cx-tab" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+      (O.cx.tab === 'coins' ? cxCoins(c) : O.cx.tab === 'bal' ? cxBal(c) : cxVisits(c)) +
       '<div class="sch-a"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(c.phone, cxMiss(c))) + '">' + ic('wa', 14) + ' WhatsApp</a><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(c.phone) + '">' + ic('phone', 14) + ' Call</a><button class="btn btn-ghost btn-sm" data-act="o-cx-pin" data-arg="' + esc(c.phone) + '">' + ic('lock', 14) + ' Reset wallet PIN</button></div></div>' : '') + '</article>';
+}
+function cxVisits(c) {
+  return (c.favSvc.length ? '<p class="cx-f"><small>Loves</small> ' + esc(c.favSvc.join(' · ')) + (c.favStaff ? ' <small>· with</small> ' + esc(c.favStaff) : '') + '</p>' : '') +
+    (c.noshow || c.cancelled ? '<p class="cx-f"><small>' + (c.noshow ? c.noshow + ' no-show' + (c.noshow > 1 ? 's' : '') : '') + (c.noshow && c.cancelled ? ' · ' : '') + (c.cancelled ? c.cancelled + ' cancelled' : '') + '</small></p>' : '') +
+    '<div class="cx-hist">' + c.hist.slice().reverse().slice(0, 6).map(b => '<div><span>' + relDay(b.date) + '</span><em>' + esc(itemsText(b)) + '</em>' + chip(b.status) + '<b>' + (b.status === 'done' ? inr(b.collected) : inr(b.total)) + '</b></div>').join('') + (c.hist.length > 6 ? '<small class="muted">+ ' + (c.hist.length - 6) + ' earlier</small>' : '') + '</div>';
+}
+const ledList = (list, fmt) => list.length ? '<ul class="led">' + list.map(e => '<li><div><b>' + esc(e.note || '—') + '</b><small>' + relDay(new Date(e.t + 19800000).toISOString().slice(0, 10)) + '</small></div><span class="' + (fmt(e).cls) + '">' + fmt(e).t + '</span></li>').join('') + '</ul>' : '<p class="muted pad">Nothing yet.</p>';
+const ledOf = c => O.led && O.led.phone === c.phone ? O.led : null;
+function cxCoins(c) {
+  const L = ledOf(c), cv = (oCfg().rewards || {}).coinValue || 1;
+  return '<div class="desk"><div class="desk-top"><div><small>Coin balance</small><b>' + c.coins + '</b><span>= ' + inr(c.coins * cv) + '</span></div></div>' +
+    (O.sample ? '<p class="fine left">Coins can’t be changed in the sample view.</p>' : '<div class="desk-f"><label class="mini"><span>Coins</span><input id="cd-n" inputmode="numeric" placeholder="e.g. 50" value="' + esc(O.cx.cn) + '"></label><label class="mini wide"><span>Note <em>(optional)</em></span><input id="cd-note" maxlength="80" placeholder="Birthday gift · used at counter" value="' + esc(O.cx.cnote) + '"></label></div>' +
+      '<div class="sch-a"><button class="btn btn-primary btn-sm" data-act="o-coin" data-arg="' + esc(c.phone) + '|1">' + ic('plus', 14) + ' Add coins</button><button class="btn btn-ghost btn-sm" data-act="o-coin" data-arg="' + esc(c.phone) + '|-1">− Use / remove</button></div><p class="fine left">Customers only see their coins. Use them only after the customer agrees — you’ll be asked to confirm.</p>') +
+    (L && L.d ? ledList(L.d.coinEntries, e => ({ cls: e.delta > 0 ? 'plus' : 'minus', t: (e.delta > 0 ? '+' : '−') + Math.abs(e.delta) })) : '<p class="muted pad">' + (L && L.err ? esc(L.err) : O.sample ? '' : 'Loading history…') + '</p>') + '</div>';
+}
+function cxBal(c) {
+  const L = ledOf(c);
+  return '<div class="desk"><div class="desk-top"><div><small>Balance due</small><b' + (c.due ? ' class="due-t"' : '') + '>' + inr(c.due) + '</b><span>' + (c.due ? 'to collect on a visit' : 'all settled') + '</span></div></div>' +
+    (O.sample ? '<p class="fine left">Balances can’t be changed in the sample view.</p>' : '<div class="desk-f"><label class="mini"><span>Amount ₹' + (c.due ? ' <em>(blank = all)</em>' : '') + '</span><input id="bd-n" inputmode="numeric" placeholder="' + (c.due || 'e.g. 500') + '" value="' + esc(O.cx.bn) + '"></label><label class="mini wide"><span>Note <em>(optional)</em></span><input id="bd-note" maxlength="80" placeholder="Paid cash · will pay Friday" value="' + esc(O.cx.bnote) + '"></label></div>' +
+      '<div class="sch-a">' + (c.due ? '<button class="btn btn-primary btn-sm" data-act="o-due" data-arg="' + esc(c.phone) + '|paid">' + ic('check', 14) + ' Received</button><button class="btn btn-ghost btn-sm" data-act="o-due" data-arg="' + esc(c.phone) + '|waive">Waive</button>' : '') + '<button class="btn btn-ghost btn-sm" data-act="o-due" data-arg="' + esc(c.phone) + '|add">' + ic('plus', 14) + ' Add balance</button></div><p class="fine left">This only tracks what the customer owes. No payment is taken through this app.</p>') +
+    (L && L.d ? ledList(L.d.dueEntries, e => ({ cls: e.delta > 0 ? 'minus' : 'plus', t: (e.delta > 0 ? '+' : '−') + '₹' + Math.abs(e.delta) })) : '<p class="muted pad">' + (L && L.err ? esc(L.err) : O.sample ? '' : 'Loading history…') + '</p>') + '</div>';
 }
 function cxListHTML() {
   const l = cxFiltered(oCustomers());
   return l.length ? l.slice(0, 200).map(cxRow).join('') + (l.length > 200 ? '<p class="muted center pad">Showing 200 of ' + l.length + ' — search to narrow down, or export for the full list.</p>' : '') : '<div class="empty sm"><div class="empty-ic">' + ic('user', 24) + '</div><b>No customers found</b><p>Try another search or filter.</p></div>';
 }
 function customersHTML() {
-  const all = oCustomers(), t = nowIST().date, mon = t.slice(0, 7);
+  const all = oCustomers(), t = nowIST().date, mon = t.slice(0, 7), owing = all.filter(c => c.due > 0);
   const rep = all.filter(c => c.visits >= 2).length, fresh = all.filter(c => c.first.slice(0, 7) === mon).length, ltv = all.filter(c => c.visits).length ? Math.round(all.reduce((a, c) => a + c.spent, 0) / all.filter(c => c.visits).length) : 0;
   return '<div class="cx-top"><div><span class="eyebrow">Your clientele</span><h2 class="cx-title">Customers</h2></div>' + (O.sample ? '' : '<button class="btn btn-primary" data-act="o-csv-cust">' + ic('download', 16) + ' Export customers</button>') + '</div>' +
     '<div class="cx-kpis">' + kpi('Total customers', all.length, '') + kpi('Repeat clients', rep, all.length ? Math.round(rep / all.length * 100) + '% come back' : '') + kpi('New this month', fresh, '') + kpi('Avg lifetime value', inr(ltv), 'per client') + '</div>' +
-    '<div class="cx-bar"><label class="cx-q">' + ic('search', 16) + '<input id="cx-q" type="search" placeholder="Search name or number" autocomplete="off" value="' + esc(O.cx.q || '') + '" aria-label="Search customers"></label>' +
-    '<div class="cx-chips" role="tablist">' + CX_SEG.map(x => '<button class="chip-b' + (O.cx.seg === x[0] ? ' on' : '') + '" data-act="o-cx-seg" data-arg="' + x[0] + '">' + x[1] + (x[0] === 'all' ? '' : ' <i>' + all.filter(c => c.seg === x[0]).length + '</i>') + '</button>').join('') + '</div>' +
+    (owing.length ? '<div class="due-ban"><span>' + ic('coin', 16) + ' <b>' + inr(owing.reduce((a, c) => a + c.due, 0)) + '</b> to collect from ' + owing.length + (owing.length === 1 ? ' customer' : ' customers') + '</span><button class="btn btn-ghost btn-xs" data-act="o-cx-seg" data-arg="due">Show</button></div>' : '') + '<div class="cx-bar"><label class="cx-q">' + ic('search', 16) + '<input id="cx-q" type="search" placeholder="Search name or number" autocomplete="off" value="' + esc(O.cx.q || '') + '" aria-label="Search customers"></label>' +
+    '<div class="cx-chips" role="tablist">' + CX_SEG.map(x => '<button class="chip-b' + (O.cx.seg === x[0] ? ' on' : '') + '" data-act="o-cx-seg" data-arg="' + x[0] + '">' + x[1] + (x[0] === 'all' ? '' : ' <i>' + all.filter(c => x[0] === 'due' ? c.due > 0 : c.seg === x[0]).length + '</i>') + '</button>').join('') + '</div>' +
     '<label class="sel cx-sort"><span>Sort</span><select data-act="o-cx-sort">' + CX_SORT.map(x => '<option value="' + x[0] + '"' + (O.cx.sort === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label></div>' +
     '<div id="cx-list" class="cx-list">' + cxListHTML() + '</div>';
 }
@@ -1984,7 +2067,7 @@ function oCustomers() {
   const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   return Array.from(by.values()).map(c => {
     const since = c.last ? Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(c.last + 'T00:00:00Z')) / 86400000) : null;
-    c.since = since; c.coins = Math.max(0, c.earned - c.used); c.avg = c.visits ? Math.round(c.spent / c.visits) : 0; c.favSvc = top(c.svc).slice(0, 3); c.favStaff = oStaff(top(c.staff)[0]) || '';
+    c.since = since; c.coins = O.walOk && !O.sample ? ((O.wal[c.phone] || {}).coins || 0) : Math.max(0, c.earned - c.used); c.due = O.walOk && !O.sample ? ((O.wal[c.phone] || {}).due || 0) : c.hist.reduce((a, b) => a + (b.status === 'done' ? (b.due || 0) : 0), 0); c.avg = c.visits ? Math.round(c.spent / c.visits) : 0; c.favSvc = top(c.svc).slice(0, 3); c.favStaff = oStaff(top(c.staff)[0]) || '';
     c.seg = c.visits === 0 ? 'Not visited yet' : since > 45 ? 'Lapsed' : c.visits >= 5 ? 'Regular' : c.visits >= 2 ? 'Returning' : 'New';
     return c;
   });

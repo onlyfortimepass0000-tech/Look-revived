@@ -126,13 +126,13 @@ const wpins = () => { try { return JSON.parse(lsGet('lr.wpins') || '{}') || {}; 
 const wpinGet = ph => wpins()[ph] || '';
 const wpinSet = (ph, pin) => { const m = wpins(); m[ph] = pin; lsSet('lr.wpins', JSON.stringify(m)); };
 const wpinDel = ph => { const m = wpins(); delete m[ph]; lsSet('lr.wpins', JSON.stringify(m)); };
-const emptyWallet = (phone, status, msg) => ({ coins: 0, passUntil: null, phone: phone || '', status: status || 'none', earned: 0, history: [], msg: msg || '' });
+const emptyWallet = (phone, status, msg) => ({ coins: 0, passUntil: null, phone: phone || '', status: status || 'none', earned: 0, due: 0, dues: [], adj: [], history: [], msg: msg || '' });
 async function loadWallet(phone, pin) {
   if (!validPhone(phone)) { S.wallet = emptyWallet('', 'none'); return S.wallet; }
   const use = pin || wpinGet(phone);
   try {
     const d = await api('/api/wallet?phone=' + phone, { wpin: use });
-    S.wallet = d.status === 'ok' ? { coins: d.coins, passUntil: d.passUntil, phone, status: 'ok', earned: d.earned || 0, history: d.history || [], msg: '' } : emptyWallet(phone, d.status);
+    S.wallet = d.status === 'ok' ? { coins: d.coins, passUntil: d.passUntil, phone, status: 'ok', earned: d.earned || 0, due: d.due || 0, dues: d.dues || [], adj: d.adj || [], history: d.history || [], msg: '' } : emptyWallet(phone, d.status);
     if (d.status === 'ok' && use) wpinSet(phone, use);
   } catch (e) {
     if (e.status === 401 || e.status === 429) { if (!pin) wpinDel(phone); S.wallet = emptyWallet(phone, 'locked', e.message); S.wallet.bad = true; }
