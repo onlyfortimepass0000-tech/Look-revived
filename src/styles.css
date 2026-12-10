@@ -753,3 +753,9 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .inl { display: flex; gap: 8px; align-items: center; } .inl input { flex: 1; min-width: 0; }
 .bk-due { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; color: #9B2A20; font-weight: 700; font-size: 13.5px; }
 .due-card .card-h { align-items: center; } .due-big { font-size: 26px; color: var(--bad, #b3261e); }
+
+/* ===== Achievement card ===== */
+.card-m { max-width: 460px; max-height: 92vh; overflow: auto; }
+.cc { display: block; width: 100%; height: auto; border-radius: 16px; margin: 10px 0 12px; background: #171016; box-shadow: 0 12px 30px -14px rgba(0,0,0,.55); }
+.cc-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; } .cc-pick .btn { justify-content: center; cursor: pointer; }
+.cc-act { flex-wrap: wrap; } .cc-act .btn { flex: 1 1 auto; justify-content: center; }

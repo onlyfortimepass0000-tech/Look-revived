@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const order = ['defaults.js', 'pricing.js', 'core.js', 'customer.js', 'owner.js', 'menu.js', 'sample.js', 'app.js'];
+const order = ['defaults.js', 'pricing.js', 'core.js', 'customer.js', 'owner.js', 'menu.js', 'card.js', 'sample.js', 'app.js'];
 const js = order.map(f => read('src/' + f)).join('\n');
 
 // Safety guard: nothing in this project may start or request a payment.

@@ -3,6 +3,10 @@
   "outputDirectory": "public",
   "rewrites": [
     {
+      "source": "/c/:id",
+      "destination": "/api/index?route=card/page&id=:id"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index?route=:path*"
     }

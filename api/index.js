@@ -20,6 +20,7 @@ const newId = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); re
 const num = v => Number(v) || 0;
 
 const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,created,updated';
+const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inrS = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 const rowOut = r => r && ({ id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
   subtotal: num(r.subtotal), bundle_disc: num(r.bundle_disc), pass_disc: num(r.pass_disc), coins_used: num(r.coins_used), pass_buy: num(r.pass_buy), total: num(r.total),
@@ -28,7 +29,7 @@ function parse(v, d) { if (v && typeof v === 'object') return v; try { return JS
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '6';
+const SCHEMA_V = '7';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -58,6 +59,8 @@ function ensure(db) {
       ['CREATE INDEX IF NOT EXISTS dues_phone ON dues(phone)'],
       ['CREATE TABLE IF NOT EXISTS coin_adj (id TEXT PRIMARY KEY, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT)'],
       ['CREATE INDEX IF NOT EXISTS coin_adj_phone ON coin_adj(phone)'],
+      ['CREATE TABLE IF NOT EXISTS cards (id TEXT PRIMARY KEY, phone TEXT, name TEXT, title TEXT, review TEXT, img TEXT, created BIGINT)'],
+      ['CREATE INDEX IF NOT EXISTS cards_phone ON cards(phone)'],
       ['CREATE TABLE IF NOT EXISTS dues_archive (id TEXT, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT, archived BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS coin_adj_archive (id TEXT, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT, archived BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS passes_archive (phone TEXT, valid_to TEXT, archived BIGINT)'],
@@ -344,6 +347,21 @@ async function handle(request) {
   const q = k => url.searchParams.get(k);
 
   if (path === '/api/config') return json({ config: publicConfig(cfg), now }, 200, 'public, s-maxage=8, stale-while-revalidate=20');
+  if (path === '/api/card/img') {
+    const r = await db.q('SELECT img FROM cards WHERE id = $1', [String(q('id') || '').slice(0, 24)]);
+    if (!r[0]) return new Response('Not found', { status: 404 });
+    const bin = atob(r[0].img), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new Response(u8, { status: 200, headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' } });
+  }
+  if (path === '/api/card/page') {
+    const id = String(q('id') || '').slice(0, 24), r = await db.q('SELECT id, name, title, review FROM cards WHERE id = $1', [id]), origin = url.origin, salon = (cfg.salon || {}).name || 'Look Revived';
+    const page = (status, inner, head) => new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' + head + '<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 0,#3a2620,#120d12 60%);color:#f4ead8;font:500 16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;padding:20px}main{width:100%;max-width:440px;text-align:center}img{width:100%;height:auto;border-radius:22px;display:block;box-shadow:0 30px 60px -20px #000}h1{font:600 22px Georgia,serif;margin:18px 0 4px}p{margin:6px 0 16px;color:#d9c9b0}.b{display:flex;flex-direction:column;gap:10px;margin:18px 0}a.btn{display:block;padding:14px 18px;border-radius:14px;text-decoration:none;font-weight:800;background:#e9c47a;color:#2a1a10}a.btn.g{background:transparent;color:#f4ead8;border:1.5px solid #6b5645}small{color:#9d8c78}</style></head><body><main>' + inner + '</main></body></html>', { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': status === 200 ? 'public, max-age=300' : 'no-store' } });
+    if (!r[0]) return page(404, '<h1>This card isn’t available</h1><p>The link may be wrong or the card was removed.</p><a class="btn" href="' + escH(origin) + '/">Visit ' + escH(salon) + '</a>', '<title>' + escH(salon) + '</title>');
+    const c = r[0], imgUrl = origin + '/api/card/img?id=' + escH(c.id), t = escH(c.name || 'A glow-up') + '’s glow-up at ' + escH(salon), rv = (cfg.salon || {}).review;
+    return page(200, '<img src="' + imgUrl + '" alt="' + t + '"><h1>' + escH(c.title || 'Achievement unlocked') + '</h1>' + (c.review ? '<p>' + escH(c.review) + '</p>' : '') +
+      '<div class="b"><a class="btn" href="' + escH(origin) + '/">Book your glow-up</a>' + (rv && /^https?:\/\//.test(rv) ? '<a class="btn g" href="' + escH(rv) + '" rel="noopener">Leave us a Google review</a>' : '') + '<a class="btn g" href="' + imgUrl + '" download="glow-up.jpg">Save image</a></div><small>' + escH(salon) + '</small>',
+      '<title>' + t + '</title><meta property="og:type" content="website"><meta property="og:title" content="' + t + '"><meta property="og:description" content="' + escH(c.review || 'Achievement unlocked ✨') + '"><meta property="og:image" content="' + imgUrl + '"><meta property="og:image:width" content="1080"><meta property="og:image:height" content="1350"><meta name="twitter:card" content="summary_large_image">');
+  }
   if (path === '/api/wallet') {
     const none = status => json({ status, coins: 0, passUntil: null, earned: 0, due: 0, dues: [], history: [] });
     const ph = cleanPhone(q('phone')); if (ph.length !== 10) return none('none');
@@ -431,6 +449,14 @@ async function handle(request) {
       await db.q('INSERT INTO dues (id, phone, booking_id, delta, note, created) VALUES ($1,$2,NULL,$3,$4,$5)', ['m:' + newId(), ph, delta, cleanText(body.note, 80) || (delta > 0 ? 'Added by the salon' : 'Paid'), Date.now()]);
       return json({ ok: true, due: w.due + delta });
     }
+    if (path === '/api/owner/card' && method === 'POST') {
+      const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.');
+      const img = String(body.img || '').replace(/^data:image\/jpeg;base64,/, ''); if (!/^\/9j\//.test(img) || !/^[A-Za-z0-9+/=]+$/.test(img)) return fail('Send the card as a JPEG image.');
+      if (img.length > 1200000) return fail('That card image is too large — try smaller photos.');
+      const id = newId().slice(3) + newId().slice(3, 6);
+      await db.q('INSERT INTO cards (id, phone, name, title, review, img, created) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, ph, cleanText(body.name, 40), cleanText(body.title, 60), cleanText(body.review, 140), img, Date.now()]);
+      return json({ ok: true, id });
+    }
     if (path === '/api/owner/wallets') {
       const rows = await db.q("SELECT p.phone, COALESCE(b.earned, 0) - COALESCE(b.used, 0) + COALESCE(a.adj, 0) AS coins, COALESCE(d.due, 0) AS due FROM (SELECT phone FROM bookings UNION SELECT phone FROM coin_adj UNION SELECT phone FROM dues) p " +
         "LEFT JOIN (SELECT phone, SUM(CASE WHEN status = 'done' THEN earned ELSE 0 END) AS earned, SUM(CASE WHEN status IN ('new','confirmed','done') THEN coins_used ELSE 0 END) AS used FROM bookings GROUP BY phone) b ON b.phone = p.phone " +
@@ -454,7 +480,7 @@ async function handle(request) {
     if (path === '/api/owner/reset' && method === 'POST') { if (body.confirm !== 'DELETE') return fail('Confirmation missing.', 400); 
       /* Never lose data: everything is copied to an archive table first, then cleared, all in one transaction. */
       const cols = 'id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,created,updated';
-      await tx(db, [['INSERT INTO bookings_archive (' + cols + ',archived) SELECT ' + cols + ', $1 FROM bookings', [Date.now()]], ['INSERT INTO passes_archive (phone, valid_to, archived) SELECT phone, valid_to, $1 FROM passes', [Date.now()]], ['INSERT INTO dues_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM dues', [Date.now()]], ['INSERT INTO coin_adj_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM coin_adj', [Date.now()]], ['DELETE FROM dues'], ['DELETE FROM coin_adj'], ['DELETE FROM bookings'], ['DELETE FROM passes']]);
+      await tx(db, [['INSERT INTO bookings_archive (' + cols + ',archived) SELECT ' + cols + ', $1 FROM bookings', [Date.now()]], ['INSERT INTO passes_archive (phone, valid_to, archived) SELECT phone, valid_to, $1 FROM passes', [Date.now()]], ['INSERT INTO dues_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM dues', [Date.now()]], ['INSERT INTO coin_adj_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM coin_adj', [Date.now()]], ['DELETE FROM dues'], ['DELETE FROM coin_adj'], ['DELETE FROM cards'], ['DELETE FROM bookings'], ['DELETE FROM passes']]);
       return json({ ok: true }); }
   }
   return fail('Unknown endpoint', 404);
