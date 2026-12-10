@@ -109,6 +109,7 @@ async function oLogin() {
 
 /* ---------- shell ---------- */
 function renderOwner() {
+  applySeason();
   if (!O.authed && !O.sample) { renderLogin(); return; }
   const cfg = oCfg();
   const nav = '<nav class="onav" aria-label="Owner sections">' + OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="o-tab" data-arg="' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 20) + '<span>' + t[1] + '</span>' + (t[0] === 'today' && O.pending ? '<em class="nb" id="nav-badge">' + O.pending + '</em>' : '') + '</button>').join('') + '</nav>';
@@ -252,6 +253,8 @@ function settingsHTML() {
     '<div class="dp-bulk"><label class="mini"><span>₹ per service</span><input inputmode="numeric" data-set="salon.disp" data-num="1" aria-label="Disposable cost per service in rupees" value="' + dispBase(d) + '"></label><button class="btn btn-ghost btn-sm" data-act="o-dp-apply">Set all services to this ₹ amount</button></div>' +
     '<details id="dp-fold" class="dp-fold"' + (O.dpOpen ? ' open' : '') + '><summary>Edit per service <small>' + d.services.length + ' services · average ₹' + Math.round(d.services.reduce((a, s) => a + dispOf(s, dispBase(d)), 0) / Math.max(1, d.services.length)) + '</small></summary>' +
     svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s, dispBase(d)))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s, dispBase(d)) + '"></label></div>'; }).join('') + '</details>';
+  const themeLabel = v => v === 'on' ? 'Christmas · always on' : v === 'off' ? 'Off' : 'Christmas · Dec 1 – Jan 1';
+  const theme = '<label class="fld"><span>Christmas theme <em>(red &amp; green, snow, little Santa hats)</em></span><select data-set="salon.theme">' + [['auto', 'Christmas · Dec 1 – Jan 1'], ['on', 'Christmas · always on'], ['off', 'Off']].map(x => '<option value="' + x[0] + '"' + ((d.salon.theme || 'auto') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label><p class="fine left">Auto switches itself on in December and off after New Year’s Day. Customers see it too.</p>';
   const sh = d.sheet || {};
   const sheet = '<label class="sw sw-row"><input type="checkbox" data-set="sheet.on" data-bool="1"' + (sh.on ? ' checked' : '') + '><i></i><span>' + (sh.on ? 'On' : 'Off') + '</span></label>' +
     '<p class="fine left">Every booking and payment is copied into your own Google Sheet, live. Paste the link from the one-time setup below.</p>' +
@@ -264,6 +267,7 @@ function settingsHTML() {
   return '<div class="set-list">' +
     setCard('salon', 'Salon', esc(d.salon.name) + ' · ' + fmtTime(d.salon.open) + '–' + fmtTime(d.salon.close), salon) +
     setCard('coins', 'Coins &amp; membership', '1 coin = ' + inr(d.rewards.coinValue) + ' · pass ' + (d.pass.on ? inr(d.pass.price) : 'off'), coins) +
+    setCard('theme', 'Festive theme', themeLabel(d.salon.theme), theme) +
     setCard('supplies', 'Supplies cost', inr(dispBase(d)) + ' per service', dp) +
     setCard('sheet', 'Google Sheet', sh.on ? 'on' : 'off', sheet) +
     setCard('danger', 'Backup &amp; danger zone', 'export or clear data', danger) +
@@ -483,6 +487,7 @@ function ownerChange(e) {
     setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
     if (t.hasAttribute('data-bool')) { if (t.closest('.star')) t.closest('.star').classList.toggle('on', !!v); else { const row = t.closest('.srow,.mrow'); if (row) { row.classList.toggle('off', !v); const sp = t.parentNode.querySelector('span'); if (sp) sp.textContent = v ? 'On' : 'Off'; } } }
     if (t.getAttribute('data-set') === 'salon.open' || t.getAttribute('data-set') === 'salon.close') renderOwner();
+    if (t.getAttribute('data-set') === 'salon.theme') { applySeason(); const sm = $('.set-d[data-k="theme"] summary small'); if (sm) sm.textContent = t.options[t.selectedIndex].text; }
   }
 }
 function ownerInput(e) {

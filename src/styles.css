@@ -759,3 +759,31 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .cc { display: block; width: 100%; height: auto; border-radius: 16px; margin: 10px 0 12px; background: #171016; box-shadow: 0 12px 30px -14px rgba(0,0,0,.55); }
 .cc-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; } .cc-pick .btn { justify-content: center; cursor: pointer; }
 .cc-act { flex-wrap: wrap; } .cc-act .btn { flex: 1 1 auto; justify-content: center; }
+
+/* =====================================================================
+   FESTIVE · Christmas (html[data-season="xmas"]) — red & green tokens, soft snow,
+   a light garland and a little Santa hat on every service icon. Light + dark.
+   ===================================================================== */
+html[data-season="xmas"] { --brand: #B3202E; --brand-2: #CF2E3E; --brand-soft: #FBE4E1; --accent: #1F7A4F; --accent-soft: #E0F0E5; --gold: #C49A3E; --gold-soft: #F7EBCB; --deep: #1D3A2B; --deep-2: #2A5039; --viz: #2E8B5F; --snow: rgba(120,160,195,.55); }
+@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) { --brand: #EF6B76; --brand-2: #F58891; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #E3B866; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255,255,255,.8); } }
+html[data-season="xmas"][data-theme="dark"] { --brand: #EF6B76; --brand-2: #F58891; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #E3B866; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255,255,255,.8); }
+html[data-season="xmas"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #D8404D 0%, #B3202E 52%, #8F1622 100%) !important; }
+html[data-season="xmas"][data-theme="dark"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F58891 0%, #E04B58 55%, #C23542 100%) !important; color: #fff; }
+@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F58891 0%, #E04B58 55%, #C23542 100%) !important; color: #fff; } }
+/* garland */
+html[data-season="xmas"] body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 90; pointer-events: none;
+  background: radial-gradient(circle at 15px 6px, #E5333F 0 4px, transparent 4.6px), radial-gradient(circle at 45px 6px, #FFD166 0 4px, transparent 4.6px), radial-gradient(circle at 75px 6px, #2FB36F 0 4px, transparent 4.6px), radial-gradient(circle at 105px 6px, #4DA3FF 0 4px, transparent 4.6px), linear-gradient(#1F5C3E, #1F5C3E);
+  background-size: 120px 12px, 120px 12px, 120px 12px, 120px 12px, 100% 2px; background-repeat: repeat-x, repeat-x, repeat-x, repeat-x, no-repeat; background-position: 0 0, 0 0, 0 0, 0 0, 0 0; animation: xtwinkle 2.6s ease-in-out infinite; }
+/* snow */
+html[data-season="xmas"] body::before { content: ""; position: fixed; inset: 0; z-index: 85; pointer-events: none; opacity: .85;
+  background-image: radial-gradient(circle at 20px 30px, var(--snow) 0 2px, transparent 2.6px), radial-gradient(circle at 140px 90px, var(--snow) 0 1.6px, transparent 2.2px), radial-gradient(circle at 260px 20px, var(--snow) 0 2.4px, transparent 3px), radial-gradient(circle at 80px 200px, var(--snow) 0 1.4px, transparent 2px);
+  background-size: 300px 260px, 220px 340px, 380px 300px, 260px 220px; animation: xsnow 26s linear infinite; }
+@keyframes xsnow { from { background-position: 0 0, 0 0, 0 0, 0 0; } to { background-position: 30px 260px, -22px 340px, 40px 300px, -18px 220px; } }
+@keyframes xtwinkle { 50% { opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { html[data-season="xmas"] body::before, html[data-season="xmas"] body::after { animation: none; } }
+/* little Santa hats */
+html[data-season="xmas"] .svc-ic, html[data-season="xmas"] .mono, html[data-season="xmas"] .t-card .av { position: relative; overflow: visible; }
+html[data-season="xmas"] .svc-ic::after, html[data-season="xmas"] .mono::after, html[data-season="xmas"] .t-card .av::after { content: ""; position: absolute; top: -13px; left: -6px; width: 26px; height: 24px; pointer-events: none; transform: rotate(-14deg); z-index: 2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 30'%3E%3Cpath d='M3 24C5 10 14 3 27 4c-3 3-4 6-4 9 0 3 1 6 2 11z' fill='%23D62839'/%3E%3Cpath d='M9 14C12 9 18 6 25 5' fill='none' stroke='%23F26B78' stroke-width='1.4' stroke-linecap='round'/%3E%3Crect x='1.5' y='21.5' width='27' height='7' rx='3.5' fill='%23FFFFFF'/%3E%3Ccircle cx='27' cy='5' r='3.6' fill='%23FFFFFF'/%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+html[data-season="xmas"] .mono::after { top: -11px; left: -7px; width: 22px; height: 20px; }
+html[data-season="xmas"] .mono { overflow: visible; }

@@ -5,7 +5,7 @@
    ===================================================================== */
 const CATS = {};   // id → name; kept in sync with the owner's categories by applyCats()
 const DEFAULTS = {
-  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '', disp: 60 },
+  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '', disp: 60, theme: 'auto' },
   staff: [
     { id: 'riya', name: 'Riya', target: 100000 },
     { id: 'imran', name: 'Imran', target: 100000 },

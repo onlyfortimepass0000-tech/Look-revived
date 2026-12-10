@@ -96,7 +96,7 @@ async function loadConfig(db) {
   return cfg;
 }
 const publicConfig = cfg => ({
-  salon: { name: cfg.salon.name, open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step },
+  salon: { name: cfg.salon.name, open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step, theme: cfg.salon.theme || 'auto' },
   staff: cfg.staff.map(s => ({ id: s.id, name: s.name })), services: cfg.services.filter(s => s.on).map(s => { const o = Object.assign({}, s); delete o.disp; return o; }),
   cats: cfg.cats, rewards: cfg.rewards, pass: cfg.pass, bundles: cfg.bundles.filter(b => b.on), v: cfg.v
 });
@@ -265,6 +265,7 @@ async function saveConfig(db, cfg, body) {
     if (s.name !== undefined) next.salon.name = cleanText(s.name, 40) || cfg.salon.name;
     const open = Math.round(+s.open), close = Math.round(+s.close);
     if (Number.isFinite(open) && Number.isFinite(close) && open >= 0 && close <= 1440 && close - open >= 120) { next.salon.open = open; next.salon.close = close; }
+    if (s.theme !== undefined) next.salon.theme = ['auto', 'on', 'off'].includes(s.theme) ? s.theme : 'auto';
     if (s.target !== undefined) next.salon.target = Math.max(0, Math.round(+s.target) || 0);
     if (s.disp !== undefined) next.salon.disp = Math.min(5000, Math.max(0, Math.round(+s.disp) || 0));
     if (s.review !== undefined) { const r = String(s.review || '').trim().slice(0, 300); next.salon.review = /^https:\/\/[^\s]+$/.test(r) ? r : ''; }
