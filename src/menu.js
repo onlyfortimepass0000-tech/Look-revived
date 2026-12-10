@@ -39,6 +39,19 @@ function mnCatsHTML() {
     '<button class="btn btn-ghost btn-sm" data-act="o-cat-add">' + ic('plus', 16) + ' Add category</button></details>';
 }
 
+function mnBundlesHTML() {
+  const d = oDraft();
+  return '<details class="card fold-card" id="bn-fold"' + (O.mn.bundlesOpen ? ' open' : '') + '><summary><h2>' + ic('gift', 20) + ' Bundles</h2><small>' + d.bundles.filter(b => b.on).length + ' live · auto-applied when a customer picks all the services</small></summary>' +
+    d.bundles.map((b, i) => { const sum = b.items.reduce((a, id) => a + ((d.services.find(s => s.id === id) || {}).price || 0), 0);
+      return '<div class="brow' + (b.on ? '' : ' off') + '"><div class="brow-h"><input class="sn" aria-label="Bundle name" data-set="bundles.' + i + '.name" value="' + esc(b.name) + '" maxlength="32">' +
+        '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="bundles.' + i + '.price" data-num="1" value="' + b.price + '"></label>' +
+        '<label class="sw"><input type="checkbox" data-set="bundles.' + i + '.on" data-bool="1"' + (b.on ? ' checked' : '') + '><i></i><span>' + (b.on ? 'On' : 'Off') + '</span></label>' +
+        '<button class="icon-b" aria-label="Remove bundle" data-act="o-rm-bundle" data-arg="' + i + '">' + ic('trash', 18) + '</button></div>' +
+        '<small class="b-sum">' + (b.items.length > 1 ? 'Separately ' + inr(sum) + ' → customer saves ' + inr(Math.max(0, sum - b.price)) : 'Pick at least 2 services') + '</small>' +
+        '<details class="b-pick"><summary>Services in this bundle (' + b.items.length + ')</summary><div class="chips wrap">' + d.services.filter(s => s.on).map(s => '<button class="chip-b' + (b.items.includes(s.id) ? ' on' : '') + '" data-act="o-b-item" data-arg="' + i + '|' + esc(s.id) + '">' + esc(s.name) + '</button>').join('') + '</div></details></div>'; }).join('') +
+    '<button class="btn btn-ghost btn-sm" data-act="o-add-bundle">' + ic('plus', 16) + ' Add bundle</button></details>';
+}
+
 function menuHTML() {
   if (O.sample) return '<div class="empty"><div class="empty-ic">' + ic('scissors', 28) + '</div><b>The menu is live-only</b><p>Switch back to live data to edit your services and prices.</p><button class="btn btn-primary" data-act="o-sample-off">Back to live</button></div>';
   const d = oDraft(), live = d.services.filter(s => s.on).length;
@@ -46,7 +59,7 @@ function menuHTML() {
     '<p class="fine left">Everything here is editable. ★ marks a starting price — customers see “from ₹X*” and a note that the final price depends on the service. Customers only ever see services that are On.</p>' +
     '<div class="mn-tools"><label class="svc-q">' + ic('search', 16) + '<input id="mn-q" type="search" placeholder="Search your menu…" value="' + esc(O.mn.q) + '" autocomplete="off" aria-label="Search your menu"></label>' +
     '<button class="btn btn-primary btn-sm" data-act="o-add-svc">' + ic('plus', 16) + ' Add service</button><button class="btn btn-ghost btn-sm" data-act="o-imp-open">' + ic('sheet', 16) + ' Import prices</button></div></section>' +
-    '<div id="mn-list">' + mnListHTML() + '</div>' + mnCatsHTML() + '</div>' + saveBarHTML();
+    '<div id="mn-list">' + mnListHTML() + '</div>' + mnCatsHTML() + mnBundlesHTML() + '</div>';
 }
 
 /* ---------- price import: CSV text → services (auto-mapped by headers) ---------- */

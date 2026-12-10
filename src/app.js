@@ -24,7 +24,7 @@ function navigate(view, tab) {
 function route() {
   const h = location.hash || '#/book', m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
-  if (m) { UI.view = 'owner'; if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
+  if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
   else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : 'book';
   document.body.classList.toggle('m-owner', UI.view === 'owner'); document.body.classList.toggle('m-cust', UI.view !== 'owner');
   renderHeader(); renderView();
@@ -55,7 +55,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (UI.view === 'owner') ownerInput(e); else customerInput(e); });
 document.addEventListener('change', e => { if (UI.view === 'owner') ownerChange(e); else customerChange(e); });
-document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; }, true);
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; if (t && t.id === 'bn-fold') O.mn.bundlesOpen = t.open; if (t && t.classList && t.classList.contains('set-d')) O.setOpen[t.getAttribute('data-k')] = t.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && O.modal) { O.modal = null; renderOwner(); }
   if (e.key === 'Enter' && e.target.id === 'pin') oLogin();

@@ -733,6 +733,26 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .imp-r b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .imp-r small { color: var(--ink-3); font-size: 12px; } .imp-r em { grid-row: span 2; font-style: normal; font-weight: 800; }
 @media (max-width: 640px) { .mrow-f { grid-template-columns: 1fr 1fr 1.5fr; } .mrow-f label:nth-child(4) { grid-column: 1 / -1; } }
 
+/* ===== Owner 5-tab layout · Team page · accordion settings ===== */
+.more-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; }
+.more-seg button { border: 0; background: none; padding: 11px; border-radius: 10px; font-weight: 800; color: var(--ink-2); cursor: pointer; } .more-seg button.on { background: var(--surface); color: var(--brand); box-shadow: var(--shadow); }
+.set-b .two { align-items: end; }
+.t-edit-r { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 10px 10px; align-items: end; } .t-edit-r .fld { margin: 0; }
+.set-list { display: grid; gap: 12px; } .set-list > .card { margin: 0; }
+.set-d > summary h2 { margin: 0; font-size: 17px; } .set-d > summary small { color: var(--ink-3); text-align: right; }
+.set-d .set-b { padding-top: 4px; }
+.set-sub { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); } .set-sub h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.sw-row { margin-bottom: 8px; }
+.back-b { display: inline-block; margin: 0 0 10px; font-weight: 800; }
+.t-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 14px 0; }
+.t-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.t-card:active { transform: scale(.98); } .t-card b { font-size: 16px; } .t-card small { color: var(--ink-2); }
+.t-card .av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--brand-soft); color: var(--brand); margin-bottom: 6px; }
+.t-card.warn { border-style: dashed; } .t-card.warn .av { background: var(--gold-soft); color: #7A5528; }
+.t-edit { margin: 0 0 12px; }
+.ins-more { margin-top: 4px; } .ins-more > summary { cursor: pointer; font-weight: 800; color: var(--brand); padding: 10px 0; list-style: none; display: flex; justify-content: space-between; gap: 10px; } .ins-more > summary::-webkit-details-marker { display: none; } .ins-more > summary small { color: var(--ink-3); font-weight: 600; }
+.ins-more .ins-grid { margin-top: 8px; }
+
 </style>
 </head>
 <body>
@@ -1435,9 +1455,10 @@ const O = {
   tab: 'today', authed: false, pin: S.pin, checking: false, loginErr: '',
   live: new Map(), cfg: null, since: 0, cfgv: -1, seen: new Set(), firstLoad: true,
   sample: false, sdata: null,
-  cx: { q: '', seg: 'all', sort: 'recent', open: '' }, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
+  cx: { q: '', seg: 'all', sort: 'recent', open: '' }, team: { sel: '', date: null }, more: 'insights', setOpen: {}, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
 };
-const OTABS = [['today', 'Today', 'home'], ['cal', 'Calendar', 'cal'], ['customers', 'Customers', 'user'], ['menu', 'Menu', 'scissors'], ['insights', 'Insights', 'chart'], ['settings', 'Settings', 'gear']];
+const OTABS = [['today', 'Today', 'home'], ['team', 'Team', 'user'], ['customers', 'Customers', 'coin'], ['menu', 'Menu', 'scissors'], ['more', 'More', 'gear']];
+const oDraftTab = () => O.tab === 'menu' || (O.tab === 'more' && O.more === 'settings');
 
 /* ---------- data access (live or sample) ---------- */
 const oCfg = () => O.sample ? O.sdata.cfg : (O.cfg || DEFAULTS);
@@ -1452,7 +1473,7 @@ async function oPoll() {
   if (O.sample || !O.authed || document.hidden) return;
   try {
     const d = await api('/api/owner/state?since=' + Math.max(0, O.since - 1) + '&cfgv=' + O.cfgv, { pin: O.pin });
-    if (d.cfg) { O.cfg = d.cfg; O.cfgv = d.cfgv; }
+    if (d.cfg) { O.cfg = d.cfg; O.cfgv = d.cfgv; if (!O.dirty) O.draft = null; }
     const fresh = []; let changed = !!d.cfg;
     d.bookings.forEach(b => {
       const old = O.live.get(b.id); if (!old || old.updated !== b.updated || old.status !== b.status) changed = true;
@@ -1463,14 +1484,14 @@ async function oPoll() {
     if (fresh.length && !O.firstLoad) oAlert(fresh);
     O.firstLoad = false;
     oUpdatePending();
-    if (changed && UI.view === 'owner' && !O.modal && !oEditing() && O.tab !== 'settings' && O.tab !== 'menu') renderOwner();
+    if (changed && UI.view === 'owner' && !O.modal && !oEditing() && !oDraftTab()) renderOwner();
     else if (UI.view === 'owner') oUpdateBadges();
   } catch (e) {
     if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (UI.view === 'owner') renderOwner(); }
     else oUpdateBadges();
   }
 }
-function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'settings' || O.tab === 'customers' || O.tab === 'menu'); }
+function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'more' || O.tab === 'customers' || O.tab === 'menu' || O.tab === 'team'); }
 function oStartPolling() { clearInterval(pollT); pollT = setInterval(oPoll, 3000); }
 function oUpdatePending() {
   O.pending = oAll().filter(b => b.status === 'new').length;
@@ -1526,13 +1547,13 @@ function renderOwner() {
   if (!O.authed && !O.sample) { renderLogin(); return; }
   const cfg = oCfg();
   const nav = '<nav class="onav" aria-label="Owner sections">' + OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="o-tab" data-arg="' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 20) + '<span>' + t[1] + '</span>' + (t[0] === 'today' && O.pending ? '<em class="nb" id="nav-badge">' + O.pending + '</em>' : '') + '</button>').join('') + '</nav>';
-  const body = O.tab === 'today' ? todayHTML() : O.tab === 'cal' ? calHTML() : O.tab === 'customers' ? customersHTML() : O.tab === 'menu' ? menuHTML() : O.tab === 'insights' ? insightsHTML() : settingsHTML();
+  const body = O.tab === 'team' ? teamHTML() : O.tab === 'customers' ? customersHTML() : O.tab === 'menu' ? menuHTML() : O.tab === 'more' ? moreHTML() : todayHTML();
   $('#view').innerHTML = '<div class="shell o-shell">' + (O.sample ? '<div class="sample-bar">' + ic('eye', 16) + '<span><b>Sample view</b> — made-up data to show how the dashboard looks. Nothing here is real.</span><button class="btn btn-ghost btn-xs" data-act="o-sample-off">Back to live</button></div>' : '') +
     '<div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>' + esc(cfg.salon.name) + '</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + (O.sample ? 'Sample data' : S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' +
     '<div class="o-head-r">' + (O.sample ? '' : '<button class="btn btn-ghost btn-sm" data-act="o-sample-on">' + ic('eye', 16) + '<span class="hide-s"> Sample view</span></button>') +
     (window.Notification && Notification.permission === 'default' && !O.sample ? '<button class="btn btn-ghost btn-sm" data-act="o-notify">' + ic('bell', 16) + '<span class="hide-s"> Alerts</span></button>' : '') + '</div></div>' +
-    nav + '<div class="o-body">' + body + '</div></div><div id="modal-host">' + modalHTML() + '</div>';
-  if (O.tab === 'cal') { const a = $('.dstrip .on'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+    nav + '<div class="o-body">' + body + '</div></div>' + (O.sample ? '' : saveBarHTML()) + '<div id="modal-host">' + modalHTML() + '</div>';
+  if (O.tab === 'today' || O.tab === 'team') { const a = $('.dstrip .on'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 }
 
 /* ---------- Today ---------- */
@@ -1563,28 +1584,30 @@ function schRow(b) {
     (done ? '<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, thanksFor(b))) + '">' + ic('wa', 14) + ' Thank &amp; ask feedback</a>' : '') +
     '<a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div></div></article>';
 }
+function dayStripHTML(sel, act, from, n, cnt) {
+  const t = nowIST().date;
+  return '<div class="dstrip scroll">' + Array.from({ length: n }, (_, i) => addDays(t, i + from)).map(d => { const c = cnt(d); return '<button class="dchip' + (d === sel ? ' on' : '') + '" data-act="' + act + '" data-arg="' + d + '"><small>' + (d === t ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><i>' + (c ? c : '·') + '</i></button>'; }).join('') + '</div>';
+}
+const dayCount = d => oOn(d).filter(b => ['new', 'confirmed', 'done'].includes(b.status)).length;
 function todayHTML() {
-  const t = nowIST().date, all = oAll(), today = all.filter(b => b.date === t);
+  const t = nowIST().date; if (!O.calDate) O.calDate = t;
+  const strip = dayStripHTML(O.calDate, 'o-day', -1, 14, dayCount);
+  if (O.calDate !== t) {
+    const list = oOn(O.calDate).sort(oSortT), active = list.filter(b => ['new', 'confirmed', 'done', 'noshow'].includes(b.status)), gone = list.filter(b => ['declined', 'cancelled'].includes(b.status));
+    return strip + '<div class="cal-h"><h2 class="sec-h">' + longDay(O.calDate) + ' <em class="pill">' + active.length + '</em></h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
+      (active.length ? active.map(b => b.status === 'new' ? reqCard(b) : schRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No bookings this day</b><p>Use “Add booking” for walk-ins and phone calls.</p></div>') +
+      (gone.length ? '<details class="fold"><summary>Cancelled / declined (' + gone.length + ')</summary>' + gone.map(b => '<div class="gone"><b>' + fmtTime(b.start) + ' · ' + esc(b.name) + '</b><small>' + esc(itemsText(b)) + '</small>' + chip(b.status) + '</div>').join('') + '</details>' : '');
+  }
+  const all = oAll(), today = all.filter(b => b.date === t);
   const reqs = all.filter(b => b.status === 'new').sort((a, b) => a.created - b.created);
   const sch = today.filter(b => ['confirmed', 'done', 'noshow'].includes(b.status)).sort(oSortT);
   const collected = today.filter(b => b.status === 'done').reduce((a, b) => a + b.collected, 0);
   const expected = today.filter(b => b.status === 'confirmed').reduce((a, b) => a + b.total, 0);
-  return '<div class="kpis">' + kpi('New requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue today', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
+  return strip + '<div class="kpis">' + kpi('New requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue today', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
     '<div class="o-cols"><section><h2 class="sec-h">New requests' + (reqs.length ? ' <em class="pill hot">' + reqs.length + '</em>' : '') + '</h2>' +
     (reqs.length ? reqs.map(reqCard).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('bell', 24) + '</div><b>No new requests</b><p>' + (O.sample ? '' : 'When a customer books, it pops up here instantly with a sound.') + '</p></div>') + '</section>' +
-    '<section><h2 class="sec-h">Today’s schedule' + (sch.length ? ' <em class="pill">' + sch.length + '</em>' : '') + '</h2>' +
+    '<section><div class="cal-h"><h2 class="sec-h">Today’s schedule' + (sch.length ? ' <em class="pill">' + sch.length + '</em>' : '') + '</h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
     (sch.length ? sch.map(schRow).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>Nothing scheduled today</b><p>Confirmed bookings for today appear here.</p></div>') + '</section></div>';
-}
-
-/* ---------- Calendar ---------- */
-function calHTML() {
-  const t = nowIST().date; if (!O.calDate) O.calDate = t;
-  const days = Array.from({ length: 14 }, (_, i) => addDays(t, i - 1));
-  const list = oOn(O.calDate).sort(oSortT), active = list.filter(b => ['new', 'confirmed', 'done', 'noshow'].includes(b.status)), gone = list.filter(b => ['declined', 'cancelled'].includes(b.status));
-  return '<div class="dstrip scroll">' + days.map(d => { const n = oOn(d).filter(b => ['new', 'confirmed', 'done'].includes(b.status)).length; return '<button class="dchip' + (d === O.calDate ? ' on' : '') + '" data-act="o-day" data-arg="' + d + '"><small>' + (d === t ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><i>' + (n ? n : '·') + '</i></button>'; }).join('') + '</div>' +
-    '<div class="cal-h"><h2 class="sec-h">' + longDay(O.calDate) + ' <em class="pill">' + active.length + '</em></h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
-    (active.length ? active.map(b => b.status === 'new' ? reqCard(b) : schRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No bookings this day</b><p>Use “Add booking” for walk-ins and phone calls.</p></div>') +
-    (gone.length ? '<details class="fold"><summary>Cancelled / declined (' + gone.length + ')</summary>' + gone.map(b => '<div class="gone"><b>' + fmtTime(b.start) + ' · ' + esc(b.name) + '</b><small>' + esc(itemsText(b)) + '</small>' + chip(b.status) + '</div>').join('') + '</details>' : '');
 }
 
 /* ---------- Insights ---------- */
@@ -1630,64 +1653,59 @@ function insightsHTML() {
       '<p class="meter-n">' + (md.rev ? 'On pace for <b>' + inr(md.pace) + '</b> by month end — ' + (md.pace >= target ? '<span class="good-t">on track ✓</span>' : 'about <b>' + inr(need) + '/day</b> needed to hit target') : 'Set your monthly target in Settings. Progress starts once you complete bookings.') + '</p>' : '<p class="meter-n">Set a monthly target in Settings to track progress.</p>') +
     (md.done.length ? '<p class="meter-n net-n">Disposables <b>−' + inr(md.disp) + '</b> · net after supplies <b>' + inr(md.net) + '</b></p>' : '') + '<div class="mini3"><div><small>Bookings done</small><b>' + md.done.length + '</b></div><div><small>Average bill</small><b>' + (md.done.length ? inr(md.rev / md.done.length) : '—') + '</b></div><div><small>No-shows</small><b>' + md.all.filter(b => b.status === 'noshow').length + '</b></div></div></section>' +
     '<section class="card span2"><div class="card-h"><h2>Revenue · last 14 days</h2></div>' + (has ? barChart(vals, short) : noData) + '</section>' +
+    '<section class="card span2"><div class="card-h"><h2>Team vs monthly target</h2><small>after disposables · tick = on pace for month end</small></div>' + staff.map(x => '<div class="tm"><div class="tm-n"><b>' + esc(x.s.name) + '</b><small>' + x.n + ' services · ' + inr(x.r) + ' net' + (x.s.target ? ' of ' + inr(x.s.target) : '') + '</small></div><div class="meter sm"><i style="width:' + x.p + '%"></i>' + (x.s.target && x.r ? '<u style="left:' + x.pp + '%" title="On pace for ' + inr(x.pace) + '"></u>' : '') + '</div><span class="tm-p">' + (x.s.target ? x.p + '%' : '—') + '</span></div>').join('') + '</section>' +
+    '<details class="ins-more span2"><summary>More insights <small>supplies, top services, busiest hours</small></summary><div class="ins-grid">' +
     '<section class="card span2"><div class="card-h"><h2>Disposable costs</h2><small>supplies used on completed work</small></div><div class="mini3"><div><small>This month</small><b>' + inr(md.disp) + '</b></div><div><small>Per service</small><b>' + (md.nSvc ? inr(Math.round(md.disp / md.nSvc)) : '—') + '</b></div><div><small>Per booking</small><b>' + (md.done.length ? inr(Math.round(md.disp / md.done.length)) : '—') + '</b></div></div>' +
       (md.disp ? '<p class="sub-t">Last 14 days</p>' + barChart(dvals, short) : '<p class="muted pad">Appears once you complete a booking. Supplies per service are set in Settings → Services &amp; prices.</p>') + '</section>' +
     '<section class="card"><div class="card-h"><h2>Top services</h2><small>last 30 days</small></div>' + (top.length ? top.map(x => '<div class="hb"><span>' + esc(x[0]) + '</span><div><i style="width:' + Math.round(x[1] / topMax * 100) + '%"></i></div><b>' + x[1] + '</b></div>').join('') : '<p class="muted pad">Appears after your first completed booking.</p>') + '</section>' +
     '<section class="card"><div class="card-h"><h2>Busiest hours</h2><small>last 30 days</small></div>' + (Object.keys(hrs).length ? '<div class="hours">' + Array.from({ length: Math.ceil((cfg.salon.close - cfg.salon.open) / 60) }, (_, i) => Math.floor(cfg.salon.open / 60) + i).map(h => '<div title="' + fmtTime(h * 60) + ': ' + (hrs[h] || 0) + ' bookings"><i style="height:' + Math.round((hrs[h] || 0) / hMax * 100) + '%"></i><small>' + ((h % 12) || 12) + '</small></div>').join('') + '</div>' : '<p class="muted pad">Shows when you get busy once bookings come in.</p>') + '</section>' +
-    '<section class="card span2"><div class="card-h"><h2>Team vs monthly target</h2><small>after disposables · tick = on pace for month end</small></div>' + staff.map(x => '<div class="tm"><div class="tm-n"><b>' + esc(x.s.name) + '</b><small>' + x.n + ' services · ' + inr(x.r) + ' net' + (x.s.target ? ' of ' + inr(x.s.target) : '') + '</small></div><div class="meter sm"><i style="width:' + x.p + '%"></i>' + (x.s.target && x.r ? '<u style="left:' + x.pp + '%" title="On pace for ' + inr(x.pace) + '"></u>' : '') + '</div><span class="tm-p">' + (x.s.target ? x.p + '%' : '—') + '</span></div>').join('') + '</section>' +
-    '</div>' + '';
+    '</div></details></div>';
 }
 
 /* ---------- Settings ---------- */
 function oDraft() { if (!O.draft) { const c = oCfg(); O.draft = JSON.parse(JSON.stringify({ salon: c.salon, staff: c.staff, services: c.services, cats: catList(c), rewards: c.rewards || DEFAULTS.rewards, pass: c.pass || DEFAULTS.pass, bundles: c.bundles || DEFAULTS.bundles, sheet: c.sheet || DEFAULTS.sheet })); O.dirty = false; } return O.draft; }
 function timeOpts(sel, from, to) { let h = ''; for (let m = from; m <= to; m += 30) h += '<option value="' + m + '"' + (m === sel ? ' selected' : '') + '>' + fmtTime(m) + '</option>'; return h; }
+const setCard = (k, title, sum, inner) => '<details class="card fold-card set-d" data-k="' + k + '"' + (O.setOpen[k] ? ' open' : '') + '><summary><h2>' + title + '</h2><small>' + sum + '</small></summary><div class="set-b">' + inner + '</div></details>';
 function settingsHTML() {
-  if (O.sample) return '<div class="empty"><div class="empty-ic">' + ic('gear', 28) + '</div><b>Settings are live-only</b><p>Switch back to live data to edit your menu, team and targets.</p><button class="btn btn-primary" data-act="o-sample-off">Back to live</button></div>';
-  const d = oDraft();
-  const cl = catList(d).map(c => c.id), svc = d.services.map((s, i) => ({ s, i })).sort((a, b) => (cl.indexOf(a.s.cat) - cl.indexOf(b.s.cat)));
-  return '<div class="set-grid">' +
-    '<section class="card"><div class="card-h"><h2>Salon</h2></div>' +
-    '<label class="fld"><span>Salon name</span><input data-set="salon.name" value="' + esc(d.salon.name) + '" maxlength="40"></label>' +
+  if (O.sample) return '<div class="empty"><div class="empty-ic">' + ic('gear', 28) + '</div><b>Settings are live-only</b><p>Switch back to live data to edit your salon, coins and targets.</p><button class="btn btn-primary" data-act="o-sample-off">Back to live</button></div>';
+  const d = oDraft(), svc = d.services.map((s, i) => ({ s, i }));
+  const salon = '<label class="fld"><span>Salon name</span><input data-set="salon.name" value="' + esc(d.salon.name) + '" maxlength="40"></label>' +
     '<div class="two"><label class="fld"><span>Opens</span><select data-set="salon.open" data-num="1">' + timeOpts(d.salon.open, 360, 840) + '</select></label><label class="fld"><span>Closes</span><select data-set="salon.close" data-num="1">' + timeOpts(d.salon.close, 720, 1380) + '</select></label></div>' +
     '<label class="fld"><span>Monthly revenue target (₹)</span><input inputmode="numeric" data-set="salon.target" data-num="1" value="' + (d.salon.target || '') + '" placeholder="e.g. 400000"></label>' +
     '<label class="fld"><span>Google review link <em>(optional — added to the thank-you WhatsApp)</em></span><input data-set="salon.review" value="' + esc(d.salon.review || '') + '" placeholder="https://g.page/r/…" autocapitalize="off" spellcheck="false"></label>' +
-    '<label class="fld"><span>Owner PIN (4 digits)</span><input inputmode="numeric" maxlength="4" data-set="salon.pin" value="' + esc(d.salon.pin) + '"></label></section>' +
-    '<section class="card"><div class="card-h"><h2>Team</h2><small>' + d.staff.length + ' stylists · each can take one customer at a time</small></div>' +
-    d.staff.map((s, i) => '<div class="trow"><input aria-label="Stylist name" data-set="staff.' + i + '.name" value="' + esc(s.name) + '" maxlength="24"><label class="mini"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (s.target || '') + '"></label><button class="icon-b" aria-label="Remove ' + esc(s.name) + '" data-act="o-rm-staff" data-arg="' + i + '">' + ic('trash', 18) + '</button></div>').join('') +
-    '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 16) + ' Add stylist</button></section>' +
-    '<section class="card"><div class="card-h"><h2>' + ic('coin', 20) + ' Coins</h2><small>customers see this on the booking page</small></div>' +
-    '<div class="two"><label class="fld"><span>Coins per ₹100 spent</span><input inputmode="numeric" data-set="rewards.earnPer100" data-num="1" value="' + d.rewards.earnPer100 + '"></label><label class="fld"><span>1 coin = ₹</span><input inputmode="numeric" data-set="rewards.coinValue" data-num="1" value="' + d.rewards.coinValue + '"></label></div>' +
+    '<label class="fld"><span>Owner PIN (4 digits)</span><input inputmode="numeric" maxlength="4" data-set="salon.pin" value="' + esc(d.salon.pin) + '"></label>';
+  const coins = '<div class="two"><label class="fld"><span>Coins per ₹100 spent</span><input inputmode="numeric" data-set="rewards.earnPer100" data-num="1" value="' + d.rewards.earnPer100 + '"></label><label class="fld"><span>1 coin = ₹</span><input inputmode="numeric" data-set="rewards.coinValue" data-num="1" value="' + d.rewards.coinValue + '"></label></div>' +
     '<div class="two"><label class="fld"><span>Max % of bill payable in coins</span><input inputmode="numeric" data-set="rewards.maxPct" data-num="1" value="' + d.rewards.maxPct + '"></label><label class="fld"><span>Minimum coins to use</span><input inputmode="numeric" data-set="rewards.minRedeem" data-num="1" value="' + d.rewards.minRedeem + '"></label></div>' +
-    '<p class="fine left">Coins are earned when you mark a booking Done and can be used on the next booking.</p></section>' +
-    '<section class="card"><div class="card-h"><h2>' + ic('star', 20) + ' Membership pass</h2><label class="sw"><input type="checkbox" data-set="pass.on" data-bool="1"' + (d.pass.on ? ' checked' : '') + '><i></i><span>' + (d.pass.on ? 'On' : 'Off') + '</span></label></div>' +
+    '<p class="fine left">Coins are earned when you mark a booking Done.</p>' +
+    '<div class="set-sub"><h3>' + ic('star', 18) + ' Membership pass</h3><label class="sw"><input type="checkbox" data-set="pass.on" data-bool="1"' + (d.pass.on ? ' checked' : '') + '><i></i><span>' + (d.pass.on ? 'On' : 'Off') + '</span></label></div>' +
     '<label class="fld"><span>Pass name</span><input data-set="pass.name" value="' + esc(d.pass.name) + '" maxlength="30"></label>' +
     '<div class="two"><label class="fld"><span>Price ₹</span><input inputmode="numeric" data-set="pass.price" data-num="1" value="' + d.pass.price + '"></label><label class="fld"><span>Valid for (days)</span><input inputmode="numeric" data-set="pass.days" data-num="1" value="' + d.pass.days + '"></label></div>' +
     '<label class="fld"><span>Discount on every service (%)</span><input inputmode="numeric" data-set="pass.pct" data-num="1" value="' + d.pass.pct + '"></label>' +
-    '<p class="fine left">Customer adds the pass to a booking and pays at the salon. It starts when you mark that booking Done.</p></section>' +
-    '<section class="card span2"><div class="card-h"><h2>' + ic('gift', 20) + ' Bundles</h2><small>' + d.bundles.filter(b => b.on).length + ' live · auto-applied when a customer picks all the services</small></div>' +
-    d.bundles.map((b, i) => { const sum = b.items.reduce((a, id) => a + ((d.services.find(s => s.id === id) || {}).price || 0), 0);
-      return '<div class="brow' + (b.on ? '' : ' off') + '"><div class="brow-h"><input class="sn" aria-label="Bundle name" data-set="bundles.' + i + '.name" value="' + esc(b.name) + '" maxlength="32">' +
-        '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="bundles.' + i + '.price" data-num="1" value="' + b.price + '"></label>' +
-        '<label class="sw"><input type="checkbox" data-set="bundles.' + i + '.on" data-bool="1"' + (b.on ? ' checked' : '') + '><i></i><span>' + (b.on ? 'On' : 'Off') + '</span></label>' +
-        '<button class="icon-b" aria-label="Remove bundle" data-act="o-rm-bundle" data-arg="' + i + '">' + ic('trash', 18) + '</button></div>' +
-        '<small class="b-sum">' + (b.items.length > 1 ? 'Separately ' + inr(sum) + ' → customer saves ' + inr(Math.max(0, sum - b.price)) : 'Pick at least 2 services') + '</small>' +
-        '<details class="b-pick"><summary>Services in this bundle (' + b.items.length + ')</summary><div class="chips wrap">' + d.services.filter(s => s.on).map(s => '<button class="chip-b' + (b.items.includes(s.id) ? ' on' : '') + '" data-act="o-b-item" data-arg="' + i + '|' + esc(s.id) + '">' + esc(s.name) + '</button>').join('') + '</div></details></div>'; }).join('') +
-    '<button class="btn btn-ghost btn-sm" data-act="o-add-bundle">' + ic('plus', 16) + ' Add bundle</button></section>' +
-    '<section class="card span2 dp-card"><div class="card-h"><h2>' + ic('drop', 20) + ' Disposable costs</h2><small>taken off stylist revenue</small></div>' +
-      '<p class="fine left">Gloves, wax strips, towels, sachets… set what each service uses up. You can still change the amount for any single visit when you tap “Done · collect”.</p>' +
-      '<div class="dp-bulk"><label class="mini"><span>₹ per service</span><input inputmode="numeric" data-set="salon.disp" data-num="1" aria-label="Disposable cost per service in rupees" value="' + dispBase(d) + '"></label><button class="btn btn-ghost btn-sm" data-act="o-dp-apply">Set all services to this ₹ amount</button></div>' +
-      '<details id="dp-fold" class="dp-fold"' + (O.dpOpen ? ' open' : '') + '><summary>Edit per service <small>' + d.services.length + ' services · average ₹' + Math.round(d.services.reduce((a, s) => a + dispOf(s, dispBase(d)), 0) / Math.max(1, d.services.length)) + '</small></summary>' +
-      svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s, dispBase(d)))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s, dispBase(d)) + '"></label></div>'; }).join('') + '</details></section>' +
-    '<section class="card span2"><div class="card-h"><h2>' + ic('sheet', 20) + ' Google Sheet</h2><label class="sw"><input type="checkbox" data-set="sheet.on" data-bool="1"' + ((d.sheet || {}).on ? ' checked' : '') + '><i></i><span>' + ((d.sheet || {}).on ? 'On' : 'Off') + '</span></label></div>' +
-      '<p class="fine left">Every booking and payment is copied into your own Google Sheet, live. Paste the link from the one-time setup below.</p>' +
-      '<label class="fld"><span>Sheet link (Apps Script web app)</span><input data-set="sheet.url" value="' + esc((d.sheet || {}).url || '') + '" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" spellcheck="false"></label>' +
-      '<div class="gs-act"><button class="btn btn-ghost btn-sm" data-act="o-gs-test">Send a test row</button><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all bookings now</button></div>' +
-      '<p class="gs-msg' + (O.gsMsg && !O.gsMsg.ok ? ' bad' : '') + '" id="gs-msg">' + (O.gsMsg ? esc(O.gsMsg.t) : (O.dirty ? 'Save changes first, then test.' : '')) + '</p>' +
-      '<details id="gs-help"' + (O.gsHelp ? ' open' : '') + '><summary>One-time setup (2 minutes)</summary><ol class="how gs-how"><li><b>Open your Google Sheet</b><span>Extensions → Apps Script. Delete everything in the editor.</span></li><li><b>Paste this script</b><span><button class="btn btn-ghost btn-xs" data-act="o-gs-copy">Copy script</button></span></li><li><b>Deploy</b><span>Deploy → New deployment → type “Web app” → Execute as <i>Me</i> → Who has access <i>Anyone</i> → Deploy. Allow access when asked.</span></li><li><b>Paste the “Web app” link above</b><span>Turn the switch on, tap Save, then “Send a test row”.</span></li></ol><pre class="gs-code" id="gs-code">' + esc(GS_SCRIPT) + '</pre></details></section>' +
-    '</div><div class="savebar' + (O.dirty ? ' show' : '') + '" id="savebar"><span>Unsaved changes</span><button class="btn btn-ghost btn-sm" data-act="o-discard">Discard</button><button class="btn btn-primary" data-act="o-save">' + (O.saving ? 'Saving…' : 'Save changes') + '</button></div>' +
-    '<div class="center pad"><button class="btn btn-ghost btn-sm" data-act="o-csv">' + ic('download', 16) + ' Download all bookings (backup CSV)</button></div>' +
-    '<section class="card danger-zone"><div class="card-h"><h2>Danger zone</h2></div><p class="muted">Clears every booking, customer record, coin and pass from the live app. A safety copy stays in the database, but it can’t be restored from here. You’ll be asked twice before anything happens.</p><button class="btn btn-ghost btn-sm danger" data-act="o-wipe">' + ic('x', 14) + ' Clear all data…</button></section>' +
-    '<div class="center pad"><button class="linkb" data-act="o-logout">Sign out</button></div>';
+    '<p class="fine left">Customer adds the pass to a booking and pays at the salon. It starts when you mark that booking Done.</p>';
+  const dp = '<p class="fine left">Gloves, wax strips, towels, sachets… set what each service uses up. You can still change the amount for any single visit when you tap “Done · collect”.</p>' +
+    '<div class="dp-bulk"><label class="mini"><span>₹ per service</span><input inputmode="numeric" data-set="salon.disp" data-num="1" aria-label="Disposable cost per service in rupees" value="' + dispBase(d) + '"></label><button class="btn btn-ghost btn-sm" data-act="o-dp-apply">Set all services to this ₹ amount</button></div>' +
+    '<details id="dp-fold" class="dp-fold"' + (O.dpOpen ? ' open' : '') + '><summary>Edit per service <small>' + d.services.length + ' services · average ₹' + Math.round(d.services.reduce((a, s) => a + dispOf(s, dispBase(d)), 0) / Math.max(1, d.services.length)) + '</small></summary>' +
+    svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s, dispBase(d)))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s, dispBase(d)) + '"></label></div>'; }).join('') + '</details>';
+  const sh = d.sheet || {};
+  const sheet = '<label class="sw sw-row"><input type="checkbox" data-set="sheet.on" data-bool="1"' + (sh.on ? ' checked' : '') + '><i></i><span>' + (sh.on ? 'On' : 'Off') + '</span></label>' +
+    '<p class="fine left">Every booking and payment is copied into your own Google Sheet, live. Paste the link from the one-time setup below.</p>' +
+    '<label class="fld"><span>Sheet link (Apps Script web app)</span><input data-set="sheet.url" value="' + esc(sh.url || '') + '" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" spellcheck="false"></label>' +
+    '<div class="gs-act"><button class="btn btn-ghost btn-sm" data-act="o-gs-test">Send a test row</button><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all bookings now</button></div>' +
+    '<p class="gs-msg' + (O.gsMsg && !O.gsMsg.ok ? ' bad' : '') + '" id="gs-msg">' + (O.gsMsg ? esc(O.gsMsg.t) : (O.dirty ? 'Save changes first, then test.' : '')) + '</p>' +
+    '<details id="gs-help"' + (O.gsHelp ? ' open' : '') + '><summary>One-time setup (2 minutes)</summary><ol class="how gs-how"><li><b>Open your Google Sheet</b><span>Extensions → Apps Script. Delete everything in the editor.</span></li><li><b>Paste this script</b><span><button class="btn btn-ghost btn-xs" data-act="o-gs-copy">Copy script</button></span></li><li><b>Deploy</b><span>Deploy → New deployment → type “Web app” → Execute as <i>Me</i> → Who has access <i>Anyone</i> → Deploy. Allow access when asked.</span></li><li><b>Paste the “Web app” link above</b><span>Turn the switch on, tap Save, then “Send a test row”.</span></li></ol><pre class="gs-code" id="gs-code">' + esc(GS_SCRIPT) + '</pre></details>';
+  const danger = '<div class="center pad"><button class="btn btn-ghost btn-sm" data-act="o-csv">' + ic('download', 16) + ' Download all bookings (backup CSV)</button></div>' +
+    '<p class="muted">Clears every booking, customer record, coin and pass from the live app. A safety copy stays in the database, but it can’t be restored from here. You’ll be asked twice before anything happens.</p><button class="btn btn-ghost btn-sm danger" data-act="o-wipe">' + ic('x', 14) + ' Clear all data…</button>';
+  return '<div class="set-list">' +
+    setCard('salon', 'Salon', esc(d.salon.name) + ' · ' + fmtTime(d.salon.open) + '–' + fmtTime(d.salon.close), salon) +
+    setCard('coins', 'Coins &amp; membership', '1 coin = ' + inr(d.rewards.coinValue) + ' · pass ' + (d.pass.on ? inr(d.pass.price) : 'off'), coins) +
+    setCard('supplies', 'Supplies cost', inr(dispBase(d)) + ' per service', dp) +
+    setCard('sheet', 'Google Sheet', sh.on ? 'on' : 'off', sheet) +
+    setCard('danger', 'Backup &amp; danger zone', 'export or clear data', danger) +
+    '</div><div class="center pad"><button class="linkb" data-act="o-logout">Sign out</button></div>';
+}
+function moreHTML() {
+  const seg = '<div class="more-seg" role="tablist">' + [['insights', 'Insights'], ['settings', 'Settings']].map(x => '<button class="' + (O.more === x[0] ? 'on' : '') + '" data-act="o-more" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+  return seg + (O.more === 'settings' ? settingsHTML() : insightsHTML());
 }
 const GS_SCRIPT = `function doPost(e) {
   var d = JSON.parse(e.postData.contents);
@@ -1756,9 +1774,13 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-login') { oLogin(); return true; }
   if (a === 'o-sample-login' || a === 'o-sample-on') { startSample(); return true; }
   if (a === 'o-sample-off') { O.sample = false; O.sdata = null; O.draft = null; if (!O.authed) renderLogin(); else { oPoll(); renderOwner(); } return true; }
-  if (a === 'o-tab') { O.tab = arg; if (arg !== 'settings' && arg !== 'menu') { O.draft = null; O.dirty = false; } history.replaceState(null, '', '#/owner/' + arg); renderOwner(); window.scrollTo(0, 0); return true; }
+  if (a === 'o-tab') { O.tab = arg; history.replaceState(null, '', '#/owner/' + arg); renderOwner(); window.scrollTo(0, 0); return true; }
   if (a === 'o-day') { O.calDate = arg; renderOwner(); return true; }
-  if (a === 'o-open-req') { O.tab = 'today'; renderOwner(); const c = $('#rq-' + arg); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('flash'); } return true; }
+  if (a === 'o-tday') { O.team.date = arg; renderOwner(); return true; }
+  if (a === 'o-more') { O.more = arg; renderOwner(); window.scrollTo(0, 0); return true; }
+  if (a === 'o-t-sel') { O.team.sel = arg; renderOwner(); window.scrollTo(0, 0); return true; }
+  if (a === 'o-t-cancel') { const b = O.sample ? O.sdata.map.get(arg) : O.live.get(arg); if (!b) return true; if (!window.confirm('Cancel ' + b.name + '’s booking at ' + fmtTime(b.start) + '?')) return true; try { await oStatus(arg, 'cancelled'); toast('Cancelled ' + b.name.split(' ')[0] + '’s booking', 'info', 5000, { act: 'o-wa-no', arg: arg, label: 'Tell them' }); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); } return true; }
+  if (a === 'o-open-req') { O.tab = 'today'; O.calDate = nowIST().date; renderOwner(); const c = $('#rq-' + arg); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('flash'); } return true; }
   if (a === 'o-notify') { oUnlockAudio(); try { Notification.requestPermission().then(() => renderOwner()); } catch (e) { /* ignore */ } return true; }
   if (a === 'o-confirm') {
     const sel = $('select[data-arg="' + arg + '"]'), staff = sel ? sel.value : undefined;
@@ -1796,8 +1818,8 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-csv-cust') { oCustomersCsv(); return true; }
   if (a === 'o-logout') { O.authed = false; O.pin = ''; lsDel('lr.pin'); clearInterval(pollT); O.live = new Map(); O.draft = null; renderLogin(); return true; }
   /* settings */
-  if (a === 'o-add-staff') { oDraft().staff.push({ id: 's' + Date.now().toString(36), name: 'New stylist', target: 100000 }); O.dirty = true; renderOwner(); return true; }
-  if (a === 'o-rm-staff') { const d = oDraft(); if (d.staff.length > 1) { d.staff.splice(+arg, 1); O.dirty = true; renderOwner(); } else toast('Keep at least one stylist.', 'info'); return true; }
+  if (a === 'o-add-staff') { const id = 's' + Date.now().toString(36); oDraft().staff.push({ id, name: 'New stylist', target: 100000 }); O.dirty = true; O.team.sel = id; renderOwner(); toast('Name them, then tap Save.', 'info', 3500); return true; }
+  if (a === 'o-t-rm') { const d = oDraft(), i = d.staff.findIndex(x => x.id === arg); if (i < 0) return true; if (d.staff.length < 2) { toast('Keep at least one stylist.', 'info'); return true; } if (!window.confirm('Remove ' + d.staff[i].name + '? Their upcoming bookings become “not assigned” so you can hand them to someone else. Past records stay.')) return true; d.staff.splice(i, 1); O.dirty = true; O.team.sel = ''; renderOwner(); return true; }
   if (a === 'o-dp-apply') { const d = oDraft(), amt = Math.round(+d.salon.disp); if (!(amt >= 0 && amt <= 5000)) { toast('Enter an amount in rupees between 0 and 5000.', 'bad'); return true; } d.services.forEach(s => { s.disp = amt; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Every service now uses ' + inr(amt) + ' of supplies — tap Save to keep it.', 'good', 4200); return true; }
   if (a === 'o-gs-copy') { try { await navigator.clipboard.writeText(GS_SCRIPT); toast('Script copied', 'good'); } catch (e) { const c = $('#gs-code'); if (c) { const r = document.createRange(); r.selectNodeContents(c); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select & copy the script below', ''); } return true; }
   if (a === 'o-gs-test' || a === 'o-gs-all') {
@@ -1836,7 +1858,7 @@ function ownerClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return false;
   const a = el.getAttribute('data-act'); if (!a.startsWith('o-')) return false;
   if (el.classList.contains('modal-bg') && e.target.closest('[data-stop]')) return true;     // click inside the dialog
-  if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff', 'o-cx-sort'].includes(a)) return false;   // handled on change
+  if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff', 'o-cx-sort', 'o-t-assign'].includes(a)) return false;   // handled on change
   ownerAct(a, el.getAttribute('data-arg'), el); return true;
 }
 function ownerChange(e) {
@@ -1844,6 +1866,7 @@ function ownerChange(e) {
   const t = e.target, a = t.getAttribute && t.getAttribute('data-act');
   if (a === 'o-pick') { O.pick[t.getAttribute('data-arg')] = t.value; return; }
   if (a === 'o-cx-sort') { O.cx.sort = t.value; renderOwner(); return; }
+  if (a === 'o-t-assign') { if (!t.value) return; oStatus(t.getAttribute('data-arg'), 'confirmed', { staff: t.value }).then(b => { toast('Given to ' + oStaff(b.staff), 'good'); renderOwner(); }).catch(e => { toast(e.message, 'bad', 5000); renderOwner(); }); return; }
   if (a === 'o-a-svc') { const id = t.getAttribute('data-arg'); t.checked ? O.add.sel.add(id) : O.add.sel.delete(id); O.add.time = null; oRefreshModal(); return; }
   if (a === 'o-a-date') { O.add.date = t.value; O.add.time = null; oRefreshModal(); return; }
   if (a === 'o-a-time') { O.add.time = +t.value; return; }
@@ -1869,6 +1892,39 @@ function ownerInput(e) {
   if (t.id === 'pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
   if (t.id === 'a-name' && O.add) O.add.name = t.value; if (t.id === 'a-phone' && O.add) { t.value = t.value.replace(/\D/g, '').slice(0, 10); O.add.phone = t.value; }
 }
+/* ---------- Team tab ---------- */
+const tDate = () => O.team.date || nowIST().date;
+const tBook = (id, date) => oOn(date).filter(b => b.staff === id && ['confirmed', 'done', 'noshow', 'cancelled'].includes(b.status)).sort(oSortT);
+const tUnassigned = () => oAll().filter(b => b.status === 'confirmed' && !b.staff && b.date >= nowIST().date).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start);
+function teamRow(b, assign) {
+  const conf = b.status === 'confirmed';
+  return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
+    '<p>' + esc(itemsText(b)) + '</p><small>' + (assign ? relDay(b.date) + ' · ' : '') + dur(b.dur) + ' · ' + (b.status === 'done' ? 'collected ' + inr(b.collected) : inr(b.total)) + '</small>' +
+    (assign ? '<label class="sel"><span>Give to</span><select data-act="o-t-assign" data-arg="' + esc(b.id) + '"><option value="">Choose stylist…</option>' + freeStaff(b).map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('') + '</select></label>' : '') +
+    (conf ? '<div class="sch-a"><button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Attend</button><button class="btn btn-ghost btn-sm danger" data-act="o-t-cancel" data-arg="' + esc(b.id) + '">' + ic('x', 14) + ' Cancel</button><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div>' : '') + '</div></article>';
+}
+function teamHTML() {
+  const t = nowIST().date, d = O.sample ? oCfg() : oDraft(), sel = O.team.sel, date = tDate();
+  const cnt = id => oOn(date).filter(b => b.staff === id && ['confirmed', 'done'].includes(b.status)).length;
+  const strip = dayStripHTML(date, 'o-tday', 0, 14, dd => oOn(dd).filter(b => (!sel || sel === '_un' ? true : b.staff === sel) && ['confirmed', 'done'].includes(b.status)).length);
+  if (sel === '_un') { const l = tUnassigned();
+    return '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button><div class="cal-h"><h2 class="sec-h">Not assigned yet <em class="pill">' + l.length + '</em></h2></div>' +
+      (l.length ? l.map(b => teamRow(b, true)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('check', 24) + '</div><b>Everyone is assigned</b></div>'); }
+  const i = d.staff.findIndex(x => x.id === sel);
+  if (sel && i >= 0) { const st = d.staff[i], l = tBook(st.id, date);
+    return '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button>' +
+      (O.sample ? '<h2 class="sec-h">' + esc(st.name) + '</h2>' : '<section class="card t-edit"><div class="t-edit-r"><label class="fld"><span>Name</span><input data-set="staff.' + i + '.name" value="' + esc(st.name) + '" maxlength="24"></label><button class="icon-b" aria-label="Remove ' + esc(st.name) + '" data-act="o-t-rm" data-arg="' + esc(st.id) + '">' + ic('trash', 18) + '</button><label class="fld"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (st.target || '') + '"></label></div></section>') +
+      strip + '<div class="cal-h"><h2 class="sec-h">' + (date === t ? 'Today' : longDay(date)) + ' <em class="pill">' + l.filter(b => b.status !== 'cancelled').length + '</em></h2></div>' +
+      (l.length ? l.map(b => teamRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings for ' + esc(st.name) + ' show up here.</p></div>');
+  }
+  const un = tUnassigned();
+  return '<div class="cal-h"><h2 class="sec-h">Your team <em class="pill">' + d.staff.length + '</em></h2>' + (O.sample ? '' : '<button class="btn btn-primary btn-sm" data-act="o-add-staff">' + ic('plus', 16) + ' Add stylist</button>') + '</div>' + strip +
+    '<div class="t-grid">' + d.staff.map(st => { const n = cnt(st.id), nx = tBook(st.id, date).find(b => b.status === 'confirmed');
+      return '<button class="t-card" data-act="o-t-sel" data-arg="' + esc(st.id) + '"><span class="av">' + esc(initials(st.name || '?')) + '</span><b>' + esc(st.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + (nx ? ' · next ' + fmtTime(nx.start) : '') + '</small></button>'; }).join('') +
+    (un.length ? '<button class="t-card warn" data-act="o-t-sel" data-arg="_un"><span class="av">?</span><b>Not assigned</b><small>' + un.length + ' to give a stylist</small></button>' : '') + '</div>' +
+    '<p class="fine left">Tap a name to see their customers, mark them attended or cancel. Stylists are edited here too — name, monthly target, add or remove.</p>';
+}
+
 /* ---------- Customers tab ---------- */
 const CX_SEG = [['all', 'All'], ['Regular', 'Regulars'], ['Returning', 'Returning'], ['New', 'New'], ['Lapsed', 'Lapsed']];
 const CX_SORT = [['recent', 'Recent'], ['spent', 'Top spenders'], ['visits', 'Most visits'], ['name', 'A–Z']];
@@ -1981,6 +2037,19 @@ function mnCatsHTML() {
     '<button class="btn btn-ghost btn-sm" data-act="o-cat-add">' + ic('plus', 16) + ' Add category</button></details>';
 }
 
+function mnBundlesHTML() {
+  const d = oDraft();
+  return '<details class="card fold-card" id="bn-fold"' + (O.mn.bundlesOpen ? ' open' : '') + '><summary><h2>' + ic('gift', 20) + ' Bundles</h2><small>' + d.bundles.filter(b => b.on).length + ' live · auto-applied when a customer picks all the services</small></summary>' +
+    d.bundles.map((b, i) => { const sum = b.items.reduce((a, id) => a + ((d.services.find(s => s.id === id) || {}).price || 0), 0);
+      return '<div class="brow' + (b.on ? '' : ' off') + '"><div class="brow-h"><input class="sn" aria-label="Bundle name" data-set="bundles.' + i + '.name" value="' + esc(b.name) + '" maxlength="32">' +
+        '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="bundles.' + i + '.price" data-num="1" value="' + b.price + '"></label>' +
+        '<label class="sw"><input type="checkbox" data-set="bundles.' + i + '.on" data-bool="1"' + (b.on ? ' checked' : '') + '><i></i><span>' + (b.on ? 'On' : 'Off') + '</span></label>' +
+        '<button class="icon-b" aria-label="Remove bundle" data-act="o-rm-bundle" data-arg="' + i + '">' + ic('trash', 18) + '</button></div>' +
+        '<small class="b-sum">' + (b.items.length > 1 ? 'Separately ' + inr(sum) + ' → customer saves ' + inr(Math.max(0, sum - b.price)) : 'Pick at least 2 services') + '</small>' +
+        '<details class="b-pick"><summary>Services in this bundle (' + b.items.length + ')</summary><div class="chips wrap">' + d.services.filter(s => s.on).map(s => '<button class="chip-b' + (b.items.includes(s.id) ? ' on' : '') + '" data-act="o-b-item" data-arg="' + i + '|' + esc(s.id) + '">' + esc(s.name) + '</button>').join('') + '</div></details></div>'; }).join('') +
+    '<button class="btn btn-ghost btn-sm" data-act="o-add-bundle">' + ic('plus', 16) + ' Add bundle</button></details>';
+}
+
 function menuHTML() {
   if (O.sample) return '<div class="empty"><div class="empty-ic">' + ic('scissors', 28) + '</div><b>The menu is live-only</b><p>Switch back to live data to edit your services and prices.</p><button class="btn btn-primary" data-act="o-sample-off">Back to live</button></div>';
   const d = oDraft(), live = d.services.filter(s => s.on).length;
@@ -1988,7 +2057,7 @@ function menuHTML() {
     '<p class="fine left">Everything here is editable. ★ marks a starting price — customers see “from ₹X*” and a note that the final price depends on the service. Customers only ever see services that are On.</p>' +
     '<div class="mn-tools"><label class="svc-q">' + ic('search', 16) + '<input id="mn-q" type="search" placeholder="Search your menu…" value="' + esc(O.mn.q) + '" autocomplete="off" aria-label="Search your menu"></label>' +
     '<button class="btn btn-primary btn-sm" data-act="o-add-svc">' + ic('plus', 16) + ' Add service</button><button class="btn btn-ghost btn-sm" data-act="o-imp-open">' + ic('sheet', 16) + ' Import prices</button></div></section>' +
-    '<div id="mn-list">' + mnListHTML() + '</div>' + mnCatsHTML() + '</div>' + saveBarHTML();
+    '<div id="mn-list">' + mnListHTML() + '</div>' + mnCatsHTML() + mnBundlesHTML() + '</div>';
 }
 
 /* ---------- price import: CSV text → services (auto-mapped by headers) ---------- */
@@ -2177,7 +2246,7 @@ function navigate(view, tab) {
 function route() {
   const h = location.hash || '#/book', m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
-  if (m) { UI.view = 'owner'; if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
+  if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
   else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : 'book';
   document.body.classList.toggle('m-owner', UI.view === 'owner'); document.body.classList.toggle('m-cust', UI.view !== 'owner');
   renderHeader(); renderView();
@@ -2208,7 +2277,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (UI.view === 'owner') ownerInput(e); else customerInput(e); });
 document.addEventListener('change', e => { if (UI.view === 'owner') ownerChange(e); else customerChange(e); });
-document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; }, true);
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; if (t && t.id === 'bn-fold') O.mn.bundlesOpen = t.open; if (t && t.classList && t.classList.contains('set-d')) O.setOpen[t.getAttribute('data-k')] = t.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && O.modal) { O.modal = null; renderOwner(); }
   if (e.key === 'Enter' && e.target.id === 'pin') oLogin();
