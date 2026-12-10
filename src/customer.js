@@ -5,7 +5,7 @@
 const DRINKS = ['Tea', 'Coffee', 'Cold drink', 'Water'];
 const STEPS = ['Services', 'Date & time', 'Extras', 'Confirm'];
 const C = {
-  step: 1, g: lsGet('lr.g') || 'w', cat: 'all', sel: new Set(), date: null, time: null, pref: '',
+  step: 1, g: lsGet('lr.g') || 'w', cat: 'all', q: '', sel: new Set(), date: null, time: null, pref: '',
   name: lsGet('lr.name') || '', phone: lsGet('lr.phone') || '', drinks: new Set(), note: '', buyPass: false, coins: 0,
   busy: {}, busyAt: 0, sending: false, err: '',
   my: [], myAt: 0, just: null, cancelArm: null, pin: '', pinBusy: false
@@ -90,12 +90,12 @@ function pinBlockHTML() {
 function sumHTML() {
   const q = cQuote(), r = S.cfg.rewards, w = S.wallet, ok = walletOk();
   const line = (l, v, cls) => '<div class="ln ' + (cls || '') + '"><span>' + l + '</span><b>' + v + '</b></div>';
-  let h = '<div class="sumbox">' + q.list.map(s => line(esc(s.name), inr(s.price))).join('');
+  let h = '<div class="sumbox">' + q.list.map(s => line(esc(s.name), (s.from ? 'from ' : '') + inr(s.price) + (s.from ? '*' : ''))).join('');
   if (q.bundleDisc) h += line('Bundle saving', '−' + inr(q.bundleDisc), 'save');
   if (q.passDisc) h += line(esc(S.cfg.pass.name) + ' · ' + S.cfg.pass.pct + '% off', '−' + inr(q.passDisc), 'save');
   if (q.coins) h += line('Coins used (' + q.coins + ')', '−' + inr(q.coinDisc), 'save');
   if (q.passBuy) h += line(esc(S.cfg.pass.name) + ' (new)', inr(q.passPrice));
-  h += '<div class="ln tot"><span>To pay at the salon</span><b>' + inr(q.total) + '</b></div></div>';
+  h += '<div class="ln tot"><span>' + (q.est ? 'Estimated total at the salon' : 'To pay at the salon') + '</span><b>' + (q.est ? 'from ' : '') + inr(q.total) + '</b></div></div>' + (q.est ? '<p class="from-note">' + FROM_NOTE + '</p>' : '');
   if (ok && w.coins > 0 && q.maxCoins >= r.minRedeem) {
     h += '<div class="coinbox"><div class="cb-h"><b>' + ic('coin', 18) + ' Use your coins</b><small>You have ' + w.coins + ' · up to ' + q.maxCoins + ' on this bill</small></div>' +
       '<input id="coin-range" type="range" min="0" max="' + q.maxCoins + '" step="1" value="' + q.coins + '" aria-label="Coins to use"><div class="cb-f"><span>' + q.coins + ' coins = <b>−' + inr(q.coinDisc) + '</b></span><button class="btn btn-ghost btn-xs" data-act="coin-max">Use max</button></div></div>';
@@ -111,20 +111,26 @@ function stepperHTML() {
   return '<ol class="stepper" aria-label="Booking steps">' + STEPS.map((s, i) => { const n = i + 1, st = n < C.step ? 'done' : n === C.step ? 'cur' : '';
     return '<li class="' + st + '"' + (n < C.step ? ' data-act="goto" data-arg="' + n + '" role="button" tabindex="0"' : '') + '><i>' + (n < C.step ? ic('check', 13) : n) + '</i><span>' + s + '</span></li>'; }).join('') + '</ol>';
 }
-const CAT_IC = { hair: 'scissors', skin: 'sparkle', nails: 'gem', wax: 'leaf', makeup: 'brush', spa: 'drop' };
+const FROM_NOTE = '* Starting price — the final price depends on your hair length, type and the products used, and is confirmed at the salon.';
+function svcListHTML() {
+  const svcs = cSvcs(), qs = C.q.trim().toLowerCase();
+  const list = svcs.filter(s => (C.cat === 'all' || s.cat === C.cat) && (!qs || s.name.toLowerCase().includes(qs) || (CATS[s.cat] || '').toLowerCase().includes(qs)));
+  const row = s => { const ci = catInfo(S.cfg, s.cat); return '<label class="svc' + (C.sel.has(s.id) ? ' on' : '') + '"><input type="checkbox" data-act="svc" data-arg="' + esc(s.id) + '" ' + (C.sel.has(s.id) ? 'checked' : '') + '><span class="box">' + ic('check', 14) + '</span><span class="svc-ic c-' + esc(ci.k) + '">' + ic(ci.ic, 18) + '</span><span class="svc-t"><b>' + esc(s.name) + '</b><small>' + dur(s.mins) + '</small></span><span class="svc-p">' + (s.from ? '<small>from</small> ' : '') + inr(s.price) + (s.from ? '<i>*</i>' : '') + '</span></label>'; };
+  return (list.length ? list.map(row).join('') : '<p class="muted pad">' + (qs ? 'Nothing matches “' + esc(C.q.trim()) + '”.' : 'No services here yet.') + '</p>') + (list.some(s => s.from) ? '<p class="from-note">' + FROM_NOTE + '</p>' : '');
+}
 function openChip() {
   const s = S.cfg.salon, n = nowIST(), isOpen = n.min >= s.open && n.min < s.close;
   return '<span class="open-chip ' + (isOpen ? 'on' : '') + '"><i></i>' + (isOpen ? 'Open now · until ' + fmtTime(s.close) : n.min < s.open ? 'Opens today at ' + fmtTime(s.open) : 'Closed for today · opens ' + fmtTime(s.open) + ' tomorrow') + '</span>';
 }
 function stepBody() {
   if (C.step === 1) {
-    const svcs = cSvcs(), cats = Array.from(new Set(svcs.map(s => s.cat)));
+    const svcs = cSvcs(), have = new Set(svcs.map(s => s.cat)), cats = catList(S.cfg).map(c => c.id).filter(id => have.has(id));
     if (C.cat !== 'all' && !cats.includes(C.cat)) C.cat = 'all';
-    const list = svcs.filter(s => C.cat === 'all' || s.cat === C.cat);
     return '<div id="rw-host">' + rewardsHTML() + '</div>' + bundlesHTML() + passHTML() +
       '<section class="card"><div class="card-h"><h2>Choose your services</h2></div><div class="seg" role="tablist">' + [['w', 'Women'], ['m', 'Men'], ['all', 'All']].map(a => '<button role="tab" aria-selected="' + (C.g === a[0]) + '" class="' + (C.g === a[0] ? 'on' : '') + '" data-act="g" data-arg="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' +
-      '<div class="chips scroll">' + ['all'].concat(cats).map(c => '<button class="chip-b' + (C.cat === c ? ' on' : '') + '" data-act="cat" data-arg="' + c + '">' + (c === 'all' ? 'All' : esc(CATS[c] || c)) + '</button>').join('') + '</div>' +
-      '<div class="svc-list">' + (list.length ? list.map(s => '<label class="svc' + (C.sel.has(s.id) ? ' on' : '') + '"><input type="checkbox" data-act="svc" data-arg="' + esc(s.id) + '" ' + (C.sel.has(s.id) ? 'checked' : '') + '><span class="box">' + ic('check', 14) + '</span><span class="svc-ic c-' + esc(s.cat) + '">' + ic(CAT_IC[s.cat] || 'sparkle', 18) + '</span><span class="svc-t"><b>' + esc(s.name) + '</b><small>' + dur(s.mins) + '</small></span><span class="svc-p">' + inr(s.price) + '</span></label>').join('') : '<p class="muted pad">No services here yet.</p>') + '</div></section>';
+      '<label class="svc-q">' + ic('search', 16) + '<input id="f-q" type="search" placeholder="Search services…" value="' + esc(C.q) + '" autocomplete="off" aria-label="Search services"></label>' +
+      '<div class="chips scroll">' + ['all'].concat(cats).map(c => '<button class="chip-b' + (C.cat === c ? ' on' : '') + '" data-act="cat" data-arg="' + esc(c) + '">' + (c === 'all' ? 'All' : esc(CATS[c] || c)) + '</button>').join('') + '</div>' +
+      '<div class="svc-list" id="svc-host">' + svcListHTML() + '</div></section>';
   }
   if (C.step === 2) {
     const slots = cSlots(C.date), t = cQuote(0), part = (a, b) => slots.filter(s => s.t >= a && s.t < b);
@@ -159,7 +165,7 @@ function barHTML() {
   const q = cQuote(), v = cValid(C.step), last = C.step === 4;
   const label = C.sending ? 'Sending…' : !v ? (C.step === 1 ? 'Choose a service' : C.step === 2 ? 'Pick a time' : 'Add your details') : last ? 'Confirm booking' : 'Continue';
   return '<div class="bar" id="bar"><div class="bar-in">' + (C.step > 1 ? '<button class="btn btn-ghost bar-back" data-act="back" aria-label="Back">' + ic('back', 18) + '</button>' : '') +
-    '<div class="bar-s">' + (q.list.length ? '<b>' + inr(q.total) + '</b><small>' + q.list.length + ' service' + (q.list.length > 1 ? 's' : '') + ' · ' + dur(q.mins) + (q.bundleDisc ? ' · saving ' + inr(q.bundleDisc + q.passDisc + q.coinDisc) : '') + '</small>' : '<b>Nothing selected</b><small>Step ' + C.step + ' of 4</small>') + '</div>' +
+    '<div class="bar-s">' + (q.list.length ? '<b>' + (q.est ? 'from ' : '') + inr(q.total) + '</b><small>' + q.list.length + ' service' + (q.list.length > 1 ? 's' : '') + ' · ' + dur(q.mins) + (q.bundleDisc ? ' · saving ' + inr(q.bundleDisc + q.passDisc + q.coinDisc) : '') + '</small>' : '<b>Nothing selected</b><small>Step ' + C.step + ' of 4</small>') + '</div>' +
     '<button class="btn btn-primary btn-lg" id="cta" data-act="cta" ' + (!v || C.sending ? 'disabled' : '') + '>' + label + '</button></div></div>';
 }
 function refreshBar() { const b = $('#bar'); if (b) b.outerHTML = barHTML(); }
@@ -281,6 +287,7 @@ function customerInput(e) {
   else if (t.id === 'f-wpin') { C.pin = t.value.replace(/\D/g, '').slice(0, 4); if (t.value !== C.pin) t.value = C.pin; refreshBar(); if (S.wallet.status === 'locked' && C.pin.length === 4 && !C.pinBusy) { C.pinBusy = true; const pin = C.pin; loadWallet(C.phone, pin).then(() => { C.pinBusy = false; C.pin = ''; C.coins = 0; cRefreshLive(); }); } }
   else if (t.id === 'w-pin') { C.pin = t.value.replace(/\D/g, '').slice(0, 4); if (t.value !== C.pin) t.value = C.pin; }
   else if (t.id === 'w-phone') { C.phone = t.value.replace(/\D/g, '').slice(0, 10); if (t.value !== C.phone) t.value = C.phone; C.pin = ''; if (validPhone(C.phone)) { lsSet('lr.phone', C.phone); loadWallet(C.phone).then(() => { if (UI.view === 'wallet') renderWallet(); renderHeader(); }); } }
+  else if (t.id === 'f-q') { C.q = t.value; const h = $('#svc-host'); if (h) h.innerHTML = svcListHTML(); }
   else if (t.id === 'f-note') C.note = t.value;
   else if (t.id === 'coin-range') { C.coins = +t.value; const q = cQuote(); const s = $('#sum'); if (s) { const keep = $('#coin-range'); s.innerHTML = sumHTML(); const nr = $('#coin-range'); if (nr) nr.focus({ preventScroll: true }); } refreshBar(); }
 }
@@ -289,7 +296,7 @@ function customerInput(e) {
 async function cRefreshConfig(force) {
   try {
     const d = await api('/api/config'); if (!S.cfg || d.config.v === S.cfg.v) { if (force && UI.view === 'book') renderBook(); return; }
-    S.cfg = d.config; C.sel = new Set(Array.from(C.sel).filter(id => S.cfg.services.some(s => s.id === id)));
+    S.cfg = d.config; applyCats(S.cfg); C.sel = new Set(Array.from(C.sel).filter(id => S.cfg.services.some(s => s.id === id)));
     if (C.time != null && !cSlotOk()) { C.time = null; if (C.step > 2) { C.step = 2; toast('The salon updated its hours — please pick your time again.', 'info', 5000); } }
     const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
     if (UI.view === 'book' && !typing) renderBook(); else if (UI.view === 'wallet') renderWallet();

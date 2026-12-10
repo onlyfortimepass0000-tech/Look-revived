@@ -3,7 +3,7 @@
    No payment code: the salon collects payment in person; the app only records it.
    ===================================================================== */
 import { getDb } from './_db.js';
-import { CATS, DEFAULTS, quote, dispOf, dispBase, bookingDisp } from './_shared.js';
+import { DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList } from './_shared.js';
 
 const IST_MIN = 330;                       // salon runs on Indian Standard Time
 const OPEN_STATES = ['new', 'confirmed'];
@@ -27,7 +27,7 @@ function parse(v, d) { if (v && typeof v === 'object') return v; try { return JS
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '4';
+const SCHEMA_V = '5';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -50,8 +50,18 @@ function ensure(db) {
       ['CREATE TABLE IF NOT EXISTS passes_archive (phone TEXT, valid_to TEXT, archived BIGINT)'],
       ["INSERT INTO kv (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_V]]
     ]);
+    await seedMenu(db);
   })().catch(e => { readyP = null; throw e; });
   return readyP;
+}
+
+/* One-time swap of an already-saved demo menu for the salon's real price list (fresh databases just use DEFAULTS). */
+async function seedMenu(db) {
+  if ((await db.q("SELECT 1 AS x FROM kv WHERE k = 'menu_seed'")).length) return;
+  const stmts = [], rows = await db.q("SELECT v FROM kv WHERE k = 'config'");
+  if (rows[0]) { const c = parse(rows[0].v, {}); c.services = DEFAULTS.services; c.cats = DEFAULTS.cats; c.bundles = DEFAULTS.bundles; c.v = Date.now(); stmts.push(["UPDATE kv SET v = $1 WHERE k = 'config'", [JSON.stringify(c)]]); }
+  stmts.push(["INSERT INTO kv (k, v) VALUES ('menu_seed', '1') ON CONFLICT (k) DO NOTHING"]);
+  await tx(db, stmts);
 }
 
 let cfgCache = null;     // customers share a 5-second copy of the settings (thousands of readers, one writer)
@@ -63,7 +73,7 @@ async function loadConfig(db) {
   const rows = await db.q('SELECT v FROM kv WHERE k = $1', ['config']);
   const saved = rows[0] ? parse(rows[0].v, {}) : {};
   const pick = (k, d) => Array.isArray(d) ? (Array.isArray(saved[k]) && saved[k].length ? saved[k] : d) : Object.assign({}, d, saved[k] || {});
-  const cfg = { salon: pick('salon', DEFAULTS.salon), staff: pick('staff', DEFAULTS.staff), services: pick('services', DEFAULTS.services), rewards: pick('rewards', DEFAULTS.rewards), pass: pick('pass', DEFAULTS.pass),
+  const cfg = { salon: pick('salon', DEFAULTS.salon), staff: pick('staff', DEFAULTS.staff), services: pick('services', DEFAULTS.services), cats: pick('cats', DEFAULTS.cats), rewards: pick('rewards', DEFAULTS.rewards), pass: pick('pass', DEFAULTS.pass),
     bundles: Array.isArray(saved.bundles) ? saved.bundles : DEFAULTS.bundles, sheet: pick('sheet', DEFAULTS.sheet) };
   cfg.v = saved.v || 0;
   if (!saved.salon || saved.salon.disp == null) { cfg.salon.disp = 60; cfg.services = cfg.services.map(s => { const o = Object.assign({}, s); delete o.disp; return o; }); }
@@ -72,7 +82,7 @@ async function loadConfig(db) {
 const publicConfig = cfg => ({
   salon: { name: cfg.salon.name, open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step },
   staff: cfg.staff.map(s => ({ id: s.id, name: s.name })), services: cfg.services.filter(s => s.on).map(s => { const o = Object.assign({}, s); delete o.disp; return o; }),
-  rewards: cfg.rewards, pass: cfg.pass, bundles: cfg.bundles.filter(b => b.on), v: cfg.v
+  cats: cfg.cats, rewards: cfg.rewards, pass: cfg.pass, bundles: cfg.bundles.filter(b => b.on), v: cfg.v
 });
 
 /* ---------- accounts: a wallet belongs to a phone number AND a private 4-digit wallet PIN ---------- */
@@ -153,7 +163,7 @@ async function createBooking(db, cfg, body, byOwner) {
     if (dup[0]) return json({ ok: true, booking: rowOut(dup[0]), wallet: wstatus });
   }
   const drinks = (Array.isArray(body.drinks) ? body.drinks : []).map(d => cleanText(d, 20)).filter(Boolean).slice(0, 3);
-  const items = q.list.map(s => ({ id: s.id, name: s.name, mins: s.mins, price: s.price }));
+  const items = q.list.map(s => Object.assign({ id: s.id, name: s.name, mins: s.mins, price: s.price }, s.from ? { from: 1 } : {}));
   const status = byOwner ? 'confirmed' : 'new', staff = byOwner ? pref : null;
   /* The slot check and the insert happen in ONE transaction, under a per-day lock: if 50 people tap the last slot
      at the same moment, exactly as many bookings are saved as there are stylists free; everyone else gets "slot just taken". */
@@ -214,7 +224,7 @@ async function setStatus(db, cfg, body) {
 
 /* ---------- config saving ---------- */
 async function saveConfig(db, cfg, body) {
-  const next = { salon: Object.assign({}, cfg.salon), staff: cfg.staff, services: cfg.services, rewards: Object.assign({}, cfg.rewards), pass: Object.assign({}, cfg.pass), bundles: cfg.bundles, sheet: Object.assign({}, cfg.sheet) };
+  const next = { salon: Object.assign({}, cfg.salon), staff: cfg.staff, services: cfg.services, cats: cfg.cats, rewards: Object.assign({}, cfg.rewards), pass: Object.assign({}, cfg.pass), bundles: cfg.bundles, sheet: Object.assign({}, cfg.sheet) };
   const uniq = (list, mk) => { const seen = new Set(); return list.map((x, i) => { const o = mk(x, i); while (seen.has(o.id)) o.id += 'x'; seen.add(o.id); return o; }); };
   if (body.salon) {
     const s = body.salon;
@@ -230,9 +240,16 @@ async function saveConfig(db, cfg, body) {
     next.staff = uniq(body.staff.slice(0, 20), (s, i) => ({ id: cleanText(s.id, 20) || ('s' + Date.now().toString(36) + i), name: cleanText(s.name, 24) || 'Stylist', target: Math.max(0, Math.round(+s.target) || 0) }));
     if (!next.staff.length) return fail('Keep at least one stylist.');
   }
+  if (Array.isArray(body.cats)) {
+    const K = ['hair', 'skin', 'nails', 'wax', 'makeup', 'spa'], I = ['scissors', 'sparkle', 'gem', 'leaf', 'brush', 'drop'];
+    next.cats = uniq(body.cats.slice(0, 40), (c, i) => ({ id: cleanText(c.id, 20).replace(/[^A-Za-z0-9_-]/g, '') || ('c' + Date.now().toString(36) + i), name: cleanText(c.name, 40) || 'Category', k: K.includes(c.k) ? c.k : 'hair', ic: I.includes(c.ic) ? c.ic : 'sparkle' }));
+    if (!next.cats.length) return fail('Keep at least one category.');
+  }
   if (Array.isArray(body.services)) {
-    next.services = uniq(body.services.slice(0, 120), (s, i) => ({ id: cleanText(s.id, 24) || ('x' + Date.now().toString(36) + i), name: cleanText(s.name, 48) || 'Service', cat: Object.keys(CATS).includes(s.cat) ? s.cat : 'hair', g: ['w', 'm', 'u'].includes(s.g) ? s.g : 'u',
-      mins: Math.min(480, Math.max(5, Math.round(+s.mins) || 30)), price: Math.min(200000, Math.max(0, Math.round(+s.price) || 0)), disp: Math.min(5000, dispOf({ disp: s.disp }, dispBase(next))), on: s.on !== false }));
+    const okCat = new Set(catList(next).map(c => c.id)), firstCat = catList(next)[0].id;
+    next.services = uniq(body.services.slice(0, 300), (s, i) => Object.assign({ id: cleanText(s.id, 24) || ('x' + Date.now().toString(36) + i), name: cleanText(s.name, 64) || 'Service', cat: okCat.has(s.cat) ? s.cat : firstCat, g: ['w', 'm', 'u'].includes(s.g) ? s.g : 'u',
+      mins: Math.min(480, Math.max(5, Math.round(+s.mins) || 30)), price: Math.min(200000, Math.max(0, Math.round(+s.price) || 0)), disp: Math.min(5000, dispOf({ disp: s.disp }, dispBase(next))), on: s.on !== false }, s.from ? { from: true } : {}));
+    next.bundles = next.bundles.filter(b => b.items.every(id => next.services.some(s => s.id === id)));
   }
   if (body.rewards) { const r = body.rewards; next.rewards = { earnPer100: Math.min(100, Math.max(0, Math.round(+r.earnPer100) || 0)), coinValue: Math.min(100, Math.max(1, Math.round(+r.coinValue) || 1)), maxPct: Math.min(100, Math.max(0, Math.round(+r.maxPct) || 0)), minRedeem: Math.max(0, Math.round(+r.minRedeem) || 0) }; }
   if (body.pass) { const p = body.pass; next.pass = { on: p.on !== false, name: cleanText(p.name, 30) || 'Look Revived Pass', price: Math.min(100000, Math.max(0, Math.round(+p.price) || 0)), days: Math.min(730, Math.max(1, Math.round(+p.days) || 90)), pct: Math.min(60, Math.max(0, Math.round(+p.pct) || 0)) }; }
@@ -245,6 +262,21 @@ async function saveConfig(db, cfg, body) {
   await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['config', JSON.stringify(next)]);
   cfgCache = null;
   return json({ ok: true, config: next });
+}
+
+/* ---------- price import: read a Google Sheet as CSV (only docs.google.com sheets, so this can never be pointed elsewhere) ---------- */
+async function fetchCsv(body) {
+  const raw = String(body.url || '').trim(), m = raw.match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/(e\/[A-Za-z0-9_-]+|[A-Za-z0-9_-]+)/);
+  if (!m) return fail('That is not a Google Sheets link. Use the sheet’s Share link or File → Share → Publish to web → CSV.');
+  const gid = (raw.match(/[#?&]gid=(\d+)/) || [])[1];
+  const url = m[1].startsWith('e/') ? 'https://docs.google.com/spreadsheets/d/' + m[1] + '/pub?output=csv' + (gid ? '&gid=' + gid : '') : 'https://docs.google.com/spreadsheets/d/' + m[1] + '/export?format=csv' + (gid ? '&gid=' + gid : '');
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, redirect: 'follow' }), txt = (await r.text()).slice(0, 1000000);
+    if (!r.ok || /^\s*<(!doctype|html)/i.test(txt)) return fail('Could not read that sheet. Set sharing to “Anyone with the link can view”, or publish it to the web as CSV — or paste the rows instead.');
+    return json({ ok: true, csv: txt });
+  } catch (e) { return fail('Could not reach Google Sheets just now. Paste the rows instead.'); }
+  finally { clearTimeout(t); }
 }
 
 /* ---------- Google Sheet mirror (Apps Script web app; the owner pastes its URL in Settings) ---------- */
@@ -349,6 +381,7 @@ async function handle(request) {
       const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.'); if (!goodPin(body.pin)) return fail('PIN must be 4 digits.');
       await setPin(db, ph, '', String(body.pin), true); return json({ ok: true });
     }
+    if (path === '/api/owner/fetch-csv' && method === 'POST') return fetchCsv(body);
     if (path === '/api/owner/sheet-status') { const r = await db.q('SELECT v FROM kv WHERE k = $1', ['sheet_status']); return json({ status: r[0] ? parse(r[0].v, null) : null }); }
     if (path === '/api/owner/reset' && method === 'POST') { if (body.confirm !== 'DELETE') return fail('Confirmation missing.', 400); 
       /* Never lose data: everything is copied to an archive table first, then cleared, all in one transaction. */

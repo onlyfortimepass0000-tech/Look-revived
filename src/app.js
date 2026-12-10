@@ -55,7 +55,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (UI.view === 'owner') ownerInput(e); else customerInput(e); });
 document.addEventListener('change', e => { if (UI.view === 'owner') ownerChange(e); else customerChange(e); });
-document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; }, true);
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && O.modal) { O.modal = null; renderOwner(); }
   if (e.key === 'Enter' && e.target.id === 'pin') oLogin();
@@ -72,7 +72,8 @@ async function boot() {
   applyTheme();
   $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>';
   try { const d = await api('/api/config'); S.cfg = d.config; }
-  catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services, rewards: DEFAULTS.rewards, pass: DEFAULTS.pass, bundles: DEFAULTS.bundles })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
+  catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services, cats: DEFAULTS.cats, rewards: DEFAULTS.rewards, pass: DEFAULTS.pass, bundles: DEFAULTS.bundles })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
+  applyCats(S.cfg);
   if (validPhone(C.phone)) loadWallet(C.phone).then(renderHeader);
   route();
   if (S.mine.length) cLoadMy(true).then(renderHeader);
