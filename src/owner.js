@@ -10,7 +10,7 @@ const O = {
   sample: false, sdata: null,
   cx: { q: '', seg: 'all', sort: 'recent', open: '' }, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
 };
-const OTABS = [['today', 'Today', 'home'], ['cal', 'Calendar', 'cal'], ['customers', 'Customers', 'user'], ['insights', 'Insights', 'chart'], ['settings', 'Settings', 'gear']];
+const OTABS = [['today', 'Today', 'home'], ['cal', 'Calendar', 'cal'], ['customers', 'Customers', 'user'], ['menu', 'Menu', 'scissors'], ['insights', 'Insights', 'chart'], ['settings', 'Settings', 'gear']];
 
 /* ---------- data access (live or sample) ---------- */
 const oCfg = () => O.sample ? O.sdata.cfg : (O.cfg || DEFAULTS);
@@ -36,14 +36,14 @@ async function oPoll() {
     if (fresh.length && !O.firstLoad) oAlert(fresh);
     O.firstLoad = false;
     oUpdatePending();
-    if (changed && UI.view === 'owner' && !O.modal && !oEditing() && O.tab !== 'settings') renderOwner();
+    if (changed && UI.view === 'owner' && !O.modal && !oEditing() && O.tab !== 'settings' && O.tab !== 'menu') renderOwner();
     else if (UI.view === 'owner') oUpdateBadges();
   } catch (e) {
     if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (UI.view === 'owner') renderOwner(); }
     else oUpdateBadges();
   }
 }
-function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'settings' || O.tab === 'customers'); }
+function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'settings' || O.tab === 'customers' || O.tab === 'menu'); }
 function oStartPolling() { clearInterval(pollT); pollT = setInterval(oPoll, 3000); }
 function oUpdatePending() {
   O.pending = oAll().filter(b => b.status === 'new').length;
@@ -99,7 +99,7 @@ function renderOwner() {
   if (!O.authed && !O.sample) { renderLogin(); return; }
   const cfg = oCfg();
   const nav = '<nav class="onav" aria-label="Owner sections">' + OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="o-tab" data-arg="' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 20) + '<span>' + t[1] + '</span>' + (t[0] === 'today' && O.pending ? '<em class="nb" id="nav-badge">' + O.pending + '</em>' : '') + '</button>').join('') + '</nav>';
-  const body = O.tab === 'today' ? todayHTML() : O.tab === 'cal' ? calHTML() : O.tab === 'customers' ? customersHTML() : O.tab === 'insights' ? insightsHTML() : settingsHTML();
+  const body = O.tab === 'today' ? todayHTML() : O.tab === 'cal' ? calHTML() : O.tab === 'customers' ? customersHTML() : O.tab === 'menu' ? menuHTML() : O.tab === 'insights' ? insightsHTML() : settingsHTML();
   $('#view').innerHTML = '<div class="shell o-shell">' + (O.sample ? '<div class="sample-bar">' + ic('eye', 16) + '<span><b>Sample view</b> — made-up data to show how the dashboard looks. Nothing here is real.</span><button class="btn btn-ghost btn-xs" data-act="o-sample-off">Back to live</button></div>' : '') +
     '<div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>' + esc(cfg.salon.name) + '</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + (O.sample ? 'Sample data' : S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' +
     '<div class="o-head-r">' + (O.sample ? '' : '<button class="btn btn-ghost btn-sm" data-act="o-sample-on">' + ic('eye', 16) + '<span class="hide-s"> Sample view</span></button>') +
@@ -212,13 +212,12 @@ function insightsHTML() {
 }
 
 /* ---------- Settings ---------- */
-function oDraft() { if (!O.draft) { const c = oCfg(); O.draft = JSON.parse(JSON.stringify({ salon: c.salon, staff: c.staff, services: c.services, rewards: c.rewards || DEFAULTS.rewards, pass: c.pass || DEFAULTS.pass, bundles: c.bundles || DEFAULTS.bundles, sheet: c.sheet || DEFAULTS.sheet })); O.dirty = false; } return O.draft; }
+function oDraft() { if (!O.draft) { const c = oCfg(); O.draft = JSON.parse(JSON.stringify({ salon: c.salon, staff: c.staff, services: c.services, cats: catList(c), rewards: c.rewards || DEFAULTS.rewards, pass: c.pass || DEFAULTS.pass, bundles: c.bundles || DEFAULTS.bundles, sheet: c.sheet || DEFAULTS.sheet })); O.dirty = false; } return O.draft; }
 function timeOpts(sel, from, to) { let h = ''; for (let m = from; m <= to; m += 30) h += '<option value="' + m + '"' + (m === sel ? ' selected' : '') + '>' + fmtTime(m) + '</option>'; return h; }
 function settingsHTML() {
   if (O.sample) return '<div class="empty"><div class="empty-ic">' + ic('gear', 28) + '</div><b>Settings are live-only</b><p>Switch back to live data to edit your menu, team and targets.</p><button class="btn btn-primary" data-act="o-sample-off">Back to live</button></div>';
   const d = oDraft();
-  const svc = d.services.map((s, i) => ({ s, i })).sort((a, b) => (Object.keys(CATS).indexOf(a.s.cat) - Object.keys(CATS).indexOf(b.s.cat)));
-  let lastCat = '';
+  const cl = catList(d).map(c => c.id), svc = d.services.map((s, i) => ({ s, i })).sort((a, b) => (cl.indexOf(a.s.cat) - cl.indexOf(b.s.cat)));
   return '<div class="set-grid">' +
     '<section class="card"><div class="card-h"><h2>Salon</h2></div>' +
     '<label class="fld"><span>Salon name</span><input data-set="salon.name" value="' + esc(d.salon.name) + '" maxlength="40"></label>' +
@@ -258,14 +257,6 @@ function settingsHTML() {
       '<div class="gs-act"><button class="btn btn-ghost btn-sm" data-act="o-gs-test">Send a test row</button><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all bookings now</button></div>' +
       '<p class="gs-msg' + (O.gsMsg && !O.gsMsg.ok ? ' bad' : '') + '" id="gs-msg">' + (O.gsMsg ? esc(O.gsMsg.t) : (O.dirty ? 'Save changes first, then test.' : '')) + '</p>' +
       '<details id="gs-help"' + (O.gsHelp ? ' open' : '') + '><summary>One-time setup (2 minutes)</summary><ol class="how gs-how"><li><b>Open your Google Sheet</b><span>Extensions → Apps Script. Delete everything in the editor.</span></li><li><b>Paste this script</b><span><button class="btn btn-ghost btn-xs" data-act="o-gs-copy">Copy script</button></span></li><li><b>Deploy</b><span>Deploy → New deployment → type “Web app” → Execute as <i>Me</i> → Who has access <i>Anyone</i> → Deploy. Allow access when asked.</span></li><li><b>Paste the “Web app” link above</b><span>Turn the switch on, tap Save, then “Send a test row”.</span></li></ol><pre class="gs-code" id="gs-code">' + esc(GS_SCRIPT) + '</pre></details></section>' +
-    '<details class="card fold-card span2" id="svc-fold"' + (O.svcOpen ? ' open' : '') + '><summary><h2>Services &amp; prices</h2><small>' + d.services.filter(s => s.on).length + ' of ' + d.services.length + ' shown to customers</small></summary>' +
-    svc.map(x => { const s = x.s, i = x.i, head = s.cat !== lastCat ? '<h3 class="cat-h">' + esc(CATS[s.cat] || s.cat) + '</h3>' : ''; lastCat = s.cat;
-      return head + '<div class="srow' + (s.on ? '' : ' off') + '"><input class="sn" aria-label="Service name" data-set="services.' + i + '.name" value="' + esc(s.name) + '" maxlength="48">' +
-        '<label class="mini"><span>₹</span><input inputmode="numeric" data-set="services.' + i + '.price" data-num="1" value="' + s.price + '"></label>' +
-        '<label class="mini"><span>min</span><input inputmode="numeric" data-set="services.' + i + '.mins" data-num="1" value="' + s.mins + '"></label>' +
-        '<select aria-label="For" data-set="services.' + i + '.g"><option value="w"' + (s.g === 'w' ? ' selected' : '') + '>Women</option><option value="m"' + (s.g === 'm' ? ' selected' : '') + '>Men</option><option value="u"' + (s.g === 'u' ? ' selected' : '') + '>Both</option></select>' +
-        '<label class="sw"><input type="checkbox" data-set="services.' + i + '.on" data-bool="1"' + (s.on ? ' checked' : '') + '><i></i><span>' + (s.on ? 'On' : 'Off') + '</span></label></div>'; }).join('') +
-    '<button class="btn btn-ghost btn-sm" data-act="o-add-svc">' + ic('plus', 16) + ' Add service</button></details>' +
     '</div><div class="savebar' + (O.dirty ? ' show' : '') + '" id="savebar"><span>Unsaved changes</span><button class="btn btn-ghost btn-sm" data-act="o-discard">Discard</button><button class="btn btn-primary" data-act="o-save">' + (O.saving ? 'Saving…' : 'Save changes') + '</button></div>' +
     '<div class="center pad"><button class="btn btn-ghost btn-sm" data-act="o-csv">' + ic('download', 16) + ' Download all bookings (backup CSV)</button></div>' +
     '<section class="card danger-zone"><div class="card-h"><h2>Danger zone</h2></div><p class="muted">Clears every booking, customer record, coin and pass from the live app. A safety copy stays in the database, but it can’t be restored from here. You’ll be asked twice before anything happens.</p><button class="btn btn-ghost btn-sm danger" data-act="o-wipe">' + ic('x', 14) + ' Clear all data…</button></section>' +
@@ -289,8 +280,9 @@ function setPath(obj, path, val) { const p = path.split('.'); let o = obj; for (
 /* ---------- modals ---------- */
 function modalHTML() {
   const m = O.modal; if (!m) return '';
+  if (m.type === 'import') return importModalHTML();
   if (m.type === 'collect') { const b = O.sample ? O.sdata.map.get(m.id) : O.live.get(m.id); if (!b) return '';
-    return '<div class="modal-bg" data-act="o-close"><div class="modal" role="dialog" aria-label="Collect payment" data-stop="1"><h2>Collect ' + esc(b.name.split(' ')[0]) + '’s payment</h2><p class="muted">Record what the customer paid at the salon. No payment is taken through this app.</p>' +
+    return '<div class="modal-bg" data-act="o-close"><div class="modal" role="dialog" aria-label="Collect payment" data-stop="1"><h2>Collect ' + esc(b.name.split(' ')[0]) + '’s payment</h2><p class="muted">Record what the customer paid at the salon. No payment is taken through this app.</p>' + (b.items.some(i => i.from) ? '<div class="alert info">★ This visit includes a <b>starting-price</b> service (' + esc(b.items.filter(i => i.from).map(i => i.name).join(', ')) + '). Enter the final price you actually charged.</div>' : '') +
       '<label class="fld"><span>Amount collected (₹)</span><input id="m-amt" inputmode="numeric" value="' + b.total + '"></label><label class="fld"><span>Disposables used (₹)</span><input id="m-disp" inputmode="numeric" value="' + bookingDisp(oCfg(), b.items) + '"></label><p class="hint" id="m-net">' + modalNet(b.total, bookingDisp(oCfg(), b.items)) + '</p><div class="fld"><span>Paid by</span><div class="chips">' + ['cash', 'upi', 'card'].map(x => '<button class="chip-b' + (m.method === x ? ' on' : '') + '" data-act="o-method" data-arg="' + x + '">' + x.toUpperCase() + '</button>').join('') + '</div></div>' +
       '<div class="m-act"><button class="btn btn-ghost" data-act="o-close">Cancel</button><button class="btn btn-primary" data-act="o-done" data-arg="' + esc(b.id) + '">Mark done</button></div></div></div>'; }
   if (m.type === 'add') { const a = O.add, t = nowIST().date, cfg = oCfg(), days = Array.from({ length: 8 }, (_, i) => addDays(t, i));
@@ -333,10 +325,11 @@ async function oStatus(id, status, extra) {
   O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; return d.booking;
 }
 async function ownerAct(a, arg, el) {
+  if (a.startsWith('o-') && await menuAct(a, arg)) return true;
   if (a === 'o-login') { oLogin(); return true; }
   if (a === 'o-sample-login' || a === 'o-sample-on') { startSample(); return true; }
   if (a === 'o-sample-off') { O.sample = false; O.sdata = null; O.draft = null; if (!O.authed) renderLogin(); else { oPoll(); renderOwner(); } return true; }
-  if (a === 'o-tab') { O.tab = arg; if (arg !== 'settings') { O.draft = null; O.dirty = false; } history.replaceState(null, '', '#/owner/' + arg); renderOwner(); window.scrollTo(0, 0); return true; }
+  if (a === 'o-tab') { O.tab = arg; if (arg !== 'settings' && arg !== 'menu') { O.draft = null; O.dirty = false; } history.replaceState(null, '', '#/owner/' + arg); renderOwner(); window.scrollTo(0, 0); return true; }
   if (a === 'o-day') { O.calDate = arg; renderOwner(); return true; }
   if (a === 'o-open-req') { O.tab = 'today'; renderOwner(); const c = $('#rq-' + arg); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('flash'); } return true; }
   if (a === 'o-notify') { oUnlockAudio(); try { Notification.requestPermission().then(() => renderOwner()); } catch (e) { /* ignore */ } return true; }
@@ -386,7 +379,6 @@ async function ownerAct(a, arg, el) {
     try { const r = await api('/api/owner/sheet', { pin: O.pin, body: { mode: a === 'o-gs-all' ? 'all' : 'test' } }); O.gsMsg = r.ok ? { ok: true, t: 'Done ✓ ' + r.n + (r.n === 1 ? ' row' : ' rows') + ' sent — check your sheet.' } : { ok: false, t: r.error || 'The sheet did not accept it.' }; } catch (e) { O.gsMsg = { ok: false, t: e.message }; }
     renderOwner(); return true;
   }
-  if (a === 'o-add-svc') { oDraft().services.push({ id: 'x' + Date.now().toString(36), name: 'New service', cat: 'hair', g: 'u', mins: 30, price: 500, disp: dispBase(oDraft()), on: true }); O.dirty = true; renderOwner(); const rows = $$('.srow .sn'); if (rows.length) { const last = rows[rows.length - 1]; last.focus(); last.select(); } return true; }
   if (a === 'o-add-bundle') { const d = oDraft(), on = d.services.filter(x => x.on).slice(0, 2).map(x => x.id); d.bundles.push({ id: 'b' + Date.now().toString(36), name: 'New bundle', items: on, price: 0, on: true }); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-rm-bundle') { oDraft().bundles.splice(+arg, 1); O.dirty = true; renderOwner(); return true; }
   if (a === 'o-b-item') { const p = arg.split('|'), b = oDraft().bundles[+p[0]]; if (b) { const k = b.items.indexOf(p[1]); k >= 0 ? b.items.splice(k, 1) : b.items.push(p[1]); O.dirty = true; const open = $$('.b-pick').map(x => x.open); renderOwner(); $$('.b-pick').forEach((x, i) => { x.open = !!open[i]; }); } return true; }
@@ -407,7 +399,7 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-discard') { O.draft = null; O.dirty = false; renderOwner(); return true; }
   if (a === 'o-save') {
     if (O.saving) return true; const d = oDraft(); O.saving = true; renderOwner();
-    try { const r = await api('/api/owner/config', { pin: O.pin, body: { salon: d.salon, staff: d.staff, services: d.services, rewards: d.rewards, pass: d.pass, bundles: d.bundles, sheet: d.sheet } }); O.cfg = r.config; O.cfgv = r.config.v; if (/^\d{4}$/.test(d.salon.pin)) { O.pin = d.salon.pin; lsSet('lr.pin', O.pin); } O.draft = null; O.dirty = false; O.saving = false; toast('Saved — customers see the changes now.', 'good'); }
+    try { const r = await api('/api/owner/config', { pin: O.pin, body: { salon: d.salon, staff: d.staff, services: d.services, cats: d.cats, rewards: d.rewards, pass: d.pass, bundles: d.bundles, sheet: d.sheet } }); O.cfg = r.config; O.cfgv = r.config.v; if (/^\d{4}$/.test(d.salon.pin)) { O.pin = d.salon.pin; lsSet('lr.pin', O.pin); } O.draft = null; O.dirty = false; O.saving = false; toast('Saved — customers see the changes now.', 'good'); }
     catch (e) { O.saving = false; toast(e.message, 'bad', 5000); }
     renderOwner(); return true;
   }
@@ -421,6 +413,7 @@ function ownerClick(e) {
   ownerAct(a, el.getAttribute('data-arg'), el); return true;
 }
 function ownerChange(e) {
+  if (menuChange(e)) return;
   const t = e.target, a = t.getAttribute && t.getAttribute('data-act');
   if (a === 'o-pick') { O.pick[t.getAttribute('data-arg')] = t.value; return; }
   if (a === 'o-cx-sort') { O.cx.sort = t.value; renderOwner(); return; }
@@ -431,11 +424,12 @@ function ownerChange(e) {
   if (t.hasAttribute && t.hasAttribute('data-set')) {
     const v = t.hasAttribute('data-bool') ? t.checked : t.hasAttribute('data-num') ? (t.value === '' ? 0 : +t.value) : t.value;
     setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
-    if (t.hasAttribute('data-bool')) { const row = t.closest('.srow'); if (row) { row.classList.toggle('off', !v); const sp = t.parentNode.querySelector('span'); if (sp) sp.textContent = v ? 'On' : 'Off'; } }
+    if (t.hasAttribute('data-bool')) { if (t.closest('.star')) t.closest('.star').classList.toggle('on', !!v); else { const row = t.closest('.srow,.mrow'); if (row) { row.classList.toggle('off', !v); const sp = t.parentNode.querySelector('span'); if (sp) sp.textContent = v ? 'On' : 'Off'; } } }
     if (t.getAttribute('data-set') === 'salon.open' || t.getAttribute('data-set') === 'salon.close') renderOwner();
   }
 }
 function ownerInput(e) {
+  if (menuInput(e)) return;
   const t = e.target;
   if (t.hasAttribute && t.hasAttribute('data-set') && t.tagName === 'INPUT' && t.type !== 'checkbox') {
     if (t.hasAttribute('data-num')) t.value = t.value.replace(/\D/g, '');

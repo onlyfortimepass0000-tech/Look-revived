@@ -19,7 +19,7 @@ function quote(cfg, ids, o) {
   let coins = Math.min(Math.max(0, Math.floor(o.coins || 0)), maxCoins); if (coins < (r.minRedeem || 0)) coins = 0;
   const passBuy = o.buyPass && pass.on && !o.passActive ? 1 : 0, passPrice = passBuy ? pass.price : 0;
   const total = afterP - coins * cv + passPrice;
-  return { list, mins, subtotal, bundleDisc, applied, passDisc, maxCoins, coins, coinDisc: coins * cv, passBuy, passPrice, total, earn: Math.floor((total - passPrice) / 100) * (r.earnPer100 || 0) };
+  return { list, est: list.some(s => s.from), mins, subtotal, bundleDisc, applied, passDisc, maxCoins, coins, coinDisc: coins * cv, passBuy, passPrice, total, earn: Math.floor((total - passPrice) / 100) * (r.earnPer100 || 0) };
 }
 
 /* ---------- disposables: supplies used per service (gloves, wax strips, towels…). Owner-editable. ---------- */
@@ -28,3 +28,8 @@ const DISP_FALLBACK = 60;
 function dispBase(cfg) { const d = cfg && cfg.salon ? cfg.salon.disp : null; return d != null && d !== '' && Number.isFinite(+d) ? Math.max(0, Math.round(+d)) : DISP_FALLBACK; }
 function dispOf(s, base) { return s && s.disp != null && s.disp !== '' && Number.isFinite(+s.disp) ? Math.max(0, Math.round(+s.disp)) : (base != null ? base : DISP_FALLBACK); }
 function bookingDisp(cfg, items) { const by = {}, base = dispBase(cfg); (cfg.services || []).forEach(s => { by[s.id] = s; }); return (items || []).reduce((a, i) => a + dispOf(by[i.id], base), 0); }
+
+/* ---------- categories: the owner's list drives CATS (id → name); colour family and icon come from the category ---------- */
+function catList(cfg) { return Array.isArray(cfg && cfg.cats) && cfg.cats.length ? cfg.cats : DEFAULTS.cats; }
+function applyCats(cfg) { Object.keys(CATS).forEach(k => { delete CATS[k]; }); catList(cfg).forEach(c => { CATS[c.id] = c.name; }); }
+function catInfo(cfg, id) { return catList(cfg).find(c => c.id === id) || { id, name: id, k: 'hair', ic: 'sparkle' }; }
