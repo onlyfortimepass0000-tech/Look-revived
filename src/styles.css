@@ -834,3 +834,14 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .sample-bar { border-radius: 18px; }
 /* desktop: a touch more air and a calmer width for the owner dashboard */
 @media (min-width: 900px) { .kpi { min-height: 116px; } .t-row { padding: 16px 20px; } .t-list { max-width: 560px; } }
+
+/* undo + attended */
+.undo-d { background: var(--surface); border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--line)); border-radius: 18px; margin: 0 0 14px; box-shadow: var(--shadow); }
+.undo-d summary { display: flex; align-items: center; gap: 8px; padding: 12px 14px; cursor: pointer; list-style: none; font-weight: 800; } .undo-d summary::-webkit-details-marker { display: none; }
+.undo-d summary span { display: inline-flex; align-items: center; gap: 6px; flex: 1; color: var(--ink); } .undo-d summary .pill { margin: 0; } .undo-d summary small { color: var(--ink-3); font-weight: 700; }
+.undo-l { list-style: none; margin: 0; padding: 0 14px 6px; } .undo-l li { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line); }
+.undo-l li b { display: block; font-size: 14.5px; } .undo-l li small { color: var(--ink-3); font-weight: 700; }
+.t-bk.here { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); background: color-mix(in srgb, var(--good-bg) 55%, var(--surface)); }
+.t-bk.next { border-color: color-mix(in srgb, var(--gold) 70%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent), var(--shadow); }
+.t-next { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); margin-right: 2px; }
+.chip.here { margin-left: 6px; }

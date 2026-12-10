@@ -57,6 +57,7 @@ async function api(path, opt) {
   S.net = 'ok';
   data = {}; try { data = await res.json(); } catch (e) { /* non-JSON */ }
   if (!res.ok) throw Object.assign(new Error(data.message || data.error || 'Something went wrong.'), { status: res.status, code: data.error });
+  if (opt.pin && opt.body && /\/api\/owner\/(status|book|coins|dues|config)$/.test(path) && typeof oUndo === 'function') setTimeout(() => oUndo(true), 60);
   return data;
 }
 
@@ -73,6 +74,7 @@ function toast(msg, kind, ms, action) {
 
 /* ---------- icons (stroke, 24px grid) ---------- */
 const ICONS = {
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
   drop: '<path d="M12 3.5s6 6.3 6 10.5a6 6 0 0 1-12 0c0-4.2 6-10.5 6-10.5Z"/>', sheet: '<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M4 9.5h16M4 15h16M10 9.5v11"/>',
   sparkle: '<path d="M12 3.5l1.9 5.4 5.6 1.9-5.6 1.9L12 18.1l-1.9-5.4L4.5 10.8l5.6-1.9zM18.5 3v3M20 4.5h-3"/>', gem: '<path d="M7 4h10l4 5-9 11L3 9zM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/>', leaf: '<path d="M5 19c0-9 5.5-14 14-14 0 8.5-5 14-13.5 14M5 19l8-8"/>', brush: '<path d="M18 3.5 20.5 6l-8.2 8.2-2.5-2.5zM9.8 12.7c-2.3-.3-4 1.4-3.8 3.6.1 1.3-.4 2.2-1.5 3.2 2.6.5 6-.1 6.6-3.2.3-1.4-.2-2.8-1.3-3.6"/>',

@@ -847,6 +847,17 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 /* desktop: a touch more air and a calmer width for the owner dashboard */
 @media (min-width: 900px) { .kpi { min-height: 116px; } .t-row { padding: 16px 20px; } .t-list { max-width: 560px; } }
 
+/* undo + attended */
+.undo-d { background: var(--surface); border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--line)); border-radius: 18px; margin: 0 0 14px; box-shadow: var(--shadow); }
+.undo-d summary { display: flex; align-items: center; gap: 8px; padding: 12px 14px; cursor: pointer; list-style: none; font-weight: 800; } .undo-d summary::-webkit-details-marker { display: none; }
+.undo-d summary span { display: inline-flex; align-items: center; gap: 6px; flex: 1; color: var(--ink); } .undo-d summary .pill { margin: 0; } .undo-d summary small { color: var(--ink-3); font-weight: 700; }
+.undo-l { list-style: none; margin: 0; padding: 0 14px 6px; } .undo-l li { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line); }
+.undo-l li b { display: block; font-size: 14.5px; } .undo-l li small { color: var(--ink-3); font-weight: 700; }
+.t-bk.here { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); background: color-mix(in srgb, var(--good-bg) 55%, var(--surface)); }
+.t-bk.next { border-color: color-mix(in srgb, var(--gold) 70%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent), var(--shadow); }
+.t-next { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); margin-right: 2px; }
+.chip.here { margin-left: 6px; }
+
 </style>
 </head>
 <body>
@@ -1131,6 +1142,7 @@ async function api(path, opt) {
   S.net = 'ok';
   data = {}; try { data = await res.json(); } catch (e) { /* non-JSON */ }
   if (!res.ok) throw Object.assign(new Error(data.message || data.error || 'Something went wrong.'), { status: res.status, code: data.error });
+  if (opt.pin && opt.body && /\/api\/owner\/(status|book|coins|dues|config)$/.test(path) && typeof oUndo === 'function') setTimeout(() => oUndo(true), 60);
   return data;
 }
 
@@ -1147,6 +1159,7 @@ function toast(msg, kind, ms, action) {
 
 /* ---------- icons (stroke, 24px grid) ---------- */
 const ICONS = {
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
   drop: '<path d="M12 3.5s6 6.3 6 10.5a6 6 0 0 1-12 0c0-4.2 6-10.5 6-10.5Z"/>', sheet: '<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M4 9.5h16M4 15h16M10 9.5v11"/>',
   sparkle: '<path d="M12 3.5l1.9 5.4 5.6 1.9-5.6 1.9L12 18.1l-1.9-5.4L4.5 10.8l5.6-1.9zM18.5 3v3M20 4.5h-3"/>', gem: '<path d="M7 4h10l4 5-9 11L3 9zM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/>', leaf: '<path d="M5 19c0-9 5.5-14 14-14 0 8.5-5 14-13.5 14M5 19l8-8"/>', brush: '<path d="M18 3.5 20.5 6l-8.2 8.2-2.5-2.5zM9.8 12.7c-2.3-.3-4 1.4-3.8 3.6.1 1.3-.4 2.2-1.5 3.2 2.6.5 6-.1 6.6-3.2.3-1.4-.2-2.8-1.3-3.6"/>',
@@ -1545,7 +1558,7 @@ function renderWallet() {
 const O = {
   tab: 'today', authed: false, pin: S.pin, checking: false, loginErr: '',
   live: new Map(), cfg: null, since: 0, cfgv: -1, seen: new Set(), firstLoad: true,
-  sample: false, sdata: null,
+  sample: false, sdata: null, undo: [], undoAt: 0, undoOpen: false,
   cx: { q: '', seg: 'all', sort: 'recent', open: '', tab: 'visits', cn: '', cnote: '', bn: '', bnote: '' }, wal: {}, walOk: false, walAt: 0, led: null, team: { sel: '', date: null }, more: 'insights', setOpen: {}, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
 };
 const isOwn = () => UI.view === 'owner' || UI.view === 'team';
@@ -1575,13 +1588,26 @@ async function oPoll() {
     });
     if (fresh.length && !O.firstLoad) oAlert(fresh);
     O.firstLoad = false;
-    oUpdatePending(); oWallets();
+    oUpdatePending(); oWallets(); oUndo();
     if (changed && isOwn() && !O.modal && !oEditing() && (UI.view === 'team' || !oDraftTab())) renderOwner();
     else if (isOwn()) oUpdateBadges();
   } catch (e) {
     if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (isOwn()) renderOwner(); }
     else oUpdateBadges();
   }
+}
+/* ---------- 15-minute undo ---------- */
+const UNDO_WINDOW = 15 * 60000;
+function undoHTML() {
+  const now = Date.now(), l = O.undo.filter(u => now - u.created < UNDO_WINDOW);
+  if (!l.length || O.sample) return '';
+  return '<details class="undo-d" id="undo-d"' + (O.undoOpen ? ' open' : '') + '><summary><span>' + ic('undo', 16) + ' Undo a mistake</span><em class="pill">' + l.length + '</em><small>last 15 min</small></summary><ul class="undo-l">' +
+    l.map(u => { const m = Math.floor((now - u.created) / 60000), left = Math.max(1, 15 - m); return '<li><div><b>' + esc(u.label) + '</b><small>' + (m < 1 ? 'just now' : m + ' min ago') + ' · ' + left + ' min left</small></div><button class="btn btn-ghost btn-sm" data-act="o-undo" data-arg="' + esc(u.id) + '">' + ic('undo', 14) + ' Undo</button></li>'; }).join('') + '</ul></details>';
+}
+const undoSlot = () => '<div id="undo-slot">' + undoHTML() + '</div>';
+async function oUndo(force) {
+  if (O.sample || !O.authed) return; if (!force && Date.now() - O.undoAt < 10000) return; O.undoAt = Date.now();
+  try { const d = await api('/api/owner/undo', { pin: O.pin }); O.undo = d.items || []; const s = $('#undo-slot'); if (s && !O.modal) s.innerHTML = undoHTML(); } catch (e) { /* keep the last list */ }
 }
 function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'more' || O.tab === 'customers' || O.tab === 'menu'); }
 async function oWallets(force) {
@@ -1660,6 +1686,7 @@ function renderOwner() {
     (window.Notification && Notification.permission === 'default' && !O.sample ? '<button class="btn btn-ghost btn-sm" data-act="o-notify">' + ic('bell', 16) + '<span class="hide-s"> Alerts</span></button>' : '') + '</div></div>' +
     nav + '<div class="o-body">' + body + '</div></div>' + (O.sample ? '' : saveBarHTML()) + '<div id="modal-host">' + modalHTML() + '</div>';
   if (O.modal && O.modal.type === 'card') cardDraw();
+  oUndo();
   if (O.tab === 'today') { const a = $('.dstrip .on'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 }
 
@@ -1684,7 +1711,7 @@ function reqCard(b) {
 function thanksFor(b) { const c = oCfg(); return waThanksText(b, c.salon.name, { review: c.salon.review, coinValue: (c.rewards || {}).coinValue, link: location.origin }); }
 function schRow(b) {
   const done = b.status === 'done', conf = b.status === 'confirmed';
-  return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
+  return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + (conf && b.attended ? '<span class="chip good here">Here</span>' : '') + '</div>' +
     '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
     '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
@@ -1701,7 +1728,7 @@ function todayHTML() {
   const strip = dayStripHTML(O.calDate, 'o-day', -1, 14, dayCount);
   if (O.calDate !== t) {
     const list = oOn(O.calDate).sort(oSortT), active = list.filter(b => ['new', 'confirmed', 'done', 'noshow'].includes(b.status)), gone = list.filter(b => ['declined', 'cancelled'].includes(b.status));
-    return strip + '<div class="cal-h"><h2 class="sec-h">' + longDay(O.calDate) + ' <em class="pill">' + active.length + '</em></h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
+    return undoSlot() + strip + '<div class="cal-h"><h2 class="sec-h">' + longDay(O.calDate) + ' <em class="pill">' + active.length + '</em></h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
       (active.length ? active.map(b => b.status === 'new' ? reqCard(b) : schRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No bookings this day</b><p>Use “Add booking” for walk-ins and phone calls.</p></div>') +
       (gone.length ? '<details class="fold"><summary>Cancelled / declined (' + gone.length + ')</summary>' + gone.map(b => '<div class="gone"><b>' + fmtTime(b.start) + ' · ' + esc(b.name) + '</b><small>' + esc(itemsText(b)) + '</small>' + chip(b.status) + '</div>').join('') + '</details>' : '');
   }
@@ -1710,7 +1737,7 @@ function todayHTML() {
   const sch = today.filter(b => ['confirmed', 'done', 'noshow'].includes(b.status)).sort(oSortT);
   const collected = today.filter(b => b.status === 'done').reduce((a, b) => a + b.collected, 0);
   const expected = today.filter(b => b.status === 'confirmed').reduce((a, b) => a + b.total, 0);
-  return strip + '<div class="kpis">' + kpi('Requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
+  return undoSlot() + strip + '<div class="kpis">' + kpi('Requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
     '<div class="o-cols"><section><h2 class="sec-h">New requests' + (reqs.length ? ' <em class="pill hot">' + reqs.length + '</em>' : '') + '</h2>' +
     (reqs.length ? reqs.map(reqCard).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('bell', 24) + '</div><b>No new requests</b><p>' + (O.sample ? '' : 'When a customer books, it pops up here instantly with a sound.') + '</p></div>') + '</section>' +
     '<section><div class="cal-h"><h2 class="sec-h">Today’s schedule' + (sch.length ? ' <em class="pill">' + sch.length + '</em>' : '') + '</h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
@@ -1908,6 +1935,16 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-day') { O.calDate = arg; renderOwner(); return true; }
   if (a === 'o-tday') { O.team.date = arg; renderOwner(); return true; }
   if (a === 'o-more') { O.more = arg; renderOwner(); window.scrollTo(0, 0); return true; }
+  if (a === 'o-undo') {
+    try {
+      const r = await api('/api/owner/undo', { pin: O.pin, body: { id: arg } });
+      if (r.booking) { O.live.set(r.booking.id, r.booking); if (r.booking.updated > O.since) O.since = r.booking.updated; }
+      if (r.removed) O.live.delete(r.removed);
+      O.draft = null; O.dirty = false; toast('Undone — ' + r.label, 'good', 4000); oWallets(true); oUndo(true); oPoll();
+    } catch (e) { toast(e.message, 'bad', 5000); oUndo(true); }
+    renderOwner(); return true;
+  }
+  if (a === 'o-t-att') { const p = arg.split('|'); try { const b = await oStatus(p[0], 'confirmed', { attended: +p[1] }); toast(p[1] === '1' ? b.name.split(' ')[0] + ' marked attended' : b.name.split(' ')[0] + ' marked not attended', 'info', 2600); } catch (e) { toast(e.message, 'bad', 5000); } renderOwner(); return true; }
   if (a === 'o-t-sel') { O.team.sel = arg; renderOwner(); window.scrollTo(0, 0); return true; }
   if (a === 'o-t-cancel') { const b = O.sample ? O.sdata.map.get(arg) : O.live.get(arg); if (!b) return true; if (!window.confirm('Cancel ' + b.name + '’s booking at ' + fmtTime(b.start) + '?')) return true; try { await oStatus(arg, 'cancelled'); toast('Cancelled ' + b.name.split(' ')[0] + '’s booking', 'info', 5000, { act: 'o-wa-no', arg: arg, label: 'Tell them' }); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); } return true; }
   if (a === 'o-open-req') { O.tab = 'today'; O.calDate = nowIST().date; renderOwner(); const c = $('#rq-' + arg); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('flash'); } return true; }
@@ -2156,31 +2193,32 @@ function stEarn(id, from, to) {
 function earnBox(title, e) {
   return '<div class="t-earn"><h3>' + title + ' <small>' + e.n + (e.n === 1 ? ' service' : ' services') + '</small></h3><div class="t-fig"><div><small>Collected</small><b>' + inr(e.c) + '</b></div><div><small>After supplies</small><b>' + inr(e.net) + '</b></div><div><small>Commission' + (e.pct ? ' · ' + e.pct + '%' : '') + '</small>' + (e.pct ? '<b>' + inr(e.com) + '</b>' : '<b class="muted-t">—</b>') + '</div></div></div>';
 }
-function teamRow(b, assign) {
+function teamRow(b, assign, nextId) {
   const conf = b.status === 'confirmed';
-  return '<article class="t-bk ' + b.status + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + esc(itemsText(b)) + (assign ? ' · ' + relDay(b.date) : '') + '</span>' +
+  const here = conf && b.attended;
+  return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + (assign ? ' · ' + relDay(b.date) : '') + '</span>' +
     (assign ? '<label class="sel"><span>Give to</span><select data-act="o-t-assign" data-arg="' + esc(b.id) + '"><option value="">Choose stylist…</option>' + freeStaff(b).map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('') + '</select></label>' : '') + '</div>' +
-    (conf && !assign ? '<div class="t-bk-a"><button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Attend</button><button class="btn btn-ghost btn-sm danger" data-act="o-t-cancel" data-arg="' + esc(b.id) + '">' + ic('x', 14) + ' Cancel</button></div>' : (conf ? '' : '<div class="t-bk-a">' + chip(b.status) + '</div>')) + '</article>';
+    (conf && !assign ? '<div class="t-bk-a">' + (here ? '<span class="chip good">Attended</span><button class="btn btn-ghost btn-sm" data-act="o-t-att" data-arg="' + esc(b.id) + '|0">Unattend</button>' : '<button class="btn btn-primary btn-sm" data-act="o-t-att" data-arg="' + esc(b.id) + '|1">' + ic('check', 14) + ' Attend</button><button class="btn btn-ghost btn-sm danger" data-act="o-t-cancel" data-arg="' + esc(b.id) + '">' + ic('x', 14) + ' Cancel</button>') + '</div>' : (conf ? '' : '<div class="t-bk-a">' + chip(b.status) + '</div>')) + '</article>';
 }
 function teamHTML() {
   const t = nowIST().date, d = oCfg(), sel = O.team.sel, date = tDate();
   const cnt = id => oOn(t).filter(b => b.staff === id && ['confirmed', 'done'].includes(b.status)).length;
   if (sel === '_un') { const l = tUnassigned();
-    return '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button><div class="cal-h"><h2 class="sec-h">Not assigned yet <em class="pill">' + l.length + '</em></h2></div>' +
+    return undoSlot() + '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button><div class="cal-h"><h2 class="sec-h">Not assigned yet <em class="pill">' + l.length + '</em></h2></div>' +
       (l.length ? l.map(b => teamRow(b, true)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('check', 24) + '</div><b>Everyone is assigned</b></div>'); }
   const st = d.staff.find(x => x.id === sel);
   if (st) {
-    const l = tBook(st.id, date), mon = t.slice(0, 7);
-    return '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button>' +
+    const l = tBook(st.id, date), mon = t.slice(0, 7), nx = date >= t ? (l.find(b => b.status === 'confirmed' && !b.attended) || {}).id : '';
+    return undoSlot() + '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button>' +
       '<div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' +
       '<div class="t-earns">' + earnBox('Today', stEarn(st.id, t, t)) + earnBox(mName(t) + ' so far', stEarn(st.id, mon + '-01', mon + '-31')) + '</div>' +
       (stEarn(st.id, t, t).pct ? '' : '<p class="fine left">Set this stylist’s commission % in Owner → More → Settings → Stylists.</p>') +
       '<div class="t-day"><button class="icon-b" aria-label="Previous day" data-act="o-tday" data-arg="' + addDays(date, -1) + '">‹</button><div><b>' + (date === t ? 'Today' : longDay(date)) + '</b><small>' + l.filter(b => b.status !== 'cancelled').length + ' customer' + (l.filter(b => b.status !== 'cancelled').length === 1 ? '' : 's') + (date === t ? ' · ' + longDay(date) : '') + '</small></div><button class="icon-b" aria-label="Next day" data-act="o-tday" data-arg="' + addDays(date, 1) + '">›</button></div>' +
       (date !== t ? '<div class="center"><button class="linkb" data-act="o-tday" data-arg="' + t + '">Back to today</button></div>' : '') +
-      (l.length ? l.map(b => teamRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings for ' + esc(st.name) + ' show up here.</p></div>');
+      (l.length ? l.map(b => teamRow(b, false, nx)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings for ' + esc(st.name) + ' show up here.</p></div>');
   }
   const un = tUnassigned();
-  return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + d.staff.length + '</em></h2></div>' +
+  return undoSlot() + '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + d.staff.length + '</em></h2></div>' +
     '<div class="t-list">' + d.staff.map(s => { const n = cnt(s.id); return '<button class="t-row" data-act="o-t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + (n ? n + ' today' : 'free today') + '</small>' + ic('chev', 16) + '</button>'; }).join('') +
     (un.length ? '<button class="t-row warn" data-act="o-t-sel" data-arg="_un"><span class="av">?</span><b>Not assigned</b><small>' + un.length + ' waiting</small>' + ic('chev', 16) + '</button>' : '') + '</div>' +
     '<p class="fine left">Tap a name to see their customers day by day. Add, rename or remove stylists in Owner → More → Settings.</p>';
@@ -2192,6 +2230,7 @@ function renderTeam() {
   $('#view').innerHTML = '<div class="shell o-shell t-shell">' + (O.sample ? '<div class="sample-bar">' + ic('eye', 16) + '<span><b>Sample view</b> — made-up data. Nothing here is real.</span><button class="btn btn-ghost btn-xs" data-act="o-sample-off">Back to live</button></div>' : '') +
     '<div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>Team</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(cfg.salon.name) + ' · ' + (O.sample ? 'Sample data' : S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div></div>' +
     '<div class="o-body">' + teamHTML() + '</div></div><div id="modal-host">' + modalHTML() + '</div>';
+  oUndo();
 }
 
 /* =====================================================================
@@ -2590,7 +2629,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (isOwn()) ownerInput(e); else customerInput(e); });
 document.addEventListener('change', e => { if (isOwn()) ownerChange(e); else customerChange(e); });
-document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; if (t && t.id === 'bn-fold') O.mn.bundlesOpen = t.open; if (t && t.classList && t.classList.contains('set-d')) O.setOpen[t.getAttribute('data-k')] = t.open; }, true);
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'undo-d') O.undoOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; if (t && t.id === 'bn-fold') O.mn.bundlesOpen = t.open; if (t && t.classList && t.classList.contains('set-d')) O.setOpen[t.getAttribute('data-k')] = t.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && O.modal) { O.modal = null; renderOwner(); }
   if (e.key === 'Enter' && e.target.id === 'pin') oLogin();

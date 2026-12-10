@@ -19,17 +19,17 @@ const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').r
 const newId = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); return 'LR-' + Array.from(a, x => ALPHABET[x % ALPHABET.length]).join(''); };
 const num = v => Number(v) || 0;
 
-const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,created,updated';
+const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,attended,created,updated';
 const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inrS = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 const rowOut = r => r && ({ id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
   subtotal: num(r.subtotal), bundle_disc: num(r.bundle_disc), pass_disc: num(r.pass_disc), coins_used: num(r.coins_used), pass_buy: num(r.pass_buy), total: num(r.total),
-  status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), disp: num(r.disp), paid: r.paid == null ? null : num(r.paid), coinpay: num(r.coinpay), due: num(r.due), created: num(r.created), updated: num(r.updated) });
+  status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), disp: num(r.disp), paid: r.paid == null ? null : num(r.paid), coinpay: num(r.coinpay), due: num(r.due), attended: num(r.attended), created: num(r.created), updated: num(r.updated) });
 function parse(v, d) { if (v && typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return d; } }
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '7';
+const SCHEMA_V = '8';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -64,6 +64,8 @@ function ensure(db) {
       ['CREATE TABLE IF NOT EXISTS dues_archive (id TEXT, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT, archived BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS coin_adj_archive (id TEXT, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT, archived BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS passes_archive (phone TEXT, valid_to TEXT, archived BIGINT)'],
+      ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS attended INT DEFAULT 0'],
+      ['CREATE TABLE IF NOT EXISTS undo_log (id TEXT PRIMARY KEY, created BIGINT, label TEXT, kind TEXT, ref TEXT, stamp BIGINT, data TEXT, undone INT DEFAULT 0)'],
       ["INSERT INTO kv (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_V]]
     ]);
     await seedMenu(db);
@@ -214,11 +216,18 @@ async function setStatus(db, cfg, body) {
   const status = body.status || row.status;
   if (!STATUSES.includes(status)) return fail('Unknown status.');
   let staff = row.staff, collected = num(row.collected), method = row.method, earned = num(row.earned), disp = num(row.disp), paid = row.paid == null ? null : num(row.paid), coinpay = num(row.coinpay), due = num(row.due);
+  let attended = num(row.attended); if (body.attended !== undefined) attended = body.attended ? 1 : 0;
   if (body.staff !== undefined) staff = cfg.staff.some(s => s.id === body.staff) ? body.staff : null;
+  const snap = { status: row.status, staff: row.staff, collected: num(row.collected), method: row.method, earned: num(row.earned), disp: num(row.disp), paid: row.paid == null ? null : num(row.paid), coinpay: num(row.coinpay), due: num(row.due), attended: num(row.attended) };
+  const undoData = { snap };
+  if (status === 'done' || row.status === 'done') {
+    undoData.led = true; undoData.c = (await db.q('SELECT id, phone, booking_id, delta, note, created FROM coin_adj WHERE id = $1', ['c:' + row.id]))[0] || null; undoData.d = (await db.q('SELECT id, phone, booking_id, delta, note, created FROM dues WHERE id = $1', ['d:' + row.id]))[0] || null;
+    if (num(row.pass_buy)) { undoData.passCap = true; undoData.pass = (await db.q('SELECT phone, valid_to FROM passes WHERE phone = $1', [row.phone]))[0] || null; }
+  }
   if (status === 'confirmed') {
     if (!staff) staff = row.pref || null;
     const over = await overlapping(db, row.date, num(row.start), num(row.dur), row.id);
-    if (staff && over.some(o => (o.staff || o.pref) === staff)) return fail('That stylist already has a booking at this time.', 409);
+    if ((row.status !== 'confirmed' || body.staff !== undefined) && staff && over.some(o => (o.staff || o.pref) === staff)) return fail('That stylist already has a booking at this time.', 409);
   }
   const now = istNow();
   if (status === 'done') {
@@ -245,15 +254,73 @@ async function setStatus(db, cfg, body) {
       await db.q('INSERT INTO passes (phone, valid_to) VALUES ($1, $2) ON CONFLICT (phone) DO UPDATE SET valid_to = EXCLUDED.valid_to', [row.phone, addDays(base, num(cfg.pass.days) || 90)]);
     }
   } else if (row.status === 'done') { collected = 0; method = null; earned = 0; disp = 0; paid = null; coinpay = 0; due = 0; }
-  await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, disp=$6, paid=$7, coinpay=$8, due=$9, updated=$10 WHERE id=$11', [status, staff, collected, method, earned, disp, paid, coinpay, due, Date.now(), row.id]);
+  const stampMs = Date.now();
+  await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, disp=$6, paid=$7, coinpay=$8, due=$9, attended=$10, updated=$11 WHERE id=$12', [status, staff, collected, method, earned, disp, paid, coinpay, due, attended, stampMs, row.id]);
   if (status === 'done' || row.status === 'done') {
     const ts = Date.now(), up = (tbl, id, delta, note) => db.q('INSERT INTO ' + tbl + ' (id, phone, booking_id, delta, note, created) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO UPDATE SET delta = EXCLUDED.delta, note = EXCLUDED.note, created = EXCLUDED.created', [id, row.phone, row.id, delta, note, ts]);
     if (status === 'done' && coinpay) await up('coin_adj', 'c:' + row.id, -coinpay, 'Used at the counter'); else await db.q('DELETE FROM coin_adj WHERE id = $1', ['c:' + row.id]);
     if (status === 'done' && due) await up('dues', 'd:' + row.id, due, cleanText(body.note, 80) || 'Pay next visit'); else await db.q('DELETE FROM dues WHERE id = $1', ['d:' + row.id]);
   }
   const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [row.id]);
+  if (status !== row.status || staff !== row.staff || attended !== num(row.attended)) {
+    const f = String(row.name || '').split(' ')[0], sn = (cfg.staff.find(x => x.id === staff) || {}).name;
+    const label = status !== row.status ? ({ confirmed: 'Confirmed ' + f, declined: 'Declined ' + f, done: 'Done · ' + inrS(collected) + ' — ' + f, noshow: 'No-show — ' + f, cancelled: 'Cancelled ' + f, new: 'Moved ' + f + ' back to requests' }[status] || 'Changed ' + f) : attended !== num(row.attended) ? (attended ? 'Marked ' + f + ' attended' : 'Marked ' + f + ' not attended') : 'Gave ' + f + ' to ' + (sn || 'nobody');
+    await logUndo(db, 'booking', label, row.id, stampMs, undoData);
+  }
   await sheetPush(db, cfg, [rowOut(out[0])]);
   return json({ ok: true, booking: rowOut(out[0]) });
+}
+
+/* ---------- 15-minute undo (owner mistakes): every owner action stores what it changed, and can be reversed for 15 minutes ---------- */
+const UNDO_MS = 15 * 60000;
+async function logUndo(db, kind, label, ref, stamp, data) {
+  const ts = Date.now();
+  try {
+    await db.q('INSERT INTO undo_log (id, created, label, kind, ref, stamp, data, undone) VALUES ($1,$2,$3,$4,$5,$6,$7,0)', [newId(), ts, cleanText(label, 100), kind, ref || '', stamp || 0, JSON.stringify(data || {})]);
+    if (Math.random() < 0.05) await db.q('DELETE FROM undo_log WHERE created < $1', [ts - 86400000]);
+  } catch (e) { console.error('logUndo', kind, e && e.message); }
+}
+const nameOf = async (db, ph) => { const r = await db.q('SELECT name FROM bookings WHERE phone = $1 ORDER BY created DESC LIMIT 1', [ph]); return r[0] ? String(r[0].name).split(' ')[0] : ph; };
+async function undoList(db) {
+  const rows = await db.q('SELECT id, created, label, kind FROM undo_log WHERE undone = 0 AND created > $1 ORDER BY created DESC LIMIT 20', [Date.now() - UNDO_MS]);
+  return json({ items: rows.map(r => ({ id: r.id, created: num(r.created), label: r.label, kind: r.kind })), window: UNDO_MS });
+}
+async function undoRun(db, cfg, body) {
+  const u = (await db.q('SELECT id, created, label, kind, ref, stamp, data, undone FROM undo_log WHERE id = $1', [String(body.id || '')]))[0];
+  if (!u || num(u.undone)) return fail('That action was already undone.', 404);
+  if (Date.now() - num(u.created) > UNDO_MS) return fail('Too late — undo is only possible for 15 minutes.', 410);
+  const d = parse(u.data, {});
+  let booking = null, removed = null;
+  if (u.kind === 'booking') {
+    const r = (await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]))[0]; if (!r) return fail('That booking no longer exists.', 404);
+    if (num(r.updated) !== num(u.stamp)) return fail('This booking was changed after that action. Undo the later change first.', 409);
+    const s = d.snap, ts = Date.now();
+    await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, disp=$6, paid=$7, coinpay=$8, due=$9, attended=$10, updated=$11 WHERE id=$12', [s.status, s.staff, s.collected, s.method, s.earned, s.disp, s.paid, s.coinpay, s.due, s.attended, ts, u.ref]);
+    if (d.led) {
+      for (const [tbl, key] of [['coin_adj', 'c'], ['dues', 'd']]) {
+        await db.q('DELETE FROM ' + tbl + ' WHERE id = $1', [key + ':' + u.ref]);
+        const e = d[key]; if (e) await db.q('INSERT INTO ' + tbl + ' (id, phone, booking_id, delta, note, created) VALUES ($1,$2,$3,$4,$5,$6)', [e.id, e.phone, e.booking_id, num(e.delta), e.note, num(e.created)]);
+      }
+      if (d.passCap) { if (d.pass) await db.q('INSERT INTO passes (phone, valid_to) VALUES ($1,$2) ON CONFLICT (phone) DO UPDATE SET valid_to = EXCLUDED.valid_to', [d.pass.phone, d.pass.valid_to]); else await db.q('DELETE FROM passes WHERE phone = $1', [r.phone]); }
+    }
+    const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]); booking = rowOut(out[0]); await sheetPush(db, cfg, [booking]);
+  } else if (u.kind === 'bookdel') {
+    const r = (await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]))[0];
+    if (r && num(r.updated) !== num(u.stamp)) return fail('This booking was changed after it was added. Undo the later change first.', 409);
+    await db.q('DELETE FROM bookings WHERE id = $1', [u.ref]); removed = u.ref;
+  } else if (u.kind === 'ledger') {
+    const tbl = d.tbl === 'dues' ? 'dues' : 'coin_adj', has = (await db.q('SELECT id FROM ' + tbl + ' WHERE id = $1', [u.ref]))[0]; if (!has) return fail('That entry is already gone.', 404);
+    const w = await wallet(db, d.phone, istNow().date);
+    if (tbl === 'coin_adj' ? w.coins - num(d.delta) < 0 : w.due - num(d.delta) < 0) return fail(tbl === 'coin_adj' ? 'Those coins have already been used.' : 'Part of that balance was already settled — undo that first.', 409);
+    await db.q('DELETE FROM ' + tbl + ' WHERE id = $1', [u.ref]);
+  } else if (u.kind === 'config') {
+    if (num(cfg.v) !== num(u.stamp)) return fail('Settings were saved again after that. Undo the later save first.', 409);
+    const prev = parse(d.prev, null); if (!prev) return fail('Nothing to restore.');
+    prev.salon = Object.assign({}, prev.salon || {}, { pin: cfg.salon.pin }); prev.v = Date.now();
+    await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['config', JSON.stringify(prev)]); cfgCache = null;
+  } else return fail('Unknown action.');
+  await db.q('UPDATE undo_log SET undone = 1 WHERE id = $1', [u.id]);
+  return json({ ok: true, label: u.label, booking, removed });
 }
 
 /* ---------- config saving ---------- */
@@ -423,8 +490,17 @@ async function handle(request) {
       return json({ bookings: rows.map(rowOut), now, cfg: Number(q('cfgv')) === cfg.v ? undefined : cfg, cfgv: cfg.v });
     }
     if (path === '/api/owner/status' && method === 'POST') return setStatus(db, cfg, body);
-    if (path === '/api/owner/book' && method === 'POST') return createBooking(db, cfg, body, true);
-    if (path === '/api/owner/config' && method === 'POST') return saveConfig(db, cfg, body);
+    if (path === '/api/owner/undo') return method === 'POST' ? undoRun(db, cfg, body) : undoList(db);
+    if (path === '/api/owner/book' && method === 'POST') {
+      const res = await createBooking(db, cfg, body, true);
+      if (res.status === 200) { try { const d = await res.clone().json(); if (d.booking) await logUndo(db, 'bookdel', 'Added booking — ' + String(d.booking.name).split(' ')[0], d.booking.id, d.booking.updated, {}); } catch (e) { /* ignore */ } }
+      return res;
+    }
+    if (path === '/api/owner/config' && method === 'POST') {
+      const prevRow = (await db.q('SELECT v FROM kv WHERE k = $1', ['config']))[0], res = await saveConfig(db, cfg, body);
+      if (res.status === 200 && prevRow) { try { const d = await res.clone().json(); await logUndo(db, 'config', 'Saved settings / menu', 'config', d.config.v, { prev: prevRow.v }); } catch (e) { console.error('cfg-undo', e && e.message); } }
+      return res;
+    }
     if (path === '/api/owner/sheet' && method === 'POST') {
       if (!cfg.sheet.on || !SHEET_OK.test(cfg.sheet.url || '')) return fail('Turn on the sheet sync and save your link first.');
       let list;
@@ -440,14 +516,18 @@ async function handle(request) {
       const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.');
       const delta = Math.round(+body.delta); if (!delta || Math.abs(delta) > 100000) return fail('Enter a number of coins (not zero).');
       const w = await wallet(db, ph, now.date); if (w.coins + delta < 0) return fail('This customer only has ' + w.coins + ' coins.');
-      await db.q('INSERT INTO coin_adj (id, phone, booking_id, delta, note, created) VALUES ($1,$2,NULL,$3,$4,$5)', ['a:' + newId(), ph, delta, cleanText(body.note, 80) || (delta > 0 ? 'Added by the salon' : 'Used at the counter'), Date.now()]);
+      const cid = 'a:' + newId();
+      await db.q('INSERT INTO coin_adj (id, phone, booking_id, delta, note, created) VALUES ($1,$2,NULL,$3,$4,$5)', [cid, ph, delta, cleanText(body.note, 80) || (delta > 0 ? 'Added by the salon' : 'Used at the counter'), Date.now()]);
+      await logUndo(db, 'ledger', (delta > 0 ? 'Added ' + delta + ' coins — ' : 'Used ' + Math.abs(delta) + ' coins — ') + await nameOf(db, ph), cid, 0, { tbl: 'coin_adj', phone: ph, delta });
       return json({ ok: true, coins: w.coins + delta });
     }
     if (path === '/api/owner/dues' && method === 'POST') {
       const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.');
       const delta = Math.round(+body.delta); if (!delta || Math.abs(delta) > 1000000) return fail('Enter an amount in rupees (not zero).');
       const w = await wallet(db, ph, now.date); if (w.due + delta < 0) return fail('Only ' + inrS(w.due) + ' is outstanding.');
-      await db.q('INSERT INTO dues (id, phone, booking_id, delta, note, created) VALUES ($1,$2,NULL,$3,$4,$5)', ['m:' + newId(), ph, delta, cleanText(body.note, 80) || (delta > 0 ? 'Added by the salon' : 'Paid'), Date.now()]);
+      const did = 'm:' + newId();
+      await db.q('INSERT INTO dues (id, phone, booking_id, delta, note, created) VALUES ($1,$2,NULL,$3,$4,$5)', [did, ph, delta, cleanText(body.note, 80) || (delta > 0 ? 'Added by the salon' : 'Paid'), Date.now()]);
+      await logUndo(db, 'ledger', (delta > 0 ? 'Balance +' + inrS(delta) : 'Balance paid ' + inrS(Math.abs(delta))) + ' — ' + await nameOf(db, ph), did, 0, { tbl: 'dues', phone: ph, delta });
       return json({ ok: true, due: w.due + delta });
     }
     if (path === '/api/owner/card' && method === 'POST') {
@@ -481,7 +561,7 @@ async function handle(request) {
     if (path === '/api/owner/reset' && method === 'POST') { if (body.confirm !== 'DELETE') return fail('Confirmation missing.', 400); 
       /* Never lose data: everything is copied to an archive table first, then cleared, all in one transaction. */
       const cols = 'id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,created,updated';
-      await tx(db, [['INSERT INTO bookings_archive (' + cols + ',archived) SELECT ' + cols + ', $1 FROM bookings', [Date.now()]], ['INSERT INTO passes_archive (phone, valid_to, archived) SELECT phone, valid_to, $1 FROM passes', [Date.now()]], ['INSERT INTO dues_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM dues', [Date.now()]], ['INSERT INTO coin_adj_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM coin_adj', [Date.now()]], ['DELETE FROM dues'], ['DELETE FROM coin_adj'], ['DELETE FROM cards'], ['DELETE FROM bookings'], ['DELETE FROM passes']]);
+      await tx(db, [['INSERT INTO bookings_archive (' + cols + ',archived) SELECT ' + cols + ', $1 FROM bookings', [Date.now()]], ['INSERT INTO passes_archive (phone, valid_to, archived) SELECT phone, valid_to, $1 FROM passes', [Date.now()]], ['INSERT INTO dues_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM dues', [Date.now()]], ['INSERT INTO coin_adj_archive (id,phone,booking_id,delta,note,created,archived) SELECT id,phone,booking_id,delta,note,created,$1 FROM coin_adj', [Date.now()]], ['DELETE FROM dues'], ['DELETE FROM coin_adj'], ['DELETE FROM cards'], ['DELETE FROM undo_log'], ['DELETE FROM bookings'], ['DELETE FROM passes']]);
       return json({ ok: true }); }
   }
   return fail('Unknown endpoint', 404);
