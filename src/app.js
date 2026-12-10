@@ -18,11 +18,12 @@ function toggleTheme() { lsSet(THEME_KEY, curTheme() === 'dark' ? 'light' : 'dar
 function renderHeader() {
   applySeason();
   const own = isOwn(), tm = UI.view === 'team', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
+  if (tm) { $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><span class="brand"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></span><span class="role">Team</span><div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button></div></div></header>'; return; }
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></a>' +
-    (own ? '<span class="role">' + (tm ? 'Team' : 'Owner') + '</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
+    (own ? '<span class="role">' + 'Owner' + '</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
     '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
-    (own ? '<a class="btn btn-ghost btn-xs sw-link" href="' + (tm ? '#/owner/' + O.tab : '#/team') + '">' + (tm ? 'Owner' : 'Team') + '</a>' : '') + '<a class="btn btn-ghost btn-xs sw-link" href="' + (own ? '#/book' : '#/owner/' + O.tab) + '">' + (own ? 'Customer' : 'Owner') + '</a></div></div></header>';
+    '<a class="btn btn-ghost btn-xs sw-link" href="' + (own ? '#/book' : '#/owner/' + O.tab) + '">' + (own ? 'Customer' : 'Owner') + '</a></div></div></header>';
 }
 
 function navigate(view, tab) {
@@ -31,18 +32,19 @@ function navigate(view, tab) {
   route(); window.scrollTo(0, 0);
 }
 function route() {
-  const h = location.hash || '#/book', m = h.match(/^#\/owner(?:\/(\w+))?/);
+  const h = location.hash || (/^\/team\/?$/.test(location.pathname) ? '#/team' : '#/book'), m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
-  const was = UI.view;
-  if (h.startsWith('#/team') || (m && m[1] === 'team')) { UI.view = 'team'; if (was !== 'team') { O.team.sel = ''; O.team.date = null; } }
+  if (h.startsWith('#/team')) UI.view = 'team';
   else if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
   else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : 'book';
-  document.body.classList.toggle('m-owner', isOwn()); document.body.classList.toggle('m-team', UI.view === 'team'); document.body.classList.toggle('m-cust', !isOwn());
-  renderHeader(); renderView(); if (UI.view === 'team' && O.authed && !O.sample) oPoll();
+  const tv = UI.view === 'team'; document.body.classList.toggle('m-owner', isOwn() || tv); document.body.classList.toggle('m-team', tv); document.body.classList.toggle('m-cust', !isOwn() && !tv);
+  renderHeader();
+  if (tv) { document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + ' · Team'; tEnter(); return; }
+  clearInterval(tPollT); renderView();
 }
 function renderView() {
   if (isOwn()) {
-    document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + (UI.view === 'team' ? ' · Team' : ' · Owner');
+    document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + ' · Owner';
     if (!O.authed && !O.sample && S.pin && !O.checking) { O.checking = true; autoLogin(); }
     renderOwner(); oUpdatePending();
   } else if (UI.view === 'wallet') { document.title = 'Wallet · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderWallet(); if (validPhone(C.phone)) loadWallet(C.phone).then(() => { if (UI.view === 'wallet') { renderWallet(); renderHeader(); } }); }
@@ -61,22 +63,23 @@ async function autoLogin() {
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   if (e.target.closest('#theme')) { toggleTheme(); return; }
-  if (isOwn()) ownerClick(e); else customerClick(e);
+  if (UI.view === 'team') teamClick(e); else if (isOwn()) ownerClick(e); else customerClick(e);
   const t = e.target.closest('.t-act'); if (t && !t.__h) { /* toast action buttons carry data-act and are routed above */ }
 });
-document.addEventListener('input', e => { if (isOwn()) ownerInput(e); else customerInput(e); });
-document.addEventListener('change', e => { if (isOwn()) ownerChange(e); else customerChange(e); });
+document.addEventListener('input', e => { if (UI.view === 'team') return; if (isOwn()) ownerInput(e); else customerInput(e); });
+document.addEventListener('change', e => { if (UI.view === 'team') return; if (isOwn()) ownerChange(e); else customerChange(e); });
 document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'undo-d') O.undoOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; if (t && t.id === 'bn-fold') O.mn.bundlesOpen = t.open; if (t && t.classList && t.classList.contains('set-d')) O.setOpen[t.getAttribute('data-k')] = t.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && O.modal) { O.modal = null; renderOwner(); }
   if (e.key === 'Enter' && e.target.id === 'pin') oLogin();
+  if (e.key === 'Enter' && e.target.id === 'tpin') { const b = document.querySelector('[data-act="t-login"]'); if (b) b.click(); }
 });
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', route);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!isOwn()) cRefreshConfig(); if (isOwn()) oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (UI.view === 'team') { tPoll(); return; } if (!isOwn()) cRefreshConfig(); if (isOwn()) oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
 /* only poll while a booking is still waiting on the salon (keeps load low when thousands use the app) */
 setInterval(() => { if (document.hidden) return; if (UI.view === 'my' && C.my.some(b => ['new', 'confirmed'].includes(b.status))) cLoadMy(true); }, 6000);
-setInterval(() => { if (!document.hidden && !isOwn()) cRefreshConfig(); }, 20000);
+setInterval(() => { if (!document.hidden && !isOwn() && UI.view !== 'team') cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
 async function boot() {

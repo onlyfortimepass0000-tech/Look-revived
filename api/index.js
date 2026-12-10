@@ -316,7 +316,7 @@ async function undoRun(db, cfg, body) {
   } else if (u.kind === 'config') {
     if (num(cfg.v) !== num(u.stamp)) return fail('Settings were saved again after that. Undo the later save first.', 409);
     const prev = parse(d.prev, null); if (!prev) return fail('Nothing to restore.');
-    prev.salon = Object.assign({}, prev.salon || {}, { pin: cfg.salon.pin }); prev.v = Date.now();
+    prev.salon = Object.assign({}, prev.salon || {}, { pin: cfg.salon.pin, teamPin: cfg.salon.teamPin || '' }); prev.v = Date.now();
     await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['config', JSON.stringify(prev)]); cfgCache = null;
   } else return fail('Unknown action.');
   await db.q('UPDATE undo_log SET undone = 1 WHERE id = $1', [u.id]);
@@ -337,6 +337,8 @@ async function saveConfig(db, cfg, body) {
     if (s.disp !== undefined) next.salon.disp = Math.min(5000, Math.max(0, Math.round(+s.disp) || 0));
     if (s.review !== undefined) { const r = String(s.review || '').trim().slice(0, 300); next.salon.review = /^https:\/\/[^\s]+$/.test(r) ? r : ''; }
     if (s.pin !== undefined) { if (!/^\d{4}$/.test(String(s.pin))) return fail('PIN must be 4 digits.'); next.salon.pin = String(s.pin); }
+    if (s.teamPin !== undefined) { const tp = String(s.teamPin || '').trim(); if (tp && !/^\d{4}$/.test(tp)) return fail('Team PIN must be 4 digits (or empty to switch the Team page off).'); next.salon.teamPin = tp; }
+    if (next.salon.teamPin && next.salon.teamPin === next.salon.pin) return fail('The Team PIN must be different from the Owner PIN.');
   }
   if (Array.isArray(body.staff)) {
     next.staff = uniq(body.staff.slice(0, 20), (s, i) => ({ id: cleanText(s.id, 20) || ('s' + Date.now().toString(36) + i), name: cleanText(s.name, 24) || 'Stylist', target: Math.max(0, Math.round(+s.target) || 0), commission: Math.max(0, Math.min(100, Math.round(+s.commission) || 0)) }));
@@ -402,6 +404,19 @@ async function sheetPush(db, cfg, bookings) {
   } catch (e) { out.err = 'Could not reach the sheet script.'; }
   try { await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['sheet_status', JSON.stringify(out)]); } catch (e) { /* ignore */ }
   return out;
+}
+
+/* PIN guard: after 10 wrong tries from one network address a PIN area locks for 15 minutes (stops PIN guessing). Returns a Response to send, or null when the PIN is right. */
+async function pinGate(db, request, now, header, expected, prefix) {
+  const ip = String(request.headers.get('x-real-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'x').trim().slice(0, 45), fk = prefix + ip;
+  const fr = await db.q('SELECT v FROM kv WHERE k = $1', [fk]), rec = fr[0] ? parse(fr[0].v, null) : null, live = rec && now.ms - rec.t < 900000 ? rec : null;
+  if (live && live.n >= 10) return fail('Too many wrong PINs. Please wait a few minutes and try again.', 429);
+  if ((request.headers.get(header) || '') !== expected) {
+    await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', [fk, JSON.stringify({ n: (live ? live.n : 0) + 1, t: now.ms })]);
+    return fail('Wrong PIN', 401);
+  }
+  if (rec) await db.q('DELETE FROM kv WHERE k = $1', [fk]);
+  return null;
 }
 
 /* ---------- router ---------- */
@@ -474,16 +489,28 @@ async function handle(request) {
     await db.q("UPDATE bookings SET status='cancelled', updated=$1 WHERE id=$2", [Date.now(), row.id]);
     return json({ ok: true });
   }
-  if (path.startsWith('/api/owner/')) {
-    /* PIN guard: after 10 wrong tries from one network address the owner area locks for 15 minutes (stops PIN guessing). */
-    const ip = String(request.headers.get('x-real-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'x').trim().slice(0, 45), fk = 'pf:' + ip;
-    const fr = await db.q('SELECT v FROM kv WHERE k = $1', [fk]), rec = fr[0] ? parse(fr[0].v, null) : null, live = rec && now.ms - rec.t < 900000 ? rec : null;
-    if (live && live.n >= 10) return fail('Too many wrong PINs. Please wait a few minutes and try again.', 429);
-    if ((request.headers.get('x-pin') || '') !== String(cfg.salon.pin)) {
-      await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', [fk, JSON.stringify({ n: (live ? live.n : 0) + 1, t: now.ms })]);
-      return fail('Wrong PIN', 401);
+  if (path.startsWith('/api/team/')) {
+    /* Team page: its own PIN, and it only ever sees names, services, times and who has arrived — never phone numbers, money or settings. */
+    if (!cfg.salon.teamPin) return fail('The Team page is switched off. Ask the owner to set a Team PIN.', 403, { code: 'team_off' });
+    const bad = await pinGate(db, request, now, 'x-tpin', String(cfg.salon.teamPin), 'tf:'); if (bad) return bad;
+    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, status: b.status, attended: b.attended ? 1 : 0, updated: b.updated });
+    if (path === '/api/team/state') {
+      const since = Math.max(0, Number(q('since')) || 0);
+      const rows = await db.q("SELECT " + BK + " FROM bookings WHERE updated > $1 AND status <> 'new' ORDER BY updated ASC LIMIT 3000", [since]);
+      return json({ bookings: rows.map(rowOut).map(slim), staff: cfg.staff.map(s => ({ id: s.id, name: s.name })), salon: cfg.salon.name, now });
     }
-    if (rec) await db.q('DELETE FROM kv WHERE k = $1', [fk]);
+    if (path === '/api/team/attend' && method === 'POST') {
+      const r = (await db.q('SELECT status FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
+      if (!r) return fail('Booking not found.', 404);
+      if (r.status !== 'confirmed') return fail('This visit is already finished — the owner handles that.', 409);
+      const res = await setStatus(db, cfg, { id: String(body.id), status: 'confirmed', attended: body.attended ? 1 : 0 });
+      if (res.status !== 200) return res;
+      const d = await res.json(); return json({ ok: true, booking: slim(d.booking) });
+    }
+    return fail('Not found.', 404);
+  }
+  if (path.startsWith('/api/owner/')) {
+    const bad = await pinGate(db, request, now, 'x-pin', String(cfg.salon.pin), 'pf:'); if (bad) return bad;
     if (path === '/api/owner/state') {
       const since = Math.max(0, Number(q('since')) || 0);
       const rows = await db.q('SELECT ' + BK + ' FROM bookings WHERE updated > $1 ORDER BY updated ASC LIMIT 3000', [since]);
