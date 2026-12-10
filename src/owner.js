@@ -7,7 +7,7 @@
 const O = {
   tab: 'today', authed: false, pin: S.pin, checking: false, loginErr: '',
   live: new Map(), cfg: null, since: 0, cfgv: -1, seen: new Set(), firstLoad: true,
-  sample: false, sdata: null,
+  sample: false, sdata: null, undo: [], undoAt: 0, undoOpen: false,
   cx: { q: '', seg: 'all', sort: 'recent', open: '', tab: 'visits', cn: '', cnote: '', bn: '', bnote: '' }, wal: {}, walOk: false, walAt: 0, led: null, team: { sel: '', date: null }, more: 'insights', setOpen: {}, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
 };
 const isOwn = () => UI.view === 'owner' || UI.view === 'team';
@@ -37,13 +37,26 @@ async function oPoll() {
     });
     if (fresh.length && !O.firstLoad) oAlert(fresh);
     O.firstLoad = false;
-    oUpdatePending(); oWallets();
+    oUpdatePending(); oWallets(); oUndo();
     if (changed && isOwn() && !O.modal && !oEditing() && (UI.view === 'team' || !oDraftTab())) renderOwner();
     else if (isOwn()) oUpdateBadges();
   } catch (e) {
     if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (isOwn()) renderOwner(); }
     else oUpdateBadges();
   }
+}
+/* ---------- 15-minute undo ---------- */
+const UNDO_WINDOW = 15 * 60000;
+function undoHTML() {
+  const now = Date.now(), l = O.undo.filter(u => now - u.created < UNDO_WINDOW);
+  if (!l.length || O.sample) return '';
+  return '<details class="undo-d" id="undo-d"' + (O.undoOpen ? ' open' : '') + '><summary><span>' + ic('undo', 16) + ' Undo a mistake</span><em class="pill">' + l.length + '</em><small>last 15 min</small></summary><ul class="undo-l">' +
+    l.map(u => { const m = Math.floor((now - u.created) / 60000), left = Math.max(1, 15 - m); return '<li><div><b>' + esc(u.label) + '</b><small>' + (m < 1 ? 'just now' : m + ' min ago') + ' · ' + left + ' min left</small></div><button class="btn btn-ghost btn-sm" data-act="o-undo" data-arg="' + esc(u.id) + '">' + ic('undo', 14) + ' Undo</button></li>'; }).join('') + '</ul></details>';
+}
+const undoSlot = () => '<div id="undo-slot">' + undoHTML() + '</div>';
+async function oUndo(force) {
+  if (O.sample || !O.authed) return; if (!force && Date.now() - O.undoAt < 10000) return; O.undoAt = Date.now();
+  try { const d = await api('/api/owner/undo', { pin: O.pin }); O.undo = d.items || []; const s = $('#undo-slot'); if (s && !O.modal) s.innerHTML = undoHTML(); } catch (e) { /* keep the last list */ }
 }
 function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'more' || O.tab === 'customers' || O.tab === 'menu'); }
 async function oWallets(force) {
@@ -122,6 +135,7 @@ function renderOwner() {
     (window.Notification && Notification.permission === 'default' && !O.sample ? '<button class="btn btn-ghost btn-sm" data-act="o-notify">' + ic('bell', 16) + '<span class="hide-s"> Alerts</span></button>' : '') + '</div></div>' +
     nav + '<div class="o-body">' + body + '</div></div>' + (O.sample ? '' : saveBarHTML()) + '<div id="modal-host">' + modalHTML() + '</div>';
   if (O.modal && O.modal.type === 'card') cardDraw();
+  oUndo();
   if (O.tab === 'today') { const a = $('.dstrip .on'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 }
 
@@ -146,7 +160,7 @@ function reqCard(b) {
 function thanksFor(b) { const c = oCfg(); return waThanksText(b, c.salon.name, { review: c.salon.review, coinValue: (c.rewards || {}).coinValue, link: location.origin }); }
 function schRow(b) {
   const done = b.status === 'done', conf = b.status === 'confirmed';
-  return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
+  return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + (conf && b.attended ? '<span class="chip good here">Here</span>' : '') + '</div>' +
     '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
     '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
@@ -163,7 +177,7 @@ function todayHTML() {
   const strip = dayStripHTML(O.calDate, 'o-day', -1, 14, dayCount);
   if (O.calDate !== t) {
     const list = oOn(O.calDate).sort(oSortT), active = list.filter(b => ['new', 'confirmed', 'done', 'noshow'].includes(b.status)), gone = list.filter(b => ['declined', 'cancelled'].includes(b.status));
-    return strip + '<div class="cal-h"><h2 class="sec-h">' + longDay(O.calDate) + ' <em class="pill">' + active.length + '</em></h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
+    return undoSlot() + strip + '<div class="cal-h"><h2 class="sec-h">' + longDay(O.calDate) + ' <em class="pill">' + active.length + '</em></h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
       (active.length ? active.map(b => b.status === 'new' ? reqCard(b) : schRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No bookings this day</b><p>Use “Add booking” for walk-ins and phone calls.</p></div>') +
       (gone.length ? '<details class="fold"><summary>Cancelled / declined (' + gone.length + ')</summary>' + gone.map(b => '<div class="gone"><b>' + fmtTime(b.start) + ' · ' + esc(b.name) + '</b><small>' + esc(itemsText(b)) + '</small>' + chip(b.status) + '</div>').join('') + '</details>' : '');
   }
@@ -172,7 +186,7 @@ function todayHTML() {
   const sch = today.filter(b => ['confirmed', 'done', 'noshow'].includes(b.status)).sort(oSortT);
   const collected = today.filter(b => b.status === 'done').reduce((a, b) => a + b.collected, 0);
   const expected = today.filter(b => b.status === 'confirmed').reduce((a, b) => a + b.total, 0);
-  return strip + '<div class="kpis">' + kpi('Requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
+  return undoSlot() + strip + '<div class="kpis">' + kpi('Requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
     '<div class="o-cols"><section><h2 class="sec-h">New requests' + (reqs.length ? ' <em class="pill hot">' + reqs.length + '</em>' : '') + '</h2>' +
     (reqs.length ? reqs.map(reqCard).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('bell', 24) + '</div><b>No new requests</b><p>' + (O.sample ? '' : 'When a customer books, it pops up here instantly with a sound.') + '</p></div>') + '</section>' +
     '<section><div class="cal-h"><h2 class="sec-h">Today’s schedule' + (sch.length ? ' <em class="pill">' + sch.length + '</em>' : '') + '</h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
@@ -370,6 +384,16 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-day') { O.calDate = arg; renderOwner(); return true; }
   if (a === 'o-tday') { O.team.date = arg; renderOwner(); return true; }
   if (a === 'o-more') { O.more = arg; renderOwner(); window.scrollTo(0, 0); return true; }
+  if (a === 'o-undo') {
+    try {
+      const r = await api('/api/owner/undo', { pin: O.pin, body: { id: arg } });
+      if (r.booking) { O.live.set(r.booking.id, r.booking); if (r.booking.updated > O.since) O.since = r.booking.updated; }
+      if (r.removed) O.live.delete(r.removed);
+      O.draft = null; O.dirty = false; toast('Undone — ' + r.label, 'good', 4000); oWallets(true); oUndo(true); oPoll();
+    } catch (e) { toast(e.message, 'bad', 5000); oUndo(true); }
+    renderOwner(); return true;
+  }
+  if (a === 'o-t-att') { const p = arg.split('|'); try { const b = await oStatus(p[0], 'confirmed', { attended: +p[1] }); toast(p[1] === '1' ? b.name.split(' ')[0] + ' marked attended' : b.name.split(' ')[0] + ' marked not attended', 'info', 2600); } catch (e) { toast(e.message, 'bad', 5000); } renderOwner(); return true; }
   if (a === 'o-t-sel') { O.team.sel = arg; renderOwner(); window.scrollTo(0, 0); return true; }
   if (a === 'o-t-cancel') { const b = O.sample ? O.sdata.map.get(arg) : O.live.get(arg); if (!b) return true; if (!window.confirm('Cancel ' + b.name + '’s booking at ' + fmtTime(b.start) + '?')) return true; try { await oStatus(arg, 'cancelled'); toast('Cancelled ' + b.name.split(' ')[0] + '’s booking', 'info', 5000, { act: 'o-wa-no', arg: arg, label: 'Tell them' }); renderOwner(); } catch (e) { toast(e.message, 'bad', 5000); } return true; }
   if (a === 'o-open-req') { O.tab = 'today'; O.calDate = nowIST().date; renderOwner(); const c = $('#rq-' + arg); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('flash'); } return true; }
