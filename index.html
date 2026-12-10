@@ -772,6 +772,34 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .cc-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; } .cc-pick .btn { justify-content: center; cursor: pointer; }
 .cc-act { flex-wrap: wrap; } .cc-act .btn { flex: 1 1 auto; justify-content: center; }
 
+/* =====================================================================
+   FESTIVE · Christmas (html[data-season="xmas"]) — red & green tokens, soft snow,
+   a light garland and a little Santa hat on every service icon. Light + dark.
+   ===================================================================== */
+html[data-season="xmas"] { --brand: #B3202E; --brand-2: #CF2E3E; --brand-soft: #FBE4E1; --accent: #1F7A4F; --accent-soft: #E0F0E5; --gold: #C49A3E; --gold-soft: #F7EBCB; --deep: #1D3A2B; --deep-2: #2A5039; --viz: #2E8B5F; --snow: rgba(120,160,195,.55); }
+@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) { --brand: #EF6B76; --brand-2: #F58891; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #E3B866; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255,255,255,.8); } }
+html[data-season="xmas"][data-theme="dark"] { --brand: #EF6B76; --brand-2: #F58891; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #E3B866; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255,255,255,.8); }
+html[data-season="xmas"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #D8404D 0%, #B3202E 52%, #8F1622 100%) !important; }
+html[data-season="xmas"][data-theme="dark"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F58891 0%, #E04B58 55%, #C23542 100%) !important; color: #fff; }
+@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F58891 0%, #E04B58 55%, #C23542 100%) !important; color: #fff; } }
+/* garland */
+html[data-season="xmas"] body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 90; pointer-events: none;
+  background: radial-gradient(circle at 15px 6px, #E5333F 0 4px, transparent 4.6px), radial-gradient(circle at 45px 6px, #FFD166 0 4px, transparent 4.6px), radial-gradient(circle at 75px 6px, #2FB36F 0 4px, transparent 4.6px), radial-gradient(circle at 105px 6px, #4DA3FF 0 4px, transparent 4.6px), linear-gradient(#1F5C3E, #1F5C3E);
+  background-size: 120px 12px, 120px 12px, 120px 12px, 120px 12px, 100% 2px; background-repeat: repeat-x, repeat-x, repeat-x, repeat-x, no-repeat; background-position: 0 0, 0 0, 0 0, 0 0, 0 0; animation: xtwinkle 2.6s ease-in-out infinite; }
+/* snow */
+html[data-season="xmas"] body::before { content: ""; position: fixed; inset: 0; z-index: 85; pointer-events: none; opacity: .85;
+  background-image: radial-gradient(circle at 20px 30px, var(--snow) 0 2px, transparent 2.6px), radial-gradient(circle at 140px 90px, var(--snow) 0 1.6px, transparent 2.2px), radial-gradient(circle at 260px 20px, var(--snow) 0 2.4px, transparent 3px), radial-gradient(circle at 80px 200px, var(--snow) 0 1.4px, transparent 2px);
+  background-size: 300px 260px, 220px 340px, 380px 300px, 260px 220px; animation: xsnow 26s linear infinite; }
+@keyframes xsnow { from { background-position: 0 0, 0 0, 0 0, 0 0; } to { background-position: 30px 260px, -22px 340px, 40px 300px, -18px 220px; } }
+@keyframes xtwinkle { 50% { opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { html[data-season="xmas"] body::before, html[data-season="xmas"] body::after { animation: none; } }
+/* little Santa hats */
+html[data-season="xmas"] .svc-ic, html[data-season="xmas"] .mono, html[data-season="xmas"] .t-card .av { position: relative; overflow: visible; }
+html[data-season="xmas"] .svc-ic::after, html[data-season="xmas"] .mono::after, html[data-season="xmas"] .t-card .av::after { content: ""; position: absolute; top: -13px; left: -6px; width: 26px; height: 24px; pointer-events: none; transform: rotate(-14deg); z-index: 2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 30'%3E%3Cpath d='M3 24C5 10 14 3 27 4c-3 3-4 6-4 9 0 3 1 6 2 11z' fill='%23D62839'/%3E%3Cpath d='M9 14C12 9 18 6 25 5' fill='none' stroke='%23F26B78' stroke-width='1.4' stroke-linecap='round'/%3E%3Crect x='1.5' y='21.5' width='27' height='7' rx='3.5' fill='%23FFFFFF'/%3E%3Ccircle cx='27' cy='5' r='3.6' fill='%23FFFFFF'/%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+html[data-season="xmas"] .mono::after { top: -11px; left: -7px; width: 22px; height: 20px; }
+html[data-season="xmas"] .mono { overflow: visible; }
+
 </style>
 </head>
 <body>
@@ -785,7 +813,7 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
    ===================================================================== */
 const CATS = {};   // id → name; kept in sync with the owner's categories by applyCats()
 const DEFAULTS = {
-  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '', disp: 60 },
+  salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '', disp: 60, theme: 'auto' },
   staff: [
     { id: 'riya', name: 'Riya', target: 100000 },
     { id: 'imran', name: 'Imran', target: 100000 },
@@ -1434,7 +1462,7 @@ function customerInput(e) {
 async function cRefreshConfig(force) {
   try {
     const d = await api('/api/config'); if (!S.cfg || d.config.v === S.cfg.v) { if (force && UI.view === 'book') renderBook(); return; }
-    S.cfg = d.config; applyCats(S.cfg); C.sel = new Set(Array.from(C.sel).filter(id => S.cfg.services.some(s => s.id === id)));
+    S.cfg = d.config; applyCats(S.cfg); applySeason(); C.sel = new Set(Array.from(C.sel).filter(id => S.cfg.services.some(s => s.id === id)));
     if (C.time != null && !cSlotOk()) { C.time = null; if (C.step > 2) { C.step = 2; toast('The salon updated its hours — please pick your time again.', 'info', 5000); } }
     const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
     if (UI.view === 'book' && !typing) renderBook(); else if (UI.view === 'wallet') renderWallet();
@@ -1572,6 +1600,7 @@ async function oLogin() {
 
 /* ---------- shell ---------- */
 function renderOwner() {
+  applySeason();
   if (!O.authed && !O.sample) { renderLogin(); return; }
   const cfg = oCfg();
   const nav = '<nav class="onav" aria-label="Owner sections">' + OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="o-tab" data-arg="' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 20) + '<span>' + t[1] + '</span>' + (t[0] === 'today' && O.pending ? '<em class="nb" id="nav-badge">' + O.pending + '</em>' : '') + '</button>').join('') + '</nav>';
@@ -1715,6 +1744,8 @@ function settingsHTML() {
     '<div class="dp-bulk"><label class="mini"><span>₹ per service</span><input inputmode="numeric" data-set="salon.disp" data-num="1" aria-label="Disposable cost per service in rupees" value="' + dispBase(d) + '"></label><button class="btn btn-ghost btn-sm" data-act="o-dp-apply">Set all services to this ₹ amount</button></div>' +
     '<details id="dp-fold" class="dp-fold"' + (O.dpOpen ? ' open' : '') + '><summary>Edit per service <small>' + d.services.length + ' services · average ₹' + Math.round(d.services.reduce((a, s) => a + dispOf(s, dispBase(d)), 0) / Math.max(1, d.services.length)) + '</small></summary>' +
     svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s, dispBase(d)))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s, dispBase(d)) + '"></label></div>'; }).join('') + '</details>';
+  const themeLabel = v => v === 'on' ? 'Christmas · always on' : v === 'off' ? 'Off' : 'Christmas · Dec 1 – Jan 1';
+  const theme = '<label class="fld"><span>Christmas theme <em>(red &amp; green, snow, little Santa hats)</em></span><select data-set="salon.theme">' + [['auto', 'Christmas · Dec 1 – Jan 1'], ['on', 'Christmas · always on'], ['off', 'Off']].map(x => '<option value="' + x[0] + '"' + ((d.salon.theme || 'auto') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label><p class="fine left">Auto switches itself on in December and off after New Year’s Day. Customers see it too.</p>';
   const sh = d.sheet || {};
   const sheet = '<label class="sw sw-row"><input type="checkbox" data-set="sheet.on" data-bool="1"' + (sh.on ? ' checked' : '') + '><i></i><span>' + (sh.on ? 'On' : 'Off') + '</span></label>' +
     '<p class="fine left">Every booking and payment is copied into your own Google Sheet, live. Paste the link from the one-time setup below.</p>' +
@@ -1727,6 +1758,7 @@ function settingsHTML() {
   return '<div class="set-list">' +
     setCard('salon', 'Salon', esc(d.salon.name) + ' · ' + fmtTime(d.salon.open) + '–' + fmtTime(d.salon.close), salon) +
     setCard('coins', 'Coins &amp; membership', '1 coin = ' + inr(d.rewards.coinValue) + ' · pass ' + (d.pass.on ? inr(d.pass.price) : 'off'), coins) +
+    setCard('theme', 'Festive theme', themeLabel(d.salon.theme), theme) +
     setCard('supplies', 'Supplies cost', inr(dispBase(d)) + ' per service', dp) +
     setCard('sheet', 'Google Sheet', sh.on ? 'on' : 'off', sheet) +
     setCard('danger', 'Backup &amp; danger zone', 'export or clear data', danger) +
@@ -1946,6 +1978,7 @@ function ownerChange(e) {
     setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
     if (t.hasAttribute('data-bool')) { if (t.closest('.star')) t.closest('.star').classList.toggle('on', !!v); else { const row = t.closest('.srow,.mrow'); if (row) { row.classList.toggle('off', !v); const sp = t.parentNode.querySelector('span'); if (sp) sp.textContent = v ? 'On' : 'Off'; } } }
     if (t.getAttribute('data-set') === 'salon.open' || t.getAttribute('data-set') === 'salon.close') renderOwner();
+    if (t.getAttribute('data-set') === 'salon.theme') { applySeason(); const sm = $('.set-d[data-k="theme"] summary small'); if (sm) sm.textContent = t.options[t.selectedIndex].text; }
   }
 }
 function ownerInput(e) {
@@ -2424,9 +2457,18 @@ const UI = { view: 'book' };
 const THEME_KEY = 'lr.theme';
 const curTheme = () => document.documentElement.getAttribute('data-theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 function applyTheme() { const t = lsGet(THEME_KEY); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); }
+/* Christmas season: Auto = Dec 1 – Jan 1, or forced On/Off by the owner (Settings → Festive theme). */
+function seasonOn() {
+  const own = UI.view === 'owner', c = own && O.cfg ? O.cfg : S.cfg;
+  const m = own && O.draft && O.dirty ? O.draft.salon.theme : (c && c.salon && c.salon.theme);
+  if (m === 'on') return true; if (m === 'off') return false;
+  const n = new Date(); return n.getMonth() === 11 || (n.getMonth() === 0 && n.getDate() === 1);
+}
+function applySeason() { const el = document.documentElement; if (seasonOn()) el.setAttribute('data-season', 'xmas'); else el.removeAttribute('data-season'); }
 function toggleTheme() { lsSet(THEME_KEY, curTheme() === 'dark' ? 'light' : 'dark'); applyTheme(); renderHeader(); }
 
 function renderHeader() {
+  applySeason();
   const own = UI.view === 'owner', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></a>' +

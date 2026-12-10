@@ -291,7 +291,7 @@ function customerInput(e) {
 async function cRefreshConfig(force) {
   try {
     const d = await api('/api/config'); if (!S.cfg || d.config.v === S.cfg.v) { if (force && UI.view === 'book') renderBook(); return; }
-    S.cfg = d.config; applyCats(S.cfg); C.sel = new Set(Array.from(C.sel).filter(id => S.cfg.services.some(s => s.id === id)));
+    S.cfg = d.config; applyCats(S.cfg); applySeason(); C.sel = new Set(Array.from(C.sel).filter(id => S.cfg.services.some(s => s.id === id)));
     if (C.time != null && !cSlotOk()) { C.time = null; if (C.step > 2) { C.step = 2; toast('The salon updated its hours — please pick your time again.', 'info', 5000); } }
     const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
     if (UI.view === 'book' && !typing) renderBook(); else if (UI.view === 'wallet') renderWallet();

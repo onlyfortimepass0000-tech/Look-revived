@@ -5,9 +5,18 @@ const UI = { view: 'book' };
 const THEME_KEY = 'lr.theme';
 const curTheme = () => document.documentElement.getAttribute('data-theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 function applyTheme() { const t = lsGet(THEME_KEY); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); }
+/* Christmas season: Auto = Dec 1 – Jan 1, or forced On/Off by the owner (Settings → Festive theme). */
+function seasonOn() {
+  const own = UI.view === 'owner', c = own && O.cfg ? O.cfg : S.cfg;
+  const m = own && O.draft && O.dirty ? O.draft.salon.theme : (c && c.salon && c.salon.theme);
+  if (m === 'on') return true; if (m === 'off') return false;
+  const n = new Date(); return n.getMonth() === 11 || (n.getMonth() === 0 && n.getDate() === 1);
+}
+function applySeason() { const el = document.documentElement; if (seasonOn()) el.setAttribute('data-season', 'xmas'); else el.removeAttribute('data-season'); }
 function toggleTheme() { lsSet(THEME_KEY, curTheme() === 'dark' ? 'light' : 'dark'); applyTheme(); renderHeader(); }
 
 function renderHeader() {
+  applySeason();
   const own = UI.view === 'owner', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></a>' +
