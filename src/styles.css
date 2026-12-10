@@ -725,19 +725,12 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .more-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; }
 .more-seg button { border: 0; background: none; padding: 11px; border-radius: 10px; font-weight: 800; color: var(--ink-2); cursor: pointer; } .more-seg button.on { background: var(--surface); color: var(--brand); box-shadow: var(--shadow); }
 .set-b .two { align-items: end; }
-.t-edit-r { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 10px 10px; align-items: end; } .t-edit-r .fld { margin: 0; }
 .set-list { display: grid; gap: 12px; } .set-list > .card { margin: 0; }
 .set-d > summary h2 { margin: 0; font-size: 17px; } .set-d > summary small { color: var(--ink-3); text-align: right; }
 .set-d .set-b { padding-top: 4px; }
 .set-sub { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); } .set-sub h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
 .sw-row { margin-bottom: 8px; }
 .back-b { display: inline-block; margin: 0 0 10px; font-weight: 800; }
-.t-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 14px 0; }
-.t-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; transition: transform .15s, box-shadow .15s; }
-.t-card:active { transform: scale(.98); } .t-card b { font-size: 16px; } .t-card small { color: var(--ink-2); }
-.t-card .av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--brand-soft); color: var(--brand); margin-bottom: 6px; }
-.t-card.warn { border-style: dashed; } .t-card.warn .av { background: var(--gold-soft); color: #7A5528; }
-.t-edit { margin: 0 0 12px; }
 .ins-more { margin-top: 4px; } .ins-more > summary { cursor: pointer; font-weight: 800; color: var(--brand); padding: 10px 0; list-style: none; display: flex; justify-content: space-between; gap: 10px; } .ins-more > summary::-webkit-details-marker { display: none; } .ins-more > summary small { color: var(--ink-3); font-weight: 600; }
 .ins-more .ins-grid { margin-top: 8px; }
 
@@ -761,29 +754,54 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .cc-act { flex-wrap: wrap; } .cc-act .btn { flex: 1 1 auto; justify-content: center; }
 
 /* =====================================================================
-   FESTIVE · Christmas (html[data-season="xmas"]) — red & green tokens, soft snow,
-   a light garland and a little Santa hat on every service icon. Light + dark.
+   TEAM view (#/team) and Settings → Stylists
    ===================================================================== */
-html[data-season="xmas"] { --brand: #B3202E; --brand-2: #CF2E3E; --brand-soft: #FBE4E1; --accent: #1F7A4F; --accent-soft: #E0F0E5; --gold: #C49A3E; --gold-soft: #F7EBCB; --deep: #1D3A2B; --deep-2: #2A5039; --viz: #2E8B5F; --snow: rgba(120,160,195,.55); }
-@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) { --brand: #EF6B76; --brand-2: #F58891; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #E3B866; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255,255,255,.8); } }
-html[data-season="xmas"][data-theme="dark"] { --brand: #EF6B76; --brand-2: #F58891; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #E3B866; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255,255,255,.8); }
-html[data-season="xmas"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #D8404D 0%, #B3202E 52%, #8F1622 100%) !important; }
-html[data-season="xmas"][data-theme="dark"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F58891 0%, #E04B58 55%, #C23542 100%) !important; color: #fff; }
-@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F58891 0%, #E04B58 55%, #C23542 100%) !important; color: #fff; } }
-/* garland */
-html[data-season="xmas"] body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 90; pointer-events: none;
-  background: radial-gradient(circle at 15px 6px, #E5333F 0 4px, transparent 4.6px), radial-gradient(circle at 45px 6px, #FFD166 0 4px, transparent 4.6px), radial-gradient(circle at 75px 6px, #2FB36F 0 4px, transparent 4.6px), radial-gradient(circle at 105px 6px, #4DA3FF 0 4px, transparent 4.6px), linear-gradient(#1F5C3E, #1F5C3E);
-  background-size: 120px 12px, 120px 12px, 120px 12px, 120px 12px, 100% 2px; background-repeat: repeat-x, repeat-x, repeat-x, repeat-x, no-repeat; background-position: 0 0, 0 0, 0 0, 0 0, 0 0; animation: xtwinkle 2.6s ease-in-out infinite; }
-/* snow */
-html[data-season="xmas"] body::before { content: ""; position: fixed; inset: 0; z-index: 85; pointer-events: none; opacity: .85;
-  background-image: radial-gradient(circle at 20px 30px, var(--snow) 0 2px, transparent 2.6px), radial-gradient(circle at 140px 90px, var(--snow) 0 1.6px, transparent 2.2px), radial-gradient(circle at 260px 20px, var(--snow) 0 2.4px, transparent 3px), radial-gradient(circle at 80px 200px, var(--snow) 0 1.4px, transparent 2px);
-  background-size: 300px 260px, 220px 340px, 380px 300px, 260px 220px; animation: xsnow 26s linear infinite; }
-@keyframes xsnow { from { background-position: 0 0, 0 0, 0 0, 0 0; } to { background-position: 30px 260px, -22px 340px, 40px 300px, -18px 220px; } }
-@keyframes xtwinkle { 50% { opacity: .7; } }
-@media (prefers-reduced-motion: reduce) { html[data-season="xmas"] body::before, html[data-season="xmas"] body::after { animation: none; } }
-/* little Santa hats */
-html[data-season="xmas"] .svc-ic, html[data-season="xmas"] .mono, html[data-season="xmas"] .t-card .av { position: relative; overflow: visible; }
-html[data-season="xmas"] .svc-ic::after, html[data-season="xmas"] .mono::after, html[data-season="xmas"] .t-card .av::after { content: ""; position: absolute; top: -13px; left: -6px; width: 26px; height: 24px; pointer-events: none; transform: rotate(-14deg); z-index: 2;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 30'%3E%3Cpath d='M3 24C5 10 14 3 27 4c-3 3-4 6-4 9 0 3 1 6 2 11z' fill='%23D62839'/%3E%3Cpath d='M9 14C12 9 18 6 25 5' fill='none' stroke='%23F26B78' stroke-width='1.4' stroke-linecap='round'/%3E%3Crect x='1.5' y='21.5' width='27' height='7' rx='3.5' fill='%23FFFFFF'/%3E%3Ccircle cx='27' cy='5' r='3.6' fill='%23FFFFFF'/%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
-html[data-season="xmas"] .mono::after { top: -11px; left: -7px; width: 22px; height: 20px; }
-html[data-season="xmas"] .mono { overflow: visible; }
+.back-b { display: inline-block; margin: 0 0 10px; font-weight: 800; }
+.t-list { display: grid; gap: 10px; margin: 6px 0 14px; }
+.t-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; }
+.t-row:active { transform: scale(.99); } .t-row b { font-size: 17px; flex: 1; min-width: 0; } .t-row small { color: var(--ink-3); font-weight: 700; } .t-row > svg { color: var(--ink-3); flex: none; }
+.t-row.warn { border-style: dashed; } .t-row.warn .av { background: var(--gold-soft); color: #7A5528; }
+.av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 800; font-size: 15px; background: var(--brand-soft); color: var(--brand); }
+.t-who { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; } .t-who h2 { margin: 0; font-family: var(--serif); font-size: 28px; font-weight: 500; letter-spacing: -.01em; }
+.t-earns { display: grid; gap: 10px; grid-template-columns: 1fr; margin-bottom: 10px; }
+@media (min-width: 620px) { .t-earns { grid-template-columns: 1fr 1fr; } }
+.t-earn { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.t-earn h3 { margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); display: flex; justify-content: space-between; align-items: baseline; } .t-earn h3 small { font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--ink-3); }
+.t-fig { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .t-fig small { display: block; font-size: 11px; color: var(--ink-3); font-weight: 700; line-height: 1.25; margin-bottom: 2px; } .t-fig b { font-size: 17px; font-variant-numeric: tabular-nums; } .muted-t { color: var(--ink-3); }
+.t-day { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0 10px; } .t-day > div { text-align: center; flex: 1; } .t-day b { display: block; font-size: 17px; } .t-day small { color: var(--ink-3); font-weight: 700; }
+.t-bk { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+.t-bk.done { opacity: .82; } .t-bk.cancelled, .t-bk.noshow { opacity: .6; }
+.t-bk-t { width: 62px; flex: none; font-size: 15px; font-weight: 800; } .t-bk-t small { display: block; color: var(--ink-3); font-weight: 700; }
+.t-bk-m { flex: 1; min-width: 0; } .t-bk-m b { display: block; font-size: 17px; } .t-bk-m span { display: block; color: var(--ink-2); margin-top: 2px; }
+.t-bk-a { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-self: center; }
+@media (max-width: 440px) { .t-bk { flex-wrap: wrap; } .t-bk-m { flex-basis: calc(100% - 80px); } .t-bk-a { width: 100%; justify-content: flex-start; padding-left: 74px; } }
+.st-row { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 10px; align-items: end; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.st-row .fld { margin: 0; } .st-row .two { grid-column: 1 / -1; }
+
+/* =====================================================================
+   FESTIVE · Christmas (html[data-season="xmas"]) — deep burgundy, forest green and
+   warm gold. A fine bead garland, light snow BEHIND the content, and a small Santa hat
+   on service icons and stylist avatars. Light + dark.
+   ===================================================================== */
+html[data-season="xmas"] { --brand: #9B1B2D; --brand-2: #B72539; --brand-soft: #F8E6E4; --accent: #1F5C3E; --accent-soft: #E1EEE6; --gold: #B88A3A; --gold-soft: #F4EAD2; --deep: #17382A; --deep-2: #214A37; --viz: #2A7A52; --snow: rgba(110, 140, 170, .28); }
+@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) { --brand: #E5707B; --brand-2: #F08992; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #D9B26A; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255, 255, 255, .5); } }
+html[data-season="xmas"][data-theme="dark"] { --brand: #E5707B; --brand-2: #F08992; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #D9B26A; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255, 255, 255, .5); }
+html[data-season="xmas"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #B72539 0%, #9B1B2D 55%, #7E1424 100%) !important; }
+html[data-season="xmas"][data-theme="dark"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F08992 0%, #DB5560 55%, #BF3F4B 100%) !important; color: #fff; }
+@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F08992 0%, #DB5560 55%, #BF3F4B 100%) !important; color: #fff; } }
+/* garland: a fine forest rope with small gold and burgundy beads, sitting inside a 7px bar */
+html[data-season="xmas"] body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 7px; z-index: 90; pointer-events: none;
+  background: radial-gradient(circle at 12px 4px, #D2A64F 0 2.3px, transparent 2.8px), radial-gradient(circle at 36px 4px, #A81F31 0 2.3px, transparent 2.8px), linear-gradient(#1F5C3E, #1F5C3E);
+  background-size: 48px 7px, 48px 7px, 100% 1.5px; background-repeat: repeat-x, repeat-x, no-repeat; background-position: 0 0, 0 0, 0 2px; }
+/* snow: sits BEHIND all content (z-index -1), so it never lands on text or buttons */
+html[data-season="xmas"] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle at 30px 40px, var(--snow) 0 1.6px, transparent 2.2px), radial-gradient(circle at 170px 120px, var(--snow) 0 1.2px, transparent 1.8px), radial-gradient(circle at 310px 30px, var(--snow) 0 1.8px, transparent 2.4px);
+  background-size: 360px 320px, 280px 400px, 440px 360px; animation: xsnow 40s linear infinite; }
+@keyframes xsnow { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 24px 320px, -18px 400px, 30px 360px; } }
+@media (prefers-reduced-motion: reduce) { html[data-season="xmas"] body::before { animation: none; } }
+/* small Santa hat, tucked onto the top-left corner of service icons and stylist avatars */
+html[data-season="xmas"] .svc-ic, html[data-season="xmas"] .av { position: relative; overflow: visible; }
+html[data-season="xmas"] .svc-ic::after, html[data-season="xmas"] .av::after { content: ""; position: absolute; top: -7px; left: -1px; width: 21px; height: 19px; pointer-events: none; transform: rotate(-12deg); z-index: 2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 28'%3E%3Cpath d='M4 22C6 11 14 4 26 5c-2.6 2.6-3.6 5.6-3.6 8.4 0 3 .9 5.8 2 8.6z' fill='%23B72539'/%3E%3Crect x='2' y='20' width='25' height='6' rx='3' fill='%23FFFDF8' stroke='%23D8C7A8' stroke-width='.9'/%3E%3Ccircle cx='26' cy='5.5' r='3.2' fill='%23FFFDF8' stroke='%23D8C7A8' stroke-width='.9'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+@media (max-width: 480px) { body.m-owner .app-hdr .bn { display: none; } body.m-owner .hdr-r { gap: 6px; } }

@@ -6,10 +6,10 @@ const CATS = {};   // id → name; kept in sync with the owner's categories by a
 const DEFAULTS = {
   salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '', disp: 60, theme: 'auto' },
   staff: [
-    { id: 'riya', name: 'Riya', target: 100000 },
-    { id: 'imran', name: 'Imran', target: 100000 },
-    { id: 'karan', name: 'Karan', target: 100000 },
-    { id: 'neha', name: 'Neha', target: 100000 }
+    { id: 'riya', name: 'Riya', target: 100000, commission: 0 },
+    { id: 'imran', name: 'Imran', target: 100000, commission: 0 },
+    { id: 'karan', name: 'Karan', target: 100000, commission: 0 },
+    { id: 'neha', name: 'Neha', target: 100000, commission: 0 }
   ],
   // g: w = women, m = men, u = both
   services: [

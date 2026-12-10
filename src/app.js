@@ -7,7 +7,7 @@ const curTheme = () => document.documentElement.getAttribute('data-theme') || (w
 function applyTheme() { const t = lsGet(THEME_KEY); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); }
 /* Christmas season: Auto = Dec 1 – Jan 1, or forced On/Off by the owner (Settings → Festive theme). */
 function seasonOn() {
-  const own = UI.view === 'owner', c = own && O.cfg ? O.cfg : S.cfg;
+  const own = isOwn(), c = own && O.cfg ? O.cfg : S.cfg;
   const m = own && O.draft && O.dirty ? O.draft.salon.theme : (c && c.salon && c.salon.theme);
   if (m === 'on') return true; if (m === 'off') return false;
   const n = new Date(); return n.getMonth() === 11 || (n.getMonth() === 0 && n.getDate() === 1);
@@ -17,12 +17,12 @@ function toggleTheme() { lsSet(THEME_KEY, curTheme() === 'dark' ? 'light' : 'dar
 
 function renderHeader() {
   applySeason();
-  const own = UI.view === 'owner', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
+  const own = isOwn(), tm = UI.view === 'team', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></a>' +
-    (own ? '<span class="role">Owner</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
+    (own ? '<span class="role">' + (tm ? 'Team' : 'Owner') + '</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
     '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
-    '<a class="btn btn-ghost btn-xs sw-link" href="' + (own ? '#/book' : '#/owner/' + O.tab) + '">' + (own ? 'Customer' : 'Owner') + '</a></div></div></header>';
+    (own ? '<a class="btn btn-ghost btn-xs sw-link" href="' + (tm ? '#/owner/' + O.tab : '#/team') + '">' + (tm ? 'Owner' : 'Team') + '</a>' : '') + '<a class="btn btn-ghost btn-xs sw-link" href="' + (own ? '#/book' : '#/owner/' + O.tab) + '">' + (own ? 'Customer' : 'Owner') + '</a></div></div></header>';
 }
 
 function navigate(view, tab) {
@@ -33,14 +33,16 @@ function navigate(view, tab) {
 function route() {
   const h = location.hash || '#/book', m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
-  if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
+  const was = UI.view;
+  if (h.startsWith('#/team') || (m && m[1] === 'team')) { UI.view = 'team'; if (was !== 'team') { O.team.sel = ''; O.team.date = null; } }
+  else if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
   else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : 'book';
-  document.body.classList.toggle('m-owner', UI.view === 'owner'); document.body.classList.toggle('m-cust', UI.view !== 'owner');
-  renderHeader(); renderView();
+  document.body.classList.toggle('m-owner', isOwn()); document.body.classList.toggle('m-team', UI.view === 'team'); document.body.classList.toggle('m-cust', !isOwn());
+  renderHeader(); renderView(); if (UI.view === 'team' && O.authed && !O.sample) oPoll();
 }
 function renderView() {
-  if (UI.view === 'owner') {
-    document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + ' · Owner';
+  if (isOwn()) {
+    document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + (UI.view === 'team' ? ' · Team' : ' · Owner');
     if (!O.authed && !O.sample && S.pin && !O.checking) { O.checking = true; autoLogin(); }
     renderOwner(); oUpdatePending();
   } else if (UI.view === 'wallet') { document.title = 'Wallet · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderWallet(); if (validPhone(C.phone)) loadWallet(C.phone).then(() => { if (UI.view === 'wallet') { renderWallet(); renderHeader(); } }); }
@@ -52,18 +54,18 @@ async function autoLogin() {
     const d = await api('/api/owner/state?since=0&cfgv=-1', { pin: S.pin });
     O.pin = S.pin; O.authed = true; O.cfg = d.cfg; O.cfgv = d.cfgv; O.live = new Map(); O.since = 0;
     d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
-    O.firstLoad = false; O.checking = false; oStartPolling(); oUpdatePending(); if (UI.view === 'owner') renderOwner();
-  } catch (e) { O.checking = false; if (e.status === 401) { lsDel('lr.pin'); S.pin = ''; } if (UI.view === 'owner') renderOwner(); }
+    O.firstLoad = false; O.checking = false; oStartPolling(); oUpdatePending(); if (isOwn()) renderOwner();
+  } catch (e) { O.checking = false; if (e.status === 401) { lsDel('lr.pin'); S.pin = ''; } if (isOwn()) renderOwner(); }
 }
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   if (e.target.closest('#theme')) { toggleTheme(); return; }
-  if (UI.view === 'owner') ownerClick(e); else customerClick(e);
+  if (isOwn()) ownerClick(e); else customerClick(e);
   const t = e.target.closest('.t-act'); if (t && !t.__h) { /* toast action buttons carry data-act and are routed above */ }
 });
-document.addEventListener('input', e => { if (UI.view === 'owner') ownerInput(e); else customerInput(e); });
-document.addEventListener('change', e => { if (UI.view === 'owner') ownerChange(e); else customerChange(e); });
+document.addEventListener('input', e => { if (isOwn()) ownerInput(e); else customerInput(e); });
+document.addEventListener('change', e => { if (isOwn()) ownerChange(e); else customerChange(e); });
 document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; if (t && t.id === 'bn-fold') O.mn.bundlesOpen = t.open; if (t && t.classList && t.classList.contains('set-d')) O.setOpen[t.getAttribute('data-k')] = t.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && O.modal) { O.modal = null; renderOwner(); }
@@ -71,10 +73,10 @@ document.addEventListener('keydown', e => {
 });
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', route);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (UI.view !== 'owner') cRefreshConfig(); if (UI.view === 'owner') oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!isOwn()) cRefreshConfig(); if (isOwn()) oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
 /* only poll while a booking is still waiting on the salon (keeps load low when thousands use the app) */
 setInterval(() => { if (document.hidden) return; if (UI.view === 'my' && C.my.some(b => ['new', 'confirmed'].includes(b.status))) cLoadMy(true); }, 6000);
-setInterval(() => { if (!document.hidden && UI.view !== 'owner') cRefreshConfig(); }, 20000);
+setInterval(() => { if (!document.hidden && !isOwn()) cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
 async function boot() {

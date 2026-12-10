@@ -272,7 +272,7 @@ async function saveConfig(db, cfg, body) {
     if (s.pin !== undefined) { if (!/^\d{4}$/.test(String(s.pin))) return fail('PIN must be 4 digits.'); next.salon.pin = String(s.pin); }
   }
   if (Array.isArray(body.staff)) {
-    next.staff = uniq(body.staff.slice(0, 20), (s, i) => ({ id: cleanText(s.id, 20) || ('s' + Date.now().toString(36) + i), name: cleanText(s.name, 24) || 'Stylist', target: Math.max(0, Math.round(+s.target) || 0) }));
+    next.staff = uniq(body.staff.slice(0, 20), (s, i) => ({ id: cleanText(s.id, 20) || ('s' + Date.now().toString(36) + i), name: cleanText(s.name, 24) || 'Stylist', target: Math.max(0, Math.round(+s.target) || 0), commission: Math.max(0, Math.min(100, Math.round(+s.commission) || 0)) }));
     if (!next.staff.length) return fail('Keep at least one stylist.');
   }
   if (Array.isArray(body.cats)) {
