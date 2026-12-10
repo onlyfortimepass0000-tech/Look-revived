@@ -118,6 +118,7 @@ function renderOwner() {
     '<div class="o-head-r">' + (O.sample ? '' : '<button class="btn btn-ghost btn-sm" data-act="o-sample-on">' + ic('eye', 16) + '<span class="hide-s"> Sample view</span></button>') +
     (window.Notification && Notification.permission === 'default' && !O.sample ? '<button class="btn btn-ghost btn-sm" data-act="o-notify">' + ic('bell', 16) + '<span class="hide-s"> Alerts</span></button>' : '') + '</div></div>' +
     nav + '<div class="o-body">' + body + '</div></div>' + (O.sample ? '' : saveBarHTML()) + '<div id="modal-host">' + modalHTML() + '</div>';
+  if (O.modal && O.modal.type === 'card') cardDraw();
   if (O.tab === 'today' || O.tab === 'team') { const a = $('.dstrip .on'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 }
 
@@ -146,7 +147,7 @@ function schRow(b) {
     '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
     '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
-    (done ? '<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, thanksFor(b))) + '">' + ic('wa', 14) + ' Thank &amp; ask feedback</a>' : '') +
+    (done ? '<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, thanksFor(b))) + '">' + ic('wa', 14) + ' Thank &amp; ask feedback</a><button class="btn btn-ghost btn-sm" data-act="o-card" data-arg="' + esc(b.phone) + '">★ Card</button>' : '') +
     '<a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div></div></article>';
 }
 function dayStripHTML(sel, act, from, n, cnt) {
@@ -291,6 +292,7 @@ function setPath(obj, path, val) { const p = path.split('.'); let o = obj; for (
 function modalHTML() {
   const m = O.modal; if (!m) return '';
   if (m.type === 'import') return importModalHTML();
+  if (m.type === 'card') return cardModalHTML();
   if (m.type === 'collect') { const b = O.sample ? O.sdata.map.get(m.id) : O.live.get(m.id); if (!b) return '';
     const cv = (oCfg().rewards || {}).coinValue || 1, w = O.sample ? {} : (O.wal[b.phone] || {}), bal = w.coins || 0, old = w.due || 0;
     return '<div class="modal-bg" data-act="o-close"><div class="modal" role="dialog" aria-label="Collect payment" data-stop="1"><h2>Collect ' + esc(b.name.split(' ')[0]) + '’s payment</h2><p class="muted">Record what the customer paid at the salon. No payment is taken through this app.</p>' + (b.items.some(i => i.from) ? '<div class="alert info">★ This visit includes a <b>starting-price</b> service (' + esc(b.items.filter(i => i.from).map(i => i.name).join(', ')) + '). Enter the final price you actually charged.</div>' : '') +
@@ -341,7 +343,7 @@ function mCalc(src) {
   if (h) { h.className = 'hint' + (due ? ' due-t' : ''); h.innerHTML = due ? '<b>Balance ' + inr(due) + '</b> — saved as “pay next visit” and shown to the customer.' : coins ? 'Coins cover ' + inr(coins * cv) + ' of the bill.' : (paid > amt ? 'Received more than the bill.' : 'Paid in full.'); }
   const nw = $('#m-note-w'); if (nw) nw.hidden = !due;
 }
-function oRefreshModal() { const host = $('#modal-host'); if (host) host.innerHTML = modalHTML(); else renderOwner(); }
+function oRefreshModal() { const host = $('#modal-host'); if (host) { host.innerHTML = modalHTML(); if (O.modal && O.modal.type === 'card') cardDraw(); } else renderOwner(); }
 
 /* ---------- actions ---------- */
 async function oStatus(id, status, extra) {
@@ -350,7 +352,7 @@ async function oStatus(id, status, extra) {
   O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; return d.booking;
 }
 async function ownerAct(a, arg, el) {
-  if (a.startsWith('o-') && await menuAct(a, arg)) return true;
+  if (a.startsWith('o-') && (await menuAct(a, arg) || await cardAct(a, arg))) return true;
   if (a === 'o-login') { oLogin(); return true; }
   if (a === 'o-sample-login' || a === 'o-sample-on') { startSample(); return true; }
   if (a === 'o-sample-off') { O.sample = false; O.sdata = null; O.draft = null; if (!O.authed) renderLogin(); else { oPoll(); renderOwner(); } return true; }
@@ -467,6 +469,7 @@ function ownerClick(e) {
 }
 function ownerChange(e) {
   if (menuChange(e)) return;
+  if (e.target && (e.target.id === 'cc-before' || e.target.id === 'cc-after')) { cardChange(e); return; }
   const t = e.target, a = t.getAttribute && t.getAttribute('data-act');
   if (a === 'o-pick') { O.pick[t.getAttribute('data-arg')] = t.value; return; }
   if (a === 'o-cx-sort') { O.cx.sort = t.value; renderOwner(); return; }
@@ -484,6 +487,7 @@ function ownerChange(e) {
 }
 function ownerInput(e) {
   if (menuInput(e)) return;
+  if (cardInput(e)) return;
   const t = e.target;
   if (t.hasAttribute && t.hasAttribute('data-set') && t.tagName === 'INPUT' && t.type !== 'checkbox') {
     if (t.hasAttribute('data-num')) t.value = t.value.replace(/\D/g, '');
@@ -549,7 +553,7 @@ function cxRow(c) {
     (open ? '<div class="cx-d"><div class="cx-grid"><div><small>Average bill</small><b>' + (c.visits ? inr(c.avg) : '—') + '</b></div><div><small>Coins</small><b>' + c.coins + '</b></div><div><small>Balance due</small><b' + (c.due ? ' class="due-t"' : '') + '>' + (c.due ? inr(c.due) : '—') + '</b></div><div><small>Next visit</small><b>' + (c.next ? relDay(c.next) : '—') + '</b></div></div>' +
       '<div class="cx-tabs" role="tablist">' + [['visits', 'Visits'], ['coins', 'Coins'], ['bal', 'Balance']].map(x => '<button class="' + (O.cx.tab === x[0] ? 'on' : '') + '" data-act="o-cx-tab" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
       (O.cx.tab === 'coins' ? cxCoins(c) : O.cx.tab === 'bal' ? cxBal(c) : cxVisits(c)) +
-      '<div class="sch-a"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(c.phone, cxMiss(c))) + '">' + ic('wa', 14) + ' WhatsApp</a><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(c.phone) + '">' + ic('phone', 14) + ' Call</a><button class="btn btn-ghost btn-sm" data-act="o-cx-pin" data-arg="' + esc(c.phone) + '">' + ic('lock', 14) + ' Reset wallet PIN</button></div></div>' : '') + '</article>';
+      '<div class="sch-a"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(c.phone, cxMiss(c))) + '">' + ic('wa', 14) + ' WhatsApp</a><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(c.phone) + '">' + ic('phone', 14) + ' Call</a><button class="btn btn-ghost btn-sm" data-act="o-card" data-arg="' + esc(c.phone) + '">★ Achievement card</button><button class="btn btn-ghost btn-sm" data-act="o-cx-pin" data-arg="' + esc(c.phone) + '">' + ic('lock', 14) + ' Reset wallet PIN</button></div></div>' : '') + '</article>';
 }
 function cxVisits(c) {
   return (c.favSvc.length ? '<p class="cx-f"><small>Loves</small> ' + esc(c.favSvc.join(' · ')) + (c.favStaff ? ' <small>· with</small> ' + esc(c.favStaff) : '') + '</p>' : '') +

@@ -15,6 +15,7 @@ globalThis.__LR_DB = {
 const api = (await import(path.join(root, 'api', 'index.js'))).default;
 const port = Number(process.argv[2]) || 8787;
 http.createServer(async (req, res) => {
+  if (req.url.startsWith('/c/')) req.url = '/api/card/page?id=' + req.url.slice(3).split('?')[0];
   if (!req.url.startsWith('/api/')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(fs.readFileSync(path.join(root, 'index.html'))); return; }
   const chunks = []; for await (const c of req) chunks.push(c);
   const r = new Request('http://localhost:' + port + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
