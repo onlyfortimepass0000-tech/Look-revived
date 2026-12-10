@@ -845,3 +845,10 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .t-bk.next { border-color: color-mix(in srgb, var(--gold) 70%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent), var(--shadow); }
 .t-next { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); margin-right: 2px; }
 .chip.here { margin-left: 6px; }
+
+/* ---- stylist earnings (owner insights) + team link row (settings) ---- */
+.se { padding: 12px 0; border-top: 1px solid var(--line); } .se:first-of-type { border-top: 0; }
+.se-n { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; } .se-n small { color: var(--ink-3); font-weight: 700; font-size: 12px; }
+.se-f { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .se-f small { display: block; font-size: 11px; color: var(--ink-3); font-weight: 700; margin-bottom: 2px; }
+.se-f b { font-size: 17px; font-variant-numeric: tabular-nums; } .se-f em { display: block; font-style: normal; font-size: 12px; font-weight: 700; color: var(--accent); }
+.link-row { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; } .link-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; }
