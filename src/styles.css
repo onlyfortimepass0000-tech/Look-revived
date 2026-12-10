@@ -805,3 +805,32 @@ html[data-season="xmas"] .svc-ic::after, html[data-season="xmas"] .av::after { c
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 28'%3E%3Cpath d='M4 22C6 11 14 4 26 5c-2.6 2.6-3.6 5.6-3.6 8.4 0 3 .9 5.8 2 8.6z' fill='%23B72539'/%3E%3Crect x='2' y='20' width='25' height='6' rx='3' fill='%23FFFDF8' stroke='%23D8C7A8' stroke-width='.9'/%3E%3Ccircle cx='26' cy='5.5' r='3.2' fill='%23FFFDF8' stroke='%23D8C7A8' stroke-width='.9'/%3E%3C/svg%3E") center / contain no-repeat; }
 
 @media (max-width: 480px) { body.m-owner .app-hdr .bn { display: none; } body.m-owner .hdr-r { gap: 6px; } }
+
+/* =====================================================================
+   STUDIO FINISH — one last pass over every page (customer, wallet, bookings, owner, team)
+   ===================================================================== */
+::selection { background: color-mix(in srgb, var(--gold) 35%, transparent); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 10px; }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+/* KPI cards: labels stay on one line, numbers line up across the row, decoration stays out of the way */
+.kpi { display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 4px; min-height: 108px; }
+.kpi small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .01em; }
+.kpi > * { position: relative; z-index: 1; }
+.kpi::after { width: 56px; height: 56px; right: -20px; bottom: -20px; background: color-mix(in srgb, var(--brand) 5%, transparent); z-index: 0; }
+.cx-kpis .kpi { min-height: 0; }
+/* one consistent card family */
+.t-row, .t-earn, .t-bk, .sch, .cx, .bk { border-radius: 18px; }
+.t-row, .t-earn, .t-bk { box-shadow: var(--shadow); }
+.t-row { transition: transform .12s ease, border-color .15s ease; } .t-row:hover { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+/* festive finish: gold-tinted hairlines on cards, a warm sheen on the header, quiet gold section labels */
+html[data-season="xmas"] .card, html[data-season="xmas"] .kpi, html[data-season="xmas"] .t-row, html[data-season="xmas"] .t-earn, html[data-season="xmas"] .t-bk,
+html[data-season="xmas"] .sch, html[data-season="xmas"] .cx, html[data-season="xmas"] .bk, html[data-season="xmas"] .bundle { border-color: color-mix(in srgb, var(--gold) 30%, var(--line)); }
+html[data-season="xmas"] .app-hdr { border-bottom-color: color-mix(in srgb, var(--gold) 45%, transparent) !important; box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 8px 24px -18px color-mix(in srgb, var(--gold) 60%, transparent); }
+html[data-season="xmas"] .sec-h, html[data-season="xmas"] .card-h h2 { letter-spacing: -.005em; }
+html[data-season="xmas"] .eyebrow, html[data-season="xmas"] .o-date { color: var(--accent); }
+html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, #E9C896 70%, transparent), 0 4px 12px -4px rgba(0,0,0,.35); }
+/* nicer empty states + sample banner */
+.empty { border-radius: 22px; }
+.sample-bar { border-radius: 18px; }
+/* desktop: a touch more air and a calmer width for the owner dashboard */
+@media (min-width: 900px) { .kpi { min-height: 116px; } .t-row { padding: 16px 20px; } .t-list { max-width: 560px; } }

@@ -818,6 +818,35 @@ html[data-season="xmas"] .svc-ic::after, html[data-season="xmas"] .av::after { c
 
 @media (max-width: 480px) { body.m-owner .app-hdr .bn { display: none; } body.m-owner .hdr-r { gap: 6px; } }
 
+/* =====================================================================
+   STUDIO FINISH — one last pass over every page (customer, wallet, bookings, owner, team)
+   ===================================================================== */
+::selection { background: color-mix(in srgb, var(--gold) 35%, transparent); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 10px; }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+/* KPI cards: labels stay on one line, numbers line up across the row, decoration stays out of the way */
+.kpi { display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 4px; min-height: 108px; }
+.kpi small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .01em; }
+.kpi > * { position: relative; z-index: 1; }
+.kpi::after { width: 56px; height: 56px; right: -20px; bottom: -20px; background: color-mix(in srgb, var(--brand) 5%, transparent); z-index: 0; }
+.cx-kpis .kpi { min-height: 0; }
+/* one consistent card family */
+.t-row, .t-earn, .t-bk, .sch, .cx, .bk { border-radius: 18px; }
+.t-row, .t-earn, .t-bk { box-shadow: var(--shadow); }
+.t-row { transition: transform .12s ease, border-color .15s ease; } .t-row:hover { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+/* festive finish: gold-tinted hairlines on cards, a warm sheen on the header, quiet gold section labels */
+html[data-season="xmas"] .card, html[data-season="xmas"] .kpi, html[data-season="xmas"] .t-row, html[data-season="xmas"] .t-earn, html[data-season="xmas"] .t-bk,
+html[data-season="xmas"] .sch, html[data-season="xmas"] .cx, html[data-season="xmas"] .bk, html[data-season="xmas"] .bundle { border-color: color-mix(in srgb, var(--gold) 30%, var(--line)); }
+html[data-season="xmas"] .app-hdr { border-bottom-color: color-mix(in srgb, var(--gold) 45%, transparent) !important; box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 8px 24px -18px color-mix(in srgb, var(--gold) 60%, transparent); }
+html[data-season="xmas"] .sec-h, html[data-season="xmas"] .card-h h2 { letter-spacing: -.005em; }
+html[data-season="xmas"] .eyebrow, html[data-season="xmas"] .o-date { color: var(--accent); }
+html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, #E9C896 70%, transparent), 0 4px 12px -4px rgba(0,0,0,.35); }
+/* nicer empty states + sample banner */
+.empty { border-radius: 22px; }
+.sample-bar { border-radius: 18px; }
+/* desktop: a touch more air and a calmer width for the owner dashboard */
+@media (min-width: 900px) { .kpi { min-height: 116px; } .t-row { padding: 16px 20px; } .t-list { max-width: 560px; } }
+
 </style>
 </head>
 <body>
@@ -1681,7 +1710,7 @@ function todayHTML() {
   const sch = today.filter(b => ['confirmed', 'done', 'noshow'].includes(b.status)).sort(oSortT);
   const collected = today.filter(b => b.status === 'done').reduce((a, b) => a + b.collected, 0);
   const expected = today.filter(b => b.status === 'confirmed').reduce((a, b) => a + b.total, 0);
-  return strip + '<div class="kpis">' + kpi('New requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue today', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
+  return strip + '<div class="kpis">' + kpi('Requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
     '<div class="o-cols"><section><h2 class="sec-h">New requests' + (reqs.length ? ' <em class="pill hot">' + reqs.length + '</em>' : '') + '</h2>' +
     (reqs.length ? reqs.map(reqCard).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('bell', 24) + '</div><b>No new requests</b><p>' + (O.sample ? '' : 'When a customer books, it pops up here instantly with a sound.') + '</p></div>') + '</section>' +
     '<section><div class="cal-h"><h2 class="sec-h">Today’s schedule' + (sch.length ? ' <em class="pill">' + sch.length + '</em>' : '') + '</h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
