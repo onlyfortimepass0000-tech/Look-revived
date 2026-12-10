@@ -3,7 +3,7 @@
    No payment code: the salon collects payment in person; the app only records it.
    ===================================================================== */
 import { getDb } from './_db.js';
-import { DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList } from './_shared.js';
+import { DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList, SHEET_FIELDS, sheetAutoMap, sheetDetect } from './_shared.js';
 
 const IST_MIN = 330;                       // salon runs on Indian Standard Time
 const OPEN_STATES = ['new', 'confirmed'];
@@ -262,12 +262,13 @@ async function setStatus(db, cfg, body) {
     if (status === 'done' && due) await up('dues', 'd:' + row.id, due, cleanText(body.note, 80) || 'Pay next visit'); else await db.q('DELETE FROM dues WHERE id = $1', ['d:' + row.id]);
   }
   const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [row.id]);
-  if (status !== row.status || staff !== row.staff || attended !== num(row.attended)) {
+  const recollect = status === 'done' && row.status === 'done';
+  if (status !== row.status || staff !== row.staff || attended !== num(row.attended) || recollect) {
     const f = String(row.name || '').split(' ')[0], sn = (cfg.staff.find(x => x.id === staff) || {}).name;
-    const label = status !== row.status ? ({ confirmed: 'Confirmed ' + f, declined: 'Declined ' + f, done: 'Done · ' + inrS(collected) + ' — ' + f, noshow: 'No-show — ' + f, cancelled: 'Cancelled ' + f, new: 'Moved ' + f + ' back to requests' }[status] || 'Changed ' + f) : attended !== num(row.attended) ? (attended ? 'Marked ' + f + ' attended' : 'Marked ' + f + ' not attended') : 'Gave ' + f + ' to ' + (sn || 'nobody');
+    const label = recollect && status === row.status ? 'Changed payment · ' + inrS(collected) + ' — ' + f : status !== row.status ? ({ confirmed: 'Confirmed ' + f, declined: 'Declined ' + f, done: 'Done · ' + inrS(collected) + ' — ' + f, noshow: 'No-show — ' + f, cancelled: 'Cancelled ' + f, new: 'Moved ' + f + ' back to requests' }[status] || 'Changed ' + f) : attended !== num(row.attended) ? (attended ? 'Marked ' + f + ' attended' : 'Marked ' + f + ' not attended') : 'Gave ' + f + ' to ' + (sn || 'nobody');
     await logUndo(db, 'booking', label, row.id, stampMs, undoData);
   }
-  await sheetPush(db, cfg, [rowOut(out[0])]);
+  await sheetPush(db, cfg, [rowOut(out[0])], { wasDone: row.status === 'done' });
   return json({ ok: true, booking: rowOut(out[0]) });
 }
 
@@ -296,6 +297,8 @@ async function undoRun(db, cfg, body) {
     if (num(r.updated) !== num(u.stamp)) return fail('This booking was changed after that action. Undo the later change first.', 409);
     const s = d.snap, ts = Date.now();
     await db.q('UPDATE bookings SET status=$1, staff=$2, collected=$3, method=$4, earned=$5, disp=$6, paid=$7, coinpay=$8, due=$9, attended=$10, updated=$11 WHERE id=$12', [s.status, s.staff, s.collected, s.method, s.earned, s.disp, s.paid, s.coinpay, s.due, s.attended, ts, u.ref]);
+    /* the booking is now back in the state the previous action left it in — so that earlier action can be undone next (undo several steps in a row) */
+    await db.q("UPDATE undo_log SET stamp = $1 WHERE id = (SELECT id FROM undo_log WHERE ref = $2 AND kind = 'booking' AND undone = 0 AND id <> $3 AND created < $4 ORDER BY created DESC LIMIT 1)", [ts, u.ref, u.id, num(u.created)]);
     if (d.led) {
       for (const [tbl, key] of [['coin_adj', 'c'], ['dues', 'd']]) {
         await db.q('DELETE FROM ' + tbl + ' WHERE id = $1', [key + ':' + u.ref]);
@@ -303,7 +306,7 @@ async function undoRun(db, cfg, body) {
       }
       if (d.passCap) { if (d.pass) await db.q('INSERT INTO passes (phone, valid_to) VALUES ($1,$2) ON CONFLICT (phone) DO UPDATE SET valid_to = EXCLUDED.valid_to', [d.pass.phone, d.pass.valid_to]); else await db.q('DELETE FROM passes WHERE phone = $1', [r.phone]); }
     }
-    const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]); booking = rowOut(out[0]); await sheetPush(db, cfg, [booking]);
+    const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]); booking = rowOut(out[0]); await sheetPush(db, cfg, [booking], { wasDone: r.status === 'done' });
   } else if (u.kind === 'bookdel') {
     const r = (await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]))[0];
     if (r && num(r.updated) !== num(u.stamp)) return fail('This booking was changed after it was added. Undo the later change first.', 409);
@@ -361,7 +364,12 @@ async function saveConfig(db, cfg, body) {
     const ok = new Set(next.services.map(s => s.id));
     next.bundles = uniq(body.bundles.slice(0, 12), (b, i) => ({ id: cleanText(b.id, 24) || ('b' + Date.now().toString(36) + i), name: cleanText(b.name, 32) || 'Bundle', items: (Array.isArray(b.items) ? b.items : []).filter(id => ok.has(id)).slice(0, 8), price: Math.min(200000, Math.max(0, Math.round(+b.price) || 0)), on: b.on !== false })).filter(b => b.items.length > 1);
   }
-  if (body.sheet) { const u = String(body.sheet.url || '').trim(); next.sheet = { on: !!body.sheet.on && SHEET_OK.test(u), url: SHEET_OK.test(u) ? u : '' }; if (u && !SHEET_OK.test(u)) return fail('That does not look like a Google Apps Script web-app link (it starts with https://script.google.com/macros/s/…).'); }
+  if (body.sheet) {
+    const b = body.sheet, u = String(b.url || '').trim(); if (u && !sheetOk(u)) return fail('That does not look like a Google Apps Script web-app link (it starts with https://script.google.com/macros/s/…).');
+    const cols = (Array.isArray(b.cols) ? b.cols : []).slice(0, 60).map(c => cleanText(c, 60)), okF = new Set(SHEET_FIELDS.map(f => f[0])), used = new Set();
+    const map = cols.map((_, i) => { const f = String((Array.isArray(b.map) ? b.map : [])[i] || ''); if (!okF.has(f) || used.has(f)) return ''; used.add(f); return f; });
+    next.sheet = { on: !!b.on && sheetOk(u), url: sheetOk(u) ? u : '', tab: cleanText(b.tab, 80), cols, map, datefmt: ['iso', 'dmy', 'dmy-', 'dMy'].includes(b.datefmt) ? b.datefmt : 'iso', timefmt: b.timefmt === '24' ? '24' : '12' };
+  }
   next.v = Date.now();
   /* a removed stylist's upcoming bookings become unassigned so the owner can hand them to someone else */
   const keepIds = new Set(next.staff.map(s => s.id)), goneIds = (cfg.staff || []).map(s => s.id).filter(id => !keepIds.has(id));
@@ -388,22 +396,64 @@ async function fetchCsv(body) {
 
 /* ---------- Google Sheet mirror (Apps Script web app; the owner pastes its URL in Settings) ---------- */
 const SHEET_OK = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+const sheetOk = u => SHEET_OK.test(u) || (typeof process !== 'undefined' && !!process.env.LR_SHEET_TEST && String(u).startsWith(process.env.LR_SHEET_TEST));   // the env override exists only for local tests
 const hhmm = m => { const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return (h % 12 || 12) + ':' + mm + ' ' + (h < 12 ? 'AM' : 'PM'); };
+const SHEET_LEGACY_HEAD = ['Booking ID', 'Date', 'Time', 'Customer', 'Phone', 'Services', 'Stylist', 'Status', 'Total', 'Collected', 'Disposables', 'Net', 'Paid by', 'Coins earned', 'Created'];
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const sheetMapped = sh => !!sh && Array.isArray(sh.map) && sh.map.some(Boolean);
+/* One value for one mapped field — written the way the owner's sheet already writes dates and times. */
+function sheetCell(f, cfg, b) {
+  const sh = cfg.sheet || {}, st = cfg.staff.find(s => s.id === b.staff), p = String(b.date || '').split('-'), cv = Math.max(1, num(cfg.rewards.coinValue) || 1), col = b.collected || 0;
+  switch (f) {
+    case 'id': return b.id;
+    case 'date': return sh.datefmt === 'dmy' ? p[2] + '/' + p[1] + '/' + p[0] : sh.datefmt === 'dmy-' ? p[2] + '-' + p[1] + '-' + p[0] : sh.datefmt === 'dMy' ? (+p[2]) + ' ' + MON3[+p[1] - 1] + ' ' + p[0] : b.date;
+    case 'time': return sh.timefmt === '24' ? String(Math.floor(b.start / 60)).padStart(2, '0') + ':' + String(b.start % 60).padStart(2, '0') : hhmm(b.start);
+    case 'name': return b.name; case 'phone': return b.phone;
+    case 'services': return (b.items || []).map(i => i.name).join(' + ');
+    case 'stylist': return st ? st.name : '';
+    case 'total': return b.total; case 'collected': return col;
+    case 'paid': return b.paid == null ? Math.max(0, col - (b.coinpay || 0) * cv) : b.paid;
+    case 'due': return b.due || 0; case 'method': return b.method || ''; case 'coins': return b.coinpay || 0; case 'earned': return b.earned || 0;
+    case 'disp': return b.disp || 0; case 'net': return col - (b.disp || 0); case 'status': return b.status;
+  } return '';
+}
 function sheetRow(cfg, b) {
+  if (sheetMapped(cfg.sheet)) return cfg.sheet.map.map(f => f ? sheetCell(f, cfg, b) : null);   // null = leave that column alone
   const st = cfg.staff.find(s => s.id === b.staff);
   return [b.id, b.date, hhmm(b.start), b.name, b.phone, (b.items || []).map(i => i.name).join(' + '), st ? st.name : '', b.status, b.total, b.collected || 0, b.disp || 0, (b.collected || 0) - (b.disp || 0), b.method || '', b.earned || 0, new Date(b.created).toISOString()];
 }
-async function sheetPush(db, cfg, bookings) {
-  if (!cfg.sheet || !cfg.sheet.on || !SHEET_OK.test(cfg.sheet.url || '') || !bookings.length) return { skipped: true };
-  const out = { at: Date.now(), ok: false, n: bookings.length };
+/* Once the sheet is mapped, a visit is written only when it is marked Done (paid), as one row in the owner's own columns; undoing the Done removes that row again. */
+async function sheetPush(db, cfg, bookings, opts) {
+  const sh = cfg.sheet;
+  if (!sh || !sh.on || !sheetOk(sh.url || '') || !bookings.length) return { skipped: true };
+  const mapped = sheetMapped(sh);
+  let list = bookings, remove = [];
+  if (mapped) { list = bookings.filter(b => b.status === 'done'); if (opts && opts.wasDone) remove = bookings.filter(b => b.status !== 'done').map(b => b.id); if (!list.length && !remove.length) return { skipped: true }; }
+  const out = { at: Date.now(), ok: false, n: list.length };
   try {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
-    const res = await fetch(cfg.sheet.url, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ rows: bookings.map(b => sheetRow(cfg, b)) }), signal: ctl.signal, redirect: 'follow' });
-    clearTimeout(t); const txt = (await res.text()).slice(0, 80);
-    out.ok = res.ok && /ok/i.test(txt); if (!out.ok) out.err = res.ok ? 'The sheet script answered, but not “ok”. Re-check the script and redeploy it as a new version.' : 'The sheet script returned an error (' + res.status + ').';
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+    const payload = mapped ? { v: 2, tab: sh.tab || '', key: sh.map.indexOf('id'), rows: list.map(b => sheetRow(cfg, b)), remove } : { rows: list.map(b => sheetRow(cfg, b)), head: SHEET_LEGACY_HEAD, key: 0 };
+    const res = await fetch(sh.url, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), signal: ctl.signal, redirect: 'follow' });
+    clearTimeout(t); const txt = (await res.text()).slice(0, 120);
+    out.ok = res.ok && /^ok/i.test(txt.trim()); if (!out.ok) out.err = res.ok ? (/tab/i.test(txt) ? txt : 'The sheet script answered, but not “ok”. Re-copy the latest script, then Deploy → Manage deployments → Edit → New version.') : 'The sheet script returned an error (' + res.status + ').';
   } catch (e) { out.err = 'Could not reach the sheet script.'; }
   try { await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['sheet_status', JSON.stringify(out)]); } catch (e) { /* ignore */ }
   return out;
+}
+/* Read the owner's sheet: its tabs, its header row and a few sample rows — the first step of mapping. Read-only. */
+async function sheetRead(url, tab) {
+  if (!sheetOk(url)) return { error: 'That does not look like a Google Apps Script web-app link (it starts with https://script.google.com/macros/s/…).' };
+  let d;
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+    const res = await fetch(url + '?tab=' + encodeURIComponent(tab || ''), { signal: ctl.signal, redirect: 'follow' }); clearTimeout(t);
+    const txt = await res.text(); try { d = JSON.parse(txt); } catch (e) { d = null; }
+  } catch (e) { return { error: 'Could not reach the sheet script just now. Try again in a moment.' }; }
+  if (!d || !Array.isArray(d.head)) return { error: 'The sheet script did not send its columns. Copy the latest script (it now reads your column names), then Deploy → Manage deployments → Edit → New version, and press “Read my sheet” again.' };
+  if (d.error) return { error: String(d.error).slice(0, 160) };
+  const head = d.head.map(h => cleanText(h, 60)); if (!head.some(Boolean)) return { error: 'Row 1 of that tab is empty. Type your column names in row 1 first (for example Date, Customer, Service, Amount), then try again.' };
+  const map = sheetAutoMap(head), di = map.indexOf('date'), ti = map.indexOf('time'), sample = (Array.isArray(d.sample) ? d.sample : []).slice(0, 3).map(r => (Array.isArray(r) ? r : []).map(c => cleanText(c, 40)));
+  return { tab: cleanText(d.tab, 80), tabs: (Array.isArray(d.tabs) ? d.tabs : []).slice(0, 30).map(x => cleanText(x, 80)), head, rows: num(d.rows), sample, map, datefmt: di >= 0 && sample[0] ? sheetDetect(sample[0][di], 'date') : 'iso', timefmt: ti >= 0 && sample[0] ? sheetDetect(sample[0][ti], 'time') : '12' };
 }
 
 /* PIN guard: after 10 wrong tries from one network address a PIN area locks for 15 minutes (stops PIN guessing). Returns a Response to send, or null when the PIN is right. */
@@ -528,11 +578,12 @@ async function handle(request) {
       if (res.status === 200 && prevRow) { try { const d = await res.clone().json(); await logUndo(db, 'config', 'Saved settings / menu', 'config', d.config.v, { prev: prevRow.v }); } catch (e) { console.error('cfg-undo', e && e.message); } }
       return res;
     }
+    if (path === '/api/owner/sheet-read' && method === 'POST') { const r = await sheetRead(String(body.url || '').trim(), String(body.tab || '')); return r.error ? fail(r.error, 422) : json(r); }
     if (path === '/api/owner/sheet' && method === 'POST') {
-      if (!cfg.sheet.on || !SHEET_OK.test(cfg.sheet.url || '')) return fail('Turn on the sheet sync and save your link first.');
-      let list;
-      if (body.mode === 'all') list = (await db.q('SELECT ' + BK + ' FROM bookings ORDER BY day, start_min LIMIT 5000')).map(rowOut);
-      else list = [{ id: 'LR-TEST00', name: 'Test row (safe to delete)', phone: '9999999999', items: [{ name: 'Connection test' }], staff: null, status: 'new', date: istNow().date, start: 600, total: 0, collected: 0, disp: 0, created: Date.now() }];
+      if (!cfg.sheet.on || !sheetOk(cfg.sheet.url || '')) return fail('Turn on the sheet sync and save your link first.');
+      const mapped = sheetMapped(cfg.sheet); let list;
+      if (body.mode === 'all') { list = (await db.q('SELECT ' + BK + ' FROM bookings ' + (mapped ? "WHERE status = 'done' " : '') + 'ORDER BY day, start_min LIMIT 5000')).map(rowOut); if (!list.length) return json({ ok: true, n: 0 }); }
+      else list = [{ id: 'LR-TEST00', name: 'Test row (safe to delete)', phone: '9999999999', items: [{ name: 'Connection test' }], staff: null, status: mapped ? 'done' : 'new', date: istNow().date, start: 600, total: 0, collected: 0, disp: 0, created: Date.now() }];
       const r = await sheetPush(db, cfg, list); return json({ ok: r.ok, n: list.length, error: r.err });
     }
     if (path === '/api/owner/pin-reset' && method === 'POST') {

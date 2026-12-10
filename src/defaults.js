@@ -178,4 +178,19 @@ DEFAULTS.bundles = [
 ];
 
 /* Google Sheet sync (optional): the owner pastes an Apps Script web-app URL in Settings; every booking is mirrored to the sheet. */
-DEFAULTS.sheet = { on: false, url: '' };
+DEFAULTS.sheet = { on: false, url: '', tab: '', cols: [], map: [], datefmt: 'iso', timefmt: '12' };
+/* Mapping: the owner's own sheet decides the columns. Each column header is matched to one of these fields (auto-guessed, then confirmable). */
+const SHEET_FIELDS = [['id', 'Booking ID'], ['date', 'Date'], ['time', 'Time'], ['name', 'Customer name'], ['phone', 'Phone'], ['services', 'Services'], ['stylist', 'Stylist'], ['total', 'Bill total'], ['collected', 'Amount billed (final)'], ['paid', 'Paid now'], ['due', 'Balance due'], ['method', 'Paid by'], ['coins', 'Coins used'], ['earned', 'Coins earned'], ['disp', 'Supplies cost'], ['net', 'Net after supplies'], ['status', 'Status']];
+const SHEET_GUESS = [['id', /\b(id|ref|booking no|invoice|bill no|receipt)\b/], ['date', /date|day/], ['time', /time|slot/], ['phone', /phone|mobile|contact|whats|number/], ['name', /name|customer|client/], ['services', /service|treatment|work|item|particular/], ['stylist', /stylist|staff|artist|employee|attended|done by|by$/],
+  ['due', /due|balance|pending|owe|remaining/], ['paid', /paid|received|cash|payment received/], ['method', /method|mode|paid by|payment/], ['disp', /dispos|suppl|consum|material/], ['net', /\bnet\b|profit/], ['coins', /coins? (used|redeem)|redeem/], ['earned', /earn|points|reward/], ['collected', /collect|final|billed/], ['total', /total|bill|amount|price|charge|fee/], ['status', /status/]];
+function sheetAutoMap(head) {
+  const taken = new Set(), map = head.map(() => '');
+  SHEET_GUESS.forEach(g => { const i = head.findIndex((h, k) => !map[k] && g[1].test(String(h || '').toLowerCase().trim())); if (i >= 0 && !taken.has(g[0])) { map[i] = g[0]; taken.add(g[0]); } });
+  return map;
+}
+/* Look at an existing date / time cell so new rows are written the same way the owner already writes them. */
+function sheetDetect(sample, kind) {
+  const v = String(sample || '').trim();
+  if (kind === 'time') return /am|pm/i.test(v) ? '12' : /^\d{1,2}:\d{2}/.test(v) ? '24' : '12';
+  if (/^\d{4}-\d{2}-\d{2}/.test(v)) return 'iso'; if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(v)) return 'dmy'; if (/^\d{1,2}-\d{1,2}-\d{4}/.test(v)) return 'dmy-'; if (/^\d{1,2} [A-Za-z]{3}/.test(v)) return 'dMy'; return 'iso';
+}

@@ -865,6 +865,11 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .se-f b { font-size: 17px; font-variant-numeric: tabular-nums; } .se-f em { display: block; font-style: normal; font-size: 12px; font-weight: 700; color: var(--accent); }
 .link-row { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; } .link-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; }
 
+/* ---- sheet column mapping ---- */
+.gs-map { margin-top: 10px; } .gs-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.gs-h b { display: block; font-size: 14px; } .gs-h small { display: block; color: var(--ink-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-col select { min-width: 0; width: 100%; } .gs-map .fine.bad { color: var(--bad); }
+
 </style>
 </head>
 <body>
@@ -1052,7 +1057,22 @@ DEFAULTS.bundles = [
 ];
 
 /* Google Sheet sync (optional): the owner pastes an Apps Script web-app URL in Settings; every booking is mirrored to the sheet. */
-DEFAULTS.sheet = { on: false, url: '' };
+DEFAULTS.sheet = { on: false, url: '', tab: '', cols: [], map: [], datefmt: 'iso', timefmt: '12' };
+/* Mapping: the owner's own sheet decides the columns. Each column header is matched to one of these fields (auto-guessed, then confirmable). */
+const SHEET_FIELDS = [['id', 'Booking ID'], ['date', 'Date'], ['time', 'Time'], ['name', 'Customer name'], ['phone', 'Phone'], ['services', 'Services'], ['stylist', 'Stylist'], ['total', 'Bill total'], ['collected', 'Amount billed (final)'], ['paid', 'Paid now'], ['due', 'Balance due'], ['method', 'Paid by'], ['coins', 'Coins used'], ['earned', 'Coins earned'], ['disp', 'Supplies cost'], ['net', 'Net after supplies'], ['status', 'Status']];
+const SHEET_GUESS = [['id', /\b(id|ref|booking no|invoice|bill no|receipt)\b/], ['date', /date|day/], ['time', /time|slot/], ['phone', /phone|mobile|contact|whats|number/], ['name', /name|customer|client/], ['services', /service|treatment|work|item|particular/], ['stylist', /stylist|staff|artist|employee|attended|done by|by$/],
+  ['due', /due|balance|pending|owe|remaining/], ['paid', /paid|received|cash|payment received/], ['method', /method|mode|paid by|payment/], ['disp', /dispos|suppl|consum|material/], ['net', /\bnet\b|profit/], ['coins', /coins? (used|redeem)|redeem/], ['earned', /earn|points|reward/], ['collected', /collect|final|billed/], ['total', /total|bill|amount|price|charge|fee/], ['status', /status/]];
+function sheetAutoMap(head) {
+  const taken = new Set(), map = head.map(() => '');
+  SHEET_GUESS.forEach(g => { const i = head.findIndex((h, k) => !map[k] && g[1].test(String(h || '').toLowerCase().trim())); if (i >= 0 && !taken.has(g[0])) { map[i] = g[0]; taken.add(g[0]); } });
+  return map;
+}
+/* Look at an existing date / time cell so new rows are written the same way the owner already writes them. */
+function sheetDetect(sample, kind) {
+  const v = String(sample || '').trim();
+  if (kind === 'time') return /am|pm/i.test(v) ? '12' : /^\d{1,2}:\d{2}/.test(v) ? '24' : '12';
+  if (/^\d{4}-\d{2}-\d{2}/.test(v)) return 'iso'; if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(v)) return 'dmy'; if (/^\d{1,2}-\d{1,2}-\d{4}/.test(v)) return 'dmy-'; if (/^\d{1,2} [A-Za-z]{3}/.test(v)) return 'dMy'; return 'iso';
+}
 
 /* =====================================================================
    PRICING · one function shared by the app (live preview) and the server
@@ -1566,7 +1586,7 @@ function renderWallet() {
 const O = {
   tab: 'today', authed: false, pin: S.pin, checking: false, loginErr: '',
   live: new Map(), cfg: null, since: 0, cfgv: -1, seen: new Set(), firstLoad: true,
-  sample: false, sdata: null, undo: [], undoAt: 0, undoOpen: false,
+  sample: false, sdata: null, undo: [], undoAt: 0, undoOpen: false, gsInfo: null,
   cx: { q: '', seg: 'all', sort: 'recent', open: '', tab: 'visits', cn: '', cnote: '', bn: '', bnote: '' }, wal: {}, walOk: false, walAt: 0, led: null, more: 'insights', setOpen: {}, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
 };
 const isOwn = () => UI.view === 'owner';
@@ -1851,13 +1871,21 @@ function settingsHTML() {
     '<label class="fld"><span>Team PIN (4 digits) <em>leave empty to switch the Team page off</em></span><input inputmode="numeric" maxlength="4" data-set="salon.teamPin" value="' + esc(d.salon.teamPin || '') + '" placeholder="e.g. 5678"></label>';
   const themeLabel = v => v === 'on' ? 'Christmas · always on' : v === 'off' ? 'Off' : 'Christmas · Dec 1 – Jan 1';
   const theme = '<label class="fld"><span>Christmas theme <em>(red &amp; green, snow, little Santa hats)</em></span><select data-set="salon.theme">' + [['auto', 'Christmas · Dec 1 – Jan 1'], ['on', 'Christmas · always on'], ['off', 'Off']].map(x => '<option value="' + x[0] + '"' + ((d.salon.theme || 'auto') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label><p class="fine left">Auto switches itself on in December and off after New Year’s Day. Customers see it too.</p>';
-  const sh = d.sheet || {};
+  const sh = d.sheet || {}, gi = O.gsInfo || {}, hasMap = (sh.cols || []).length > 0;
+  const fOpts = cur => '<option value="">— leave blank —</option>' + SHEET_FIELDS.map(f => '<option value="' + f[0] + '"' + (cur === f[0] ? ' selected' : '') + '>' + esc(f[1]) + '</option>').join('');
+  const fmtSel = (key, list, cur) => '<select data-set="sheet.' + key + '">' + list.map(x => '<option value="' + x[0] + '"' + (cur === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select>';
+  const mapUI = hasMap ? '<div class="gs-map"><p class="fine left"><b>Your sheet’s columns</b> — choose what goes in each one. Columns left blank are never touched.</p>' +
+    (gi.tabs && gi.tabs.length > 1 ? '<label class="fld"><span>Sheet tab</span><select data-act="o-gs-tab">' + gi.tabs.map(x => '<option' + (x === (sh.tab || gi.tab) ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' : (sh.tab ? '<p class="fine left">Tab: <b>' + esc(sh.tab) + '</b></p>' : '')) +
+    sh.cols.map((c, i) => '<div class="gs-col"><div class="gs-h"><b>' + esc(c || '(no title)') + '</b><small>' + esc(((gi.sample || [])[0] || [])[i] || '') + '</small></div><select data-set="sheet.map.' + i + '" aria-label="What goes in column ' + esc(c) + '">' + fOpts((sh.map || [])[i] || '') + '</select></div>').join('') +
+    '<div class="two"><label class="fld"><span>Dates look like</span>' + fmtSel('datefmt', [['iso', '2026-12-11'], ['dmy', '11/12/2026'], ['dmy-', '11-12-2026'], ['dMy', '11 Dec 2026']], sh.datefmt) + '</label><label class="fld"><span>Times look like</span>' + fmtSel('timefmt', [['12', '2:30 PM'], ['24', '14:30']], sh.timefmt) + '</label></div>' +
+    ((sh.map || []).includes('id') ? '' : '<p class="fine left">Tip: if one column holds a booking ID, match it — then a visit that is edited later updates its own row instead of adding a second one.</p>') +
+    ((sh.map || []).some(Boolean) ? '<p class="fine left">When you mark a visit <b>Done</b> (paid), one row is added in these columns. Undoing the Done removes that row.</p>' : '<p class="fine left bad">Match at least one column, otherwise nothing is written.</p>') + '</div>' : '';
   const sheet = '<label class="sw sw-row"><input type="checkbox" data-set="sheet.on" data-bool="1"' + (sh.on ? ' checked' : '') + '><i></i><span>' + (sh.on ? 'On' : 'Off') + '</span></label>' +
-    '<p class="fine left">Every booking and payment is copied into your own Google Sheet, live. Paste the link from the one-time setup below.</p>' +
+    '<p class="fine left">Connect your own Google Sheet. The app reads your column names (row 1), you confirm what goes where, and every visit you mark Done is then added as one row in your sheet’s own format. Nothing else in your sheet is touched.</p>' +
     '<label class="fld"><span>Sheet link (Apps Script web app)</span><input data-set="sheet.url" value="' + esc(sh.url || '') + '" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" spellcheck="false"></label>' +
-    '<div class="gs-act"><button class="btn btn-ghost btn-sm" data-act="o-gs-test">Send a test row</button><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all bookings now</button></div>' +
-    '<p class="gs-msg' + (O.gsMsg && !O.gsMsg.ok ? ' bad' : '') + '" id="gs-msg">' + (O.gsMsg ? esc(O.gsMsg.t) : (O.dirty ? 'Save changes first, then test.' : '')) + '</p>' +
-    '<details id="gs-help"' + (O.gsHelp ? ' open' : '') + '><summary>One-time setup (2 minutes)</summary><ol class="how gs-how"><li><b>Open your Google Sheet</b><span>Extensions → Apps Script. Delete everything in the editor.</span></li><li><b>Paste this script</b><span><button class="btn btn-ghost btn-xs" data-act="o-gs-copy">Copy script</button></span></li><li><b>Deploy</b><span>Deploy → New deployment → type “Web app” → Execute as <i>Me</i> → Who has access <i>Anyone</i> → Deploy. Allow access when asked.</span></li><li><b>Paste the “Web app” link above</b><span>Turn the switch on, tap Save, then “Send a test row”.</span></li></ol><pre class="gs-code" id="gs-code">' + esc(GS_SCRIPT) + '</pre></details>';
+    '<div class="gs-act"><button class="btn btn-primary btn-sm" data-act="o-gs-read">Read my sheet</button><button class="btn btn-ghost btn-sm" data-act="o-gs-test">Send a test row</button><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all paid visits now</button></div>' +
+    '<p class="gs-msg' + (O.gsMsg && !O.gsMsg.ok ? ' bad' : '') + '" id="gs-msg">' + (O.gsMsg ? esc(O.gsMsg.t) : (O.dirty ? 'Save changes first, then test.' : '')) + '</p>' + mapUI +
+    '<details id="gs-help"' + (O.gsHelp ? ' open' : '') + '><summary>One-time setup (2 minutes) — also use this to update an older script</summary><ol class="how gs-how"><li><b>Open your Google Sheet</b><span>Extensions → Apps Script. Delete everything in the editor.</span></li><li><b>Paste this script</b><span><button class="btn btn-ghost btn-xs" data-act="o-gs-copy">Copy script</button></span></li><li><b>Deploy</b><span>Deploy → New deployment → type “Web app” → Execute as <i>Me</i> → Who has access <i>Anyone</i> → Deploy. Allow access when asked.</span></li><li><b>Paste the “Web app” link above</b><span>Tap “Read my sheet”, check the column matches, tap Save, then “Send a test row”. Already set up before? Deploy → Manage deployments → pencil → Version: New version → Deploy, then Read my sheet again.</span></li></ol><pre class="gs-code" id="gs-code">' + esc(GS_SCRIPT) + '</pre></details>';
   const danger = '<div class="center pad"><button class="btn btn-ghost btn-sm" data-act="o-csv">' + ic('download', 16) + ' Download all bookings (backup CSV)</button></div>' +
     '<p class="muted">Clears every booking, customer record, coin and pass from the live app. A safety copy stays in the database, but it can’t be restored from here. You’ll be asked twice before anything happens.</p><button class="btn btn-ghost btn-sm danger" data-act="o-wipe">' + ic('x', 14) + ' Clear all data…</button>';
   return '<div class="set-list">' +
@@ -1875,19 +1903,41 @@ function moreHTML() {
   const seg = '<div class="more-seg" role="tablist">' + [['insights', 'Insights'], ['settings', 'Settings']].map(x => '<button class="' + (O.more === x[0] ? 'on' : '') + '" data-act="o-more" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
   return seg + (O.more === 'settings' ? settingsHTML() : insightsHTML());
 }
-const GS_SCRIPT = `function doPost(e) {
-  var d = JSON.parse(e.postData.contents);
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  var head = ['Booking ID','Date','Time','Customer','Phone','Services','Stylist','Status','Total','Collected','Disposables','Net','Paid by','Coins earned','Created'];
-  if (sh.getLastRow() === 0) { sh.appendRow(head); sh.setFrozenRows(1); }
-  var ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return r[0]; }) : [];
+const GS_SCRIPT = `function pick_(d) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), name = d && d.tab ? String(d.tab) : '';
+  return (name && ss.getSheetByName(name)) || ss.getSheets()[0];
+}
+function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = pick_({ tab: e && e.parameter ? e.parameter.tab : '' });
+  var cols = sh.getLastColumn(), rows = Math.max(0, sh.getLastRow() - 1);
+  var out = { ok: true, tab: sh.getName(), tabs: ss.getSheets().map(function (x) { return x.getName(); }),
+    head: cols ? sh.getRange(1, 1, 1, cols).getDisplayValues()[0] : [], rows: rows,
+    sample: rows ? sh.getRange(2, 1, Math.min(rows, 3), cols).getDisplayValues() : [] };
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  var d = JSON.parse(e.postData.contents), sh = pick_(d);
+  if (d.head && sh.getLastRow() === 0) { sh.appendRow(d.head); sh.setFrozenRows(1); }
+  var key = d.key == null ? -1 : d.key, last = sh.getLastRow();
+  var ids = key >= 0 && last > 1 ? sh.getRange(2, key + 1, last - 1, 1).getDisplayValues().map(function (r) { return String(r[0]); }) : [];
+  (d.remove || []).forEach(function (id) { var i = ids.indexOf(String(id)); if (i >= 0) { sh.deleteRow(i + 2); ids.splice(i, 1); } });
   (d.rows || []).forEach(function (r) {
-    var i = ids.indexOf(r[0]);
-    if (i >= 0) sh.getRange(i + 2, 1, 1, r.length).setValues([r]);
-    else { sh.appendRow(r); ids.push(r[0]); }
+    var i = key >= 0 ? ids.indexOf(String(r[key])) : -1;
+    if (i >= 0) r.forEach(function (v, c) { if (v !== null) sh.getRange(i + 2, c + 1).setValue(v); });
+    else { sh.appendRow(r.map(function (v) { return v === null ? '' : v; })); if (key >= 0) ids.push(String(r[key])); }
   });
   return ContentService.createTextOutput('ok');
 }`;
+async function oGsRead(url, tab) {
+  O.gsMsg = { ok: true, t: 'Reading your sheet…' }; const m = $('#gs-msg'); if (m) m.textContent = 'Reading your sheet…';
+  try {
+    const r = await api('/api/owner/sheet-read', { pin: O.pin, body: { url, tab } }), d = oDraft();
+    d.sheet = Object.assign({}, d.sheet, { url, on: true, tab: r.tab, cols: r.head, map: r.map, datefmt: r.datefmt, timefmt: r.timefmt });
+    O.gsInfo = { tab: r.tab, tabs: r.tabs, sample: r.sample, rows: r.rows }; O.dirty = true; O.setOpen.sheet = true;
+    O.gsMsg = { ok: true, t: 'Read ✓ ' + r.head.filter(Boolean).length + ' columns, ' + r.rows + (r.rows === 1 ? ' row' : ' rows') + '. Check the matches below, then Save.' };
+  } catch (e) { O.gsMsg = { ok: false, t: e.message }; }
+  renderOwner();
+}
 function setPath(obj, path, val) { const p = path.split('.'); let o = obj; for (let i = 0; i < p.length - 1; i++) o = o[p[i]]; o[p[p.length - 1]] = val; }
 
 /* ---------- modals ---------- */
@@ -2037,6 +2087,7 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-dp-apply') { const d = oDraft(), amt = Math.round(+d.salon.disp); if (!(amt >= 0 && amt <= 5000)) { toast('Enter an amount in rupees between 0 and 5000.', 'bad'); return true; } d.services.forEach(s => { s.disp = amt; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Every service now uses ' + inr(amt) + ' of supplies — tap Save to keep it.', 'good', 4200); return true; }
   if (a === 'o-team-copy') { try { await navigator.clipboard.writeText(location.origin + '/team'); toast('Team link copied', 'good'); } catch (e) { const c = $('#team-url'); if (c) { c.select(); } toast('Select and copy the link', 'info'); } return true; }
   if (a === 'o-gs-copy') { try { await navigator.clipboard.writeText(GS_SCRIPT); toast('Script copied', 'good'); } catch (e) { const c = $('#gs-code'); if (c) { const r = document.createRange(); r.selectNodeContents(c); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select & copy the script below', ''); } return true; }
+  if (a === 'o-gs-read') { const u = String(oDraft().sheet.url || '').trim(); if (!u) { O.gsMsg = { ok: false, t: 'Paste your Web app link first.' }; renderOwner(); return true; } await oGsRead(u, ''); return true; }
   if (a === 'o-gs-test' || a === 'o-gs-all') {
     if (O.dirty) { O.gsMsg = { ok: false, t: 'Tap Save first, then test.' }; renderOwner(); return true; }
     O.gsMsg = { ok: true, t: 'Sending…' }; const m = $('#gs-msg'); if (m) m.textContent = 'Sending…';
@@ -2073,7 +2124,7 @@ function ownerClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return false;
   const a = el.getAttribute('data-act'); if (!a.startsWith('o-')) return false;
   if (el.classList.contains('modal-bg') && e.target.closest('[data-stop]')) return true;     // click inside the dialog
-  if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff', 'o-cx-sort'].includes(a)) return false;   // handled on change
+  if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff', 'o-cx-sort', 'o-gs-tab'].includes(a)) return false;   // handled on change
   ownerAct(a, el.getAttribute('data-arg'), el); return true;
 }
 function ownerChange(e) {
@@ -2082,6 +2133,7 @@ function ownerChange(e) {
   const t = e.target, a = t.getAttribute && t.getAttribute('data-act');
   if (a === 'o-pick') { O.pick[t.getAttribute('data-arg')] = t.value; return; }
   if (a === 'o-cx-sort') { O.cx.sort = t.value; renderOwner(); return; }
+  if (a === 'o-gs-tab') { oGsRead(String(oDraft().sheet.url || '').trim(), t.value); return; }
   if (a === 'o-a-svc') { const id = t.getAttribute('data-arg'); t.checked ? O.add.sel.add(id) : O.add.sel.delete(id); O.add.time = null; oRefreshModal(); return; }
   if (a === 'o-a-date') { O.add.date = t.value; O.add.time = null; oRefreshModal(); return; }
   if (a === 'o-a-time') { O.add.time = +t.value; return; }
@@ -2090,6 +2142,8 @@ function ownerChange(e) {
     const v = t.hasAttribute('data-bool') ? t.checked : t.hasAttribute('data-num') ? (t.value === '' ? 0 : +t.value) : t.value;
     setPath(oDraft(), t.getAttribute('data-set'), v); O.dirty = true; const sb = $('#savebar'); if (sb) sb.classList.add('show');
     if (t.hasAttribute('data-bool')) { if (t.closest('.star')) t.closest('.star').classList.toggle('on', !!v); else { const row = t.closest('.srow,.mrow'); if (row) { row.classList.toggle('off', !v); const sp = t.parentNode.querySelector('span'); if (sp) sp.textContent = v ? 'On' : 'Off'; } } }
+    const mp = /^sheet\.map\.(\d+)$/.exec(t.getAttribute('data-set') || '');
+    if (mp && v) { const mm = oDraft().sheet.map; mm.forEach((f, i) => { if (i !== +mp[1] && f === v) mm[i] = ''; }); document.querySelectorAll('select[data-set^="sheet.map."]').forEach(el => { el.value = mm[+el.getAttribute('data-set').split('.')[2]] || ''; }); }
     if (t.getAttribute('data-set') === 'salon.open' || t.getAttribute('data-set') === 'salon.close') renderOwner();
     if (t.getAttribute('data-set') === 'salon.theme') { applySeason(); const sm = $('.set-d[data-k="theme"] summary small'); if (sm) sm.textContent = t.options[t.selectedIndex].text; }
   }
