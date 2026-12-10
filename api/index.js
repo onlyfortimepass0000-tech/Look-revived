@@ -259,6 +259,9 @@ async function saveConfig(db, cfg, body) {
   }
   if (body.sheet) { const u = String(body.sheet.url || '').trim(); next.sheet = { on: !!body.sheet.on && SHEET_OK.test(u), url: SHEET_OK.test(u) ? u : '' }; if (u && !SHEET_OK.test(u)) return fail('That does not look like a Google Apps Script web-app link (it starts with https://script.google.com/macros/s/…).'); }
   next.v = Date.now();
+  /* a removed stylist's upcoming bookings become unassigned so the owner can hand them to someone else */
+  const keepIds = new Set(next.staff.map(s => s.id)), goneIds = (cfg.staff || []).map(s => s.id).filter(id => !keepIds.has(id));
+  if (goneIds.length) await db.q("UPDATE bookings SET staff = NULL, updated = $1 WHERE staff = ANY($2::text[]) AND status IN ('new','confirmed')", [Date.now(), goneIds]);
   await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['config', JSON.stringify(next)]);
   cfgCache = null;
   return json({ ok: true, config: next });
