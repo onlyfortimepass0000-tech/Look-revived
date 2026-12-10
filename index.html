@@ -737,19 +737,12 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .more-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; }
 .more-seg button { border: 0; background: none; padding: 11px; border-radius: 10px; font-weight: 800; color: var(--ink-2); cursor: pointer; } .more-seg button.on { background: var(--surface); color: var(--brand); box-shadow: var(--shadow); }
 .set-b .two { align-items: end; }
-.t-edit-r { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 10px 10px; align-items: end; } .t-edit-r .fld { margin: 0; }
 .set-list { display: grid; gap: 12px; } .set-list > .card { margin: 0; }
 .set-d > summary h2 { margin: 0; font-size: 17px; } .set-d > summary small { color: var(--ink-3); text-align: right; }
 .set-d .set-b { padding-top: 4px; }
 .set-sub { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); } .set-sub h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
 .sw-row { margin-bottom: 8px; }
 .back-b { display: inline-block; margin: 0 0 10px; font-weight: 800; }
-.t-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 14px 0; }
-.t-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; transition: transform .15s, box-shadow .15s; }
-.t-card:active { transform: scale(.98); } .t-card b { font-size: 16px; } .t-card small { color: var(--ink-2); }
-.t-card .av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--brand-soft); color: var(--brand); margin-bottom: 6px; }
-.t-card.warn { border-style: dashed; } .t-card.warn .av { background: var(--gold-soft); color: #7A5528; }
-.t-edit { margin: 0 0 12px; }
 .ins-more { margin-top: 4px; } .ins-more > summary { cursor: pointer; font-weight: 800; color: var(--brand); padding: 10px 0; list-style: none; display: flex; justify-content: space-between; gap: 10px; } .ins-more > summary::-webkit-details-marker { display: none; } .ins-more > summary small { color: var(--ink-3); font-weight: 600; }
 .ins-more .ins-grid { margin-top: 8px; }
 
@@ -773,32 +766,57 @@ body { font-feature-settings: "tnum" 1, "lnum" 1; -webkit-font-smoothing: antial
 .cc-act { flex-wrap: wrap; } .cc-act .btn { flex: 1 1 auto; justify-content: center; }
 
 /* =====================================================================
-   FESTIVE · Christmas (html[data-season="xmas"]) — red & green tokens, soft snow,
-   a light garland and a little Santa hat on every service icon. Light + dark.
+   TEAM view (#/team) and Settings → Stylists
    ===================================================================== */
-html[data-season="xmas"] { --brand: #B3202E; --brand-2: #CF2E3E; --brand-soft: #FBE4E1; --accent: #1F7A4F; --accent-soft: #E0F0E5; --gold: #C49A3E; --gold-soft: #F7EBCB; --deep: #1D3A2B; --deep-2: #2A5039; --viz: #2E8B5F; --snow: rgba(120,160,195,.55); }
-@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) { --brand: #EF6B76; --brand-2: #F58891; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #E3B866; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255,255,255,.8); } }
-html[data-season="xmas"][data-theme="dark"] { --brand: #EF6B76; --brand-2: #F58891; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #E3B866; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255,255,255,.8); }
-html[data-season="xmas"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #D8404D 0%, #B3202E 52%, #8F1622 100%) !important; }
-html[data-season="xmas"][data-theme="dark"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F58891 0%, #E04B58 55%, #C23542 100%) !important; color: #fff; }
-@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F58891 0%, #E04B58 55%, #C23542 100%) !important; color: #fff; } }
-/* garland */
-html[data-season="xmas"] body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 90; pointer-events: none;
-  background: radial-gradient(circle at 15px 6px, #E5333F 0 4px, transparent 4.6px), radial-gradient(circle at 45px 6px, #FFD166 0 4px, transparent 4.6px), radial-gradient(circle at 75px 6px, #2FB36F 0 4px, transparent 4.6px), radial-gradient(circle at 105px 6px, #4DA3FF 0 4px, transparent 4.6px), linear-gradient(#1F5C3E, #1F5C3E);
-  background-size: 120px 12px, 120px 12px, 120px 12px, 120px 12px, 100% 2px; background-repeat: repeat-x, repeat-x, repeat-x, repeat-x, no-repeat; background-position: 0 0, 0 0, 0 0, 0 0, 0 0; animation: xtwinkle 2.6s ease-in-out infinite; }
-/* snow */
-html[data-season="xmas"] body::before { content: ""; position: fixed; inset: 0; z-index: 85; pointer-events: none; opacity: .85;
-  background-image: radial-gradient(circle at 20px 30px, var(--snow) 0 2px, transparent 2.6px), radial-gradient(circle at 140px 90px, var(--snow) 0 1.6px, transparent 2.2px), radial-gradient(circle at 260px 20px, var(--snow) 0 2.4px, transparent 3px), radial-gradient(circle at 80px 200px, var(--snow) 0 1.4px, transparent 2px);
-  background-size: 300px 260px, 220px 340px, 380px 300px, 260px 220px; animation: xsnow 26s linear infinite; }
-@keyframes xsnow { from { background-position: 0 0, 0 0, 0 0, 0 0; } to { background-position: 30px 260px, -22px 340px, 40px 300px, -18px 220px; } }
-@keyframes xtwinkle { 50% { opacity: .7; } }
-@media (prefers-reduced-motion: reduce) { html[data-season="xmas"] body::before, html[data-season="xmas"] body::after { animation: none; } }
-/* little Santa hats */
-html[data-season="xmas"] .svc-ic, html[data-season="xmas"] .mono, html[data-season="xmas"] .t-card .av { position: relative; overflow: visible; }
-html[data-season="xmas"] .svc-ic::after, html[data-season="xmas"] .mono::after, html[data-season="xmas"] .t-card .av::after { content: ""; position: absolute; top: -13px; left: -6px; width: 26px; height: 24px; pointer-events: none; transform: rotate(-14deg); z-index: 2;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 30'%3E%3Cpath d='M3 24C5 10 14 3 27 4c-3 3-4 6-4 9 0 3 1 6 2 11z' fill='%23D62839'/%3E%3Cpath d='M9 14C12 9 18 6 25 5' fill='none' stroke='%23F26B78' stroke-width='1.4' stroke-linecap='round'/%3E%3Crect x='1.5' y='21.5' width='27' height='7' rx='3.5' fill='%23FFFFFF'/%3E%3Ccircle cx='27' cy='5' r='3.6' fill='%23FFFFFF'/%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
-html[data-season="xmas"] .mono::after { top: -11px; left: -7px; width: 22px; height: 20px; }
-html[data-season="xmas"] .mono { overflow: visible; }
+.back-b { display: inline-block; margin: 0 0 10px; font-weight: 800; }
+.t-list { display: grid; gap: 10px; margin: 6px 0 14px; }
+.t-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; }
+.t-row:active { transform: scale(.99); } .t-row b { font-size: 17px; flex: 1; min-width: 0; } .t-row small { color: var(--ink-3); font-weight: 700; } .t-row > svg { color: var(--ink-3); flex: none; }
+.t-row.warn { border-style: dashed; } .t-row.warn .av { background: var(--gold-soft); color: #7A5528; }
+.av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 800; font-size: 15px; background: var(--brand-soft); color: var(--brand); }
+.t-who { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; } .t-who h2 { margin: 0; font-family: var(--serif); font-size: 28px; font-weight: 500; letter-spacing: -.01em; }
+.t-earns { display: grid; gap: 10px; grid-template-columns: 1fr; margin-bottom: 10px; }
+@media (min-width: 620px) { .t-earns { grid-template-columns: 1fr 1fr; } }
+.t-earn { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.t-earn h3 { margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); display: flex; justify-content: space-between; align-items: baseline; } .t-earn h3 small { font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--ink-3); }
+.t-fig { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .t-fig small { display: block; font-size: 11px; color: var(--ink-3); font-weight: 700; line-height: 1.25; margin-bottom: 2px; } .t-fig b { font-size: 17px; font-variant-numeric: tabular-nums; } .muted-t { color: var(--ink-3); }
+.t-day { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0 10px; } .t-day > div { text-align: center; flex: 1; } .t-day b { display: block; font-size: 17px; } .t-day small { color: var(--ink-3); font-weight: 700; }
+.t-bk { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+.t-bk.done { opacity: .82; } .t-bk.cancelled, .t-bk.noshow { opacity: .6; }
+.t-bk-t { width: 62px; flex: none; font-size: 15px; font-weight: 800; } .t-bk-t small { display: block; color: var(--ink-3); font-weight: 700; }
+.t-bk-m { flex: 1; min-width: 0; } .t-bk-m b { display: block; font-size: 17px; } .t-bk-m span { display: block; color: var(--ink-2); margin-top: 2px; }
+.t-bk-a { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-self: center; }
+@media (max-width: 440px) { .t-bk { flex-wrap: wrap; } .t-bk-m { flex-basis: calc(100% - 80px); } .t-bk-a { width: 100%; justify-content: flex-start; padding-left: 74px; } }
+.st-row { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 10px; align-items: end; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.st-row .fld { margin: 0; } .st-row .two { grid-column: 1 / -1; }
+
+/* =====================================================================
+   FESTIVE · Christmas (html[data-season="xmas"]) — deep burgundy, forest green and
+   warm gold. A fine bead garland, light snow BEHIND the content, and a small Santa hat
+   on service icons and stylist avatars. Light + dark.
+   ===================================================================== */
+html[data-season="xmas"] { --brand: #9B1B2D; --brand-2: #B72539; --brand-soft: #F8E6E4; --accent: #1F5C3E; --accent-soft: #E1EEE6; --gold: #B88A3A; --gold-soft: #F4EAD2; --deep: #17382A; --deep-2: #214A37; --viz: #2A7A52; --snow: rgba(110, 140, 170, .28); }
+@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) { --brand: #E5707B; --brand-2: #F08992; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #D9B26A; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255, 255, 255, .5); } }
+html[data-season="xmas"][data-theme="dark"] { --brand: #E5707B; --brand-2: #F08992; --brand-soft: #3A1A1D; --brand-ink: #2B0C13; --accent: #6FD3A0; --accent-soft: #16291F; --gold: #D9B26A; --gold-soft: #2E2616; --deep: #12261B; --deep-2: #1D3A2B; --viz: #6FD3A0; --snow: rgba(255, 255, 255, .5); }
+html[data-season="xmas"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #B72539 0%, #9B1B2D 55%, #7E1424 100%) !important; }
+html[data-season="xmas"][data-theme="dark"] .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F08992 0%, #DB5560 55%, #BF3F4B 100%) !important; color: #fff; }
+@media (prefers-color-scheme: dark) { html[data-season="xmas"]:not([data-theme="light"]) .btn-primary:not(:disabled) { background: linear-gradient(180deg, #F08992 0%, #DB5560 55%, #BF3F4B 100%) !important; color: #fff; } }
+/* garland: a fine forest rope with small gold and burgundy beads, sitting inside a 7px bar */
+html[data-season="xmas"] body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 7px; z-index: 90; pointer-events: none;
+  background: radial-gradient(circle at 12px 4px, #D2A64F 0 2.3px, transparent 2.8px), radial-gradient(circle at 36px 4px, #A81F31 0 2.3px, transparent 2.8px), linear-gradient(#1F5C3E, #1F5C3E);
+  background-size: 48px 7px, 48px 7px, 100% 1.5px; background-repeat: repeat-x, repeat-x, no-repeat; background-position: 0 0, 0 0, 0 2px; }
+/* snow: sits BEHIND all content (z-index -1), so it never lands on text or buttons */
+html[data-season="xmas"] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle at 30px 40px, var(--snow) 0 1.6px, transparent 2.2px), radial-gradient(circle at 170px 120px, var(--snow) 0 1.2px, transparent 1.8px), radial-gradient(circle at 310px 30px, var(--snow) 0 1.8px, transparent 2.4px);
+  background-size: 360px 320px, 280px 400px, 440px 360px; animation: xsnow 40s linear infinite; }
+@keyframes xsnow { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 24px 320px, -18px 400px, 30px 360px; } }
+@media (prefers-reduced-motion: reduce) { html[data-season="xmas"] body::before { animation: none; } }
+/* small Santa hat, tucked onto the top-left corner of service icons and stylist avatars */
+html[data-season="xmas"] .svc-ic, html[data-season="xmas"] .av { position: relative; overflow: visible; }
+html[data-season="xmas"] .svc-ic::after, html[data-season="xmas"] .av::after { content: ""; position: absolute; top: -7px; left: -1px; width: 21px; height: 19px; pointer-events: none; transform: rotate(-12deg); z-index: 2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 28'%3E%3Cpath d='M4 22C6 11 14 4 26 5c-2.6 2.6-3.6 5.6-3.6 8.4 0 3 .9 5.8 2 8.6z' fill='%23B72539'/%3E%3Crect x='2' y='20' width='25' height='6' rx='3' fill='%23FFFDF8' stroke='%23D8C7A8' stroke-width='.9'/%3E%3Ccircle cx='26' cy='5.5' r='3.2' fill='%23FFFDF8' stroke='%23D8C7A8' stroke-width='.9'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+@media (max-width: 480px) { body.m-owner .app-hdr .bn { display: none; } body.m-owner .hdr-r { gap: 6px; } }
 
 </style>
 </head>
@@ -815,10 +833,10 @@ const CATS = {};   // id → name; kept in sync with the owner's categories by a
 const DEFAULTS = {
   salon: { name: 'Look Revived', open: 600, close: 1200, step: 30, pin: '1234', target: 400000, review: '', disp: 60, theme: 'auto' },
   staff: [
-    { id: 'riya', name: 'Riya', target: 100000 },
-    { id: 'imran', name: 'Imran', target: 100000 },
-    { id: 'karan', name: 'Karan', target: 100000 },
-    { id: 'neha', name: 'Neha', target: 100000 }
+    { id: 'riya', name: 'Riya', target: 100000, commission: 0 },
+    { id: 'imran', name: 'Imran', target: 100000, commission: 0 },
+    { id: 'karan', name: 'Karan', target: 100000, commission: 0 },
+    { id: 'neha', name: 'Neha', target: 100000, commission: 0 }
   ],
   // g: w = women, m = men, u = both
   services: [
@@ -1501,7 +1519,8 @@ const O = {
   sample: false, sdata: null,
   cx: { q: '', seg: 'all', sort: 'recent', open: '', tab: 'visits', cn: '', cnote: '', bn: '', bnote: '' }, wal: {}, walOk: false, walAt: 0, led: null, team: { sel: '', date: null }, more: 'insights', setOpen: {}, calDate: null, pick: {}, modal: null, draft: null, dirty: false, saving: false, pending: 0, alertsOn: false
 };
-const OTABS = [['today', 'Today', 'home'], ['team', 'Team', 'user'], ['customers', 'Customers', 'coin'], ['menu', 'Menu', 'scissors'], ['more', 'More', 'gear']];
+const isOwn = () => UI.view === 'owner' || UI.view === 'team';
+const OTABS = [['today', 'Today', 'home'], ['customers', 'Customers', 'coin'], ['menu', 'Menu', 'scissors'], ['more', 'More', 'gear']];
 const oDraftTab = () => O.tab === 'menu' || (O.tab === 'more' && O.more === 'settings');
 
 /* ---------- data access (live or sample) ---------- */
@@ -1528,30 +1547,30 @@ async function oPoll() {
     if (fresh.length && !O.firstLoad) oAlert(fresh);
     O.firstLoad = false;
     oUpdatePending(); oWallets();
-    if (changed && UI.view === 'owner' && !O.modal && !oEditing() && !oDraftTab()) renderOwner();
-    else if (UI.view === 'owner') oUpdateBadges();
+    if (changed && isOwn() && !O.modal && !oEditing() && (UI.view === 'team' || !oDraftTab())) renderOwner();
+    else if (isOwn()) oUpdateBadges();
   } catch (e) {
-    if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (UI.view === 'owner') renderOwner(); }
+    if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (isOwn()) renderOwner(); }
     else oUpdateBadges();
   }
 }
-function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'more' || O.tab === 'customers' || O.tab === 'menu' || O.tab === 'team'); }
+function oEditing() { const a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (O.tab === 'more' || O.tab === 'customers' || O.tab === 'menu'); }
 async function oWallets(force) {
   if (O.sample || !O.authed) return; if (!force && Date.now() - O.walAt < 8000) return; O.walAt = Date.now();
   try {
     const d = await api('/api/owner/wallets', { pin: O.pin }), was = JSON.stringify(O.wal); O.wal = d.wallets || {}; O.walOk = true;
-    if (was !== JSON.stringify(O.wal) && UI.view === 'owner' && !O.modal && !oEditing() && (O.tab === 'customers' || (O.tab === 'more' && O.more === 'insights'))) renderOwner();
+    if (was !== JSON.stringify(O.wal) && isOwn() && !O.modal && !oEditing() && (O.tab === 'customers' || (O.tab === 'more' && O.more === 'insights'))) renderOwner();
   } catch (e) { /* keep the last known balances */ }
 }
 async function oLedger(phone) {
   if (O.sample || !phone) return; O.led = { phone, loading: true };
   try { const d = await api('/api/owner/ledger?phone=' + phone, { pin: O.pin }); O.led = { phone, d }; } catch (e) { O.led = { phone, err: e.message }; }
-  if (UI.view === 'owner' && O.tab === 'customers' && O.cx.open === phone && !oEditing()) renderOwner();
+  if (isOwn() && O.tab === 'customers' && O.cx.open === phone && !oEditing()) renderOwner();
 }
-function oStartPolling() { clearInterval(pollT); pollT = setInterval(oPoll, 3000); }
+function oStartPolling() { clearInterval(pollT); pollT = setInterval(oPoll, 2000); }
 function oUpdatePending() {
   O.pending = oAll().filter(b => b.status === 'new').length;
-  document.title = (O.pending && UI.view === 'owner' ? '(' + O.pending + ') New inquiry · ' : '') + (S.cfg ? S.cfg.salon.name : 'Look Revived');
+  document.title = (O.pending && isOwn() ? '(' + O.pending + ') New inquiry · ' : '') + (S.cfg ? S.cfg.salon.name : 'Look Revived');
 }
 function oUpdateBadges() {
   const dot = $('#net'); if (dot) dot.className = 'net ' + (S.net === 'ok' ? 'ok' : 'down');
@@ -1602,16 +1621,17 @@ async function oLogin() {
 function renderOwner() {
   applySeason();
   if (!O.authed && !O.sample) { renderLogin(); return; }
+  if (UI.view === 'team') { renderTeam(); return; }
   const cfg = oCfg();
   const nav = '<nav class="onav" aria-label="Owner sections">' + OTABS.map(t => '<button class="ni' + (O.tab === t[0] ? ' on' : '') + '" data-act="o-tab" data-arg="' + t[0] + '" aria-current="' + (O.tab === t[0]) + '">' + ic(t[2], 20) + '<span>' + t[1] + '</span>' + (t[0] === 'today' && O.pending ? '<em class="nb" id="nav-badge">' + O.pending + '</em>' : '') + '</button>').join('') + '</nav>';
-  const body = O.tab === 'team' ? teamHTML() : O.tab === 'customers' ? customersHTML() : O.tab === 'menu' ? menuHTML() : O.tab === 'more' ? moreHTML() : todayHTML();
+  const body = O.tab === 'customers' ? customersHTML() : O.tab === 'menu' ? menuHTML() : O.tab === 'more' ? moreHTML() : todayHTML();
   $('#view').innerHTML = '<div class="shell o-shell">' + (O.sample ? '<div class="sample-bar">' + ic('eye', 16) + '<span><b>Sample view</b> — made-up data to show how the dashboard looks. Nothing here is real.</span><button class="btn btn-ghost btn-xs" data-act="o-sample-off">Back to live</button></div>' : '') +
     '<div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>' + esc(cfg.salon.name) + '</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + (O.sample ? 'Sample data' : S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' +
     '<div class="o-head-r">' + (O.sample ? '' : '<button class="btn btn-ghost btn-sm" data-act="o-sample-on">' + ic('eye', 16) + '<span class="hide-s"> Sample view</span></button>') +
     (window.Notification && Notification.permission === 'default' && !O.sample ? '<button class="btn btn-ghost btn-sm" data-act="o-notify">' + ic('bell', 16) + '<span class="hide-s"> Alerts</span></button>' : '') + '</div></div>' +
     nav + '<div class="o-body">' + body + '</div></div>' + (O.sample ? '' : saveBarHTML()) + '<div id="modal-host">' + modalHTML() + '</div>';
   if (O.modal && O.modal.type === 'card') cardDraw();
-  if (O.tab === 'today' || O.tab === 'team') { const a = $('.dstrip .on'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  if (O.tab === 'today') { const a = $('.dstrip .on'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 }
 
 /* ---------- Today ---------- */
@@ -1744,6 +1764,9 @@ function settingsHTML() {
     '<div class="dp-bulk"><label class="mini"><span>₹ per service</span><input inputmode="numeric" data-set="salon.disp" data-num="1" aria-label="Disposable cost per service in rupees" value="' + dispBase(d) + '"></label><button class="btn btn-ghost btn-sm" data-act="o-dp-apply">Set all services to this ₹ amount</button></div>' +
     '<details id="dp-fold" class="dp-fold"' + (O.dpOpen ? ' open' : '') + '><summary>Edit per service <small>' + d.services.length + ' services · average ₹' + Math.round(d.services.reduce((a, s) => a + dispOf(s, dispBase(d)), 0) / Math.max(1, d.services.length)) + '</small></summary>' +
     svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s, dispBase(d)))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s, dispBase(d)) + '"></label></div>'; }).join('') + '</details>';
+  const staffSet = d.staff.map((st, i) => '<div class="st-row"><label class="fld st-n"><span>Name</span><input data-set="staff.' + i + '.name" value="' + esc(st.name) + '" maxlength="24"></label><button class="icon-b" aria-label="Remove ' + esc(st.name) + '" data-act="o-t-rm" data-arg="' + esc(st.id) + '">' + ic('trash', 18) + '</button>' +
+    '<div class="two"><label class="fld"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (st.target || '') + '"></label><label class="fld"><span>Commission %</span><input inputmode="numeric" maxlength="3" data-set="staff.' + i + '.commission" data-num="1" value="' + (st.commission || '') + '" placeholder="e.g. 20"></label></div></div>').join('') +
+    '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 14) + ' Add stylist</button><p class="fine left">Stylists appear on the Team page (Team button, top right). Commission % is worked out automatically from what each stylist collects, after supplies cost.</p>';
   const themeLabel = v => v === 'on' ? 'Christmas · always on' : v === 'off' ? 'Off' : 'Christmas · Dec 1 – Jan 1';
   const theme = '<label class="fld"><span>Christmas theme <em>(red &amp; green, snow, little Santa hats)</em></span><select data-set="salon.theme">' + [['auto', 'Christmas · Dec 1 – Jan 1'], ['on', 'Christmas · always on'], ['off', 'Off']].map(x => '<option value="' + x[0] + '"' + ((d.salon.theme || 'auto') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label><p class="fine left">Auto switches itself on in December and off after New Year’s Day. Customers see it too.</p>';
   const sh = d.sheet || {};
@@ -1759,6 +1782,7 @@ function settingsHTML() {
     setCard('salon', 'Salon', esc(d.salon.name) + ' · ' + fmtTime(d.salon.open) + '–' + fmtTime(d.salon.close), salon) +
     setCard('coins', 'Coins &amp; membership', '1 coin = ' + inr(d.rewards.coinValue) + ' · pass ' + (d.pass.on ? inr(d.pass.price) : 'off'), coins) +
     setCard('theme', 'Festive theme', themeLabel(d.salon.theme), theme) +
+    setCard('staff', 'Stylists', d.staff.map(x => esc(x.name)).join(' · '), staffSet) +
     setCard('supplies', 'Supplies cost', inr(dispBase(d)) + ' per service', dp) +
     setCard('sheet', 'Google Sheet', sh.on ? 'on' : 'off', sheet) +
     setCard('danger', 'Backup &amp; danger zone', 'export or clear data', danger) +
@@ -1919,7 +1943,7 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-csv-cust') { oCustomersCsv(); return true; }
   if (a === 'o-logout') { O.authed = false; O.pin = ''; lsDel('lr.pin'); clearInterval(pollT); O.live = new Map(); O.draft = null; renderLogin(); return true; }
   /* settings */
-  if (a === 'o-add-staff') { const id = 's' + Date.now().toString(36); oDraft().staff.push({ id, name: 'New stylist', target: 100000 }); O.dirty = true; O.team.sel = id; renderOwner(); toast('Name them, then tap Save.', 'info', 3500); return true; }
+  if (a === 'o-add-staff') { const id = 's' + Date.now().toString(36); oDraft().staff.push({ id, name: 'New stylist', target: 100000, commission: 0 }); O.dirty = true; O.setOpen.staff = true; renderOwner(); toast('Name them, then tap Save.', 'info', 3500); return true; }
   if (a === 'o-t-rm') { const d = oDraft(), i = d.staff.findIndex(x => x.id === arg); if (i < 0) return true; if (d.staff.length < 2) { toast('Keep at least one stylist.', 'info'); return true; } if (!window.confirm('Remove ' + d.staff[i].name + '? Their upcoming bookings become “not assigned” so you can hand them to someone else. Past records stay.')) return true; d.staff.splice(i, 1); O.dirty = true; O.team.sel = ''; renderOwner(); return true; }
   if (a === 'o-dp-apply') { const d = oDraft(), amt = Math.round(+d.salon.disp); if (!(amt >= 0 && amt <= 5000)) { toast('Enter an amount in rupees between 0 and 5000.', 'bad'); return true; } d.services.forEach(s => { s.disp = amt; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Every service now uses ' + inr(amt) + ' of supplies — tap Save to keep it.', 'good', 4200); return true; }
   if (a === 'o-gs-copy') { try { await navigator.clipboard.writeText(GS_SCRIPT); toast('Script copied', 'good'); } catch (e) { const c = $('#gs-code'); if (c) { const r = document.createRange(); r.selectNodeContents(c); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select & copy the script below', ''); } return true; }
@@ -1998,39 +2022,6 @@ function ownerInput(e) {
   if (t.id === 'pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
   if (t.id === 'a-name' && O.add) O.add.name = t.value; if (t.id === 'a-phone' && O.add) { t.value = t.value.replace(/\D/g, '').slice(0, 10); O.add.phone = t.value; }
 }
-/* ---------- Team tab ---------- */
-const tDate = () => O.team.date || nowIST().date;
-const tBook = (id, date) => oOn(date).filter(b => b.staff === id && ['confirmed', 'done', 'noshow', 'cancelled'].includes(b.status)).sort(oSortT);
-const tUnassigned = () => oAll().filter(b => b.status === 'confirmed' && !b.staff && b.date >= nowIST().date).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start);
-function teamRow(b, assign) {
-  const conf = b.status === 'confirmed';
-  return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + '</div>' +
-    '<p>' + esc(itemsText(b)) + '</p><small>' + (assign ? relDay(b.date) + ' · ' : '') + dur(b.dur) + ' · ' + (b.status === 'done' ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') : inr(b.total)) + '</small>' +
-    (assign ? '<label class="sel"><span>Give to</span><select data-act="o-t-assign" data-arg="' + esc(b.id) + '"><option value="">Choose stylist…</option>' + freeStaff(b).map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('') + '</select></label>' : '') +
-    (conf ? '<div class="sch-a"><button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Attend</button><button class="btn btn-ghost btn-sm danger" data-act="o-t-cancel" data-arg="' + esc(b.id) + '">' + ic('x', 14) + ' Cancel</button><a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div>' : '') + '</div></article>';
-}
-function teamHTML() {
-  const t = nowIST().date, d = O.sample ? oCfg() : oDraft(), sel = O.team.sel, date = tDate();
-  const cnt = id => oOn(date).filter(b => b.staff === id && ['confirmed', 'done'].includes(b.status)).length;
-  const strip = dayStripHTML(date, 'o-tday', 0, 14, dd => oOn(dd).filter(b => (!sel || sel === '_un' ? true : b.staff === sel) && ['confirmed', 'done'].includes(b.status)).length);
-  if (sel === '_un') { const l = tUnassigned();
-    return '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button><div class="cal-h"><h2 class="sec-h">Not assigned yet <em class="pill">' + l.length + '</em></h2></div>' +
-      (l.length ? l.map(b => teamRow(b, true)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('check', 24) + '</div><b>Everyone is assigned</b></div>'); }
-  const i = d.staff.findIndex(x => x.id === sel);
-  if (sel && i >= 0) { const st = d.staff[i], l = tBook(st.id, date);
-    return '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button>' +
-      (O.sample ? '<h2 class="sec-h">' + esc(st.name) + '</h2>' : '<section class="card t-edit"><div class="t-edit-r"><label class="fld"><span>Name</span><input data-set="staff.' + i + '.name" value="' + esc(st.name) + '" maxlength="24"></label><button class="icon-b" aria-label="Remove ' + esc(st.name) + '" data-act="o-t-rm" data-arg="' + esc(st.id) + '">' + ic('trash', 18) + '</button><label class="fld"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (st.target || '') + '"></label></div></section>') +
-      strip + '<div class="cal-h"><h2 class="sec-h">' + (date === t ? 'Today' : longDay(date)) + ' <em class="pill">' + l.filter(b => b.status !== 'cancelled').length + '</em></h2></div>' +
-      (l.length ? l.map(b => teamRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings for ' + esc(st.name) + ' show up here.</p></div>');
-  }
-  const un = tUnassigned();
-  return '<div class="cal-h"><h2 class="sec-h">Your team <em class="pill">' + d.staff.length + '</em></h2>' + (O.sample ? '' : '<button class="btn btn-primary btn-sm" data-act="o-add-staff">' + ic('plus', 16) + ' Add stylist</button>') + '</div>' + strip +
-    '<div class="t-grid">' + d.staff.map(st => { const n = cnt(st.id), nx = tBook(st.id, date).find(b => b.status === 'confirmed');
-      return '<button class="t-card" data-act="o-t-sel" data-arg="' + esc(st.id) + '"><span class="av">' + esc(initials(st.name || '?')) + '</span><b>' + esc(st.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + (nx ? ' · next ' + fmtTime(nx.start) : '') + '</small></button>'; }).join('') +
-    (un.length ? '<button class="t-card warn" data-act="o-t-sel" data-arg="_un"><span class="av">?</span><b>Not assigned</b><small>' + un.length + ' to give a stylist</small></button>' : '') + '</div>' +
-    '<p class="fine left">Tap a name to see their customers, mark them attended or cancel. Stylists are edited here too — name, monthly target, add or remove.</p>';
-}
-
 /* ---------- Customers tab ---------- */
 const CX_SEG = [['all', 'All'], ['due', 'Owes'], ['Regular', 'Regulars'], ['Returning', 'Returning'], ['New', 'New'], ['Lapsed', 'Lapsed']];
 const CX_SORT = [['recent', 'Recent'], ['spent', 'Top spenders'], ['visits', 'Most visits'], ['name', 'A–Z']];
@@ -2120,6 +2111,58 @@ function oCustomersCsv() {
   const rows = [['Name', 'Phone', 'First booking', 'Last visit', 'Days since last visit', 'Visits', 'Upcoming', 'Next appointment', 'Total spent', 'Average bill', 'Disposables', 'Net to salon', 'Coins earned', 'Coins balance', 'Favourite services', 'Favourite stylist', 'Last services', 'No-shows', 'Cancelled', 'Segment']].concat(
     list.map(c => [c.name, c.phone, c.first, c.last, c.since == null ? '' : c.since, c.visits, c.upcoming, c.next, c.spent, c.avg, c.disp, c.spent - c.disp, c.earned, c.coins, c.favSvc.join(' + '), c.favStaff, c.lastSvc, c.noshow, c.cancelled, c.seg]));
   csvSave(rows, 'look-revived-customers.csv'); toast(rows.length - 1 + ' customers exported', 'good');
+}
+
+/* ---------- Team view (#/team) — its own screen, owner-only (reuses the owner session, no extra PIN) ---------- */
+const tDate = () => O.team.date || nowIST().date;
+const tBook = (id, date) => oOn(date).filter(b => b.staff === id && ['confirmed', 'done', 'noshow', 'cancelled'].includes(b.status)).sort(oSortT);
+const tUnassigned = () => oAll().filter(b => b.status === 'confirmed' && !b.staff && b.date >= nowIST().date).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start);
+/* Earnings are worked out from completed bookings, so they update the moment you tap Attend → Done. */
+function stEarn(id, from, to) {
+  const l = oAll().filter(b => b.staff === id && b.status === 'done' && b.date >= from && b.date <= to);
+  const c = l.reduce((a, b) => a + (b.collected || 0), 0), net = c - l.reduce((a, b) => a + (b.disp || 0), 0);
+  const pct = Math.max(0, Math.min(100, +((oCfg().staff.find(s => s.id === id) || {}).commission) || 0));
+  return { n: l.length, c, net, pct, com: Math.round(Math.max(0, net) * pct / 100) };
+}
+function earnBox(title, e) {
+  return '<div class="t-earn"><h3>' + title + ' <small>' + e.n + (e.n === 1 ? ' service' : ' services') + '</small></h3><div class="t-fig"><div><small>Collected</small><b>' + inr(e.c) + '</b></div><div><small>After supplies</small><b>' + inr(e.net) + '</b></div><div><small>Commission' + (e.pct ? ' · ' + e.pct + '%' : '') + '</small>' + (e.pct ? '<b>' + inr(e.com) + '</b>' : '<b class="muted-t">—</b>') + '</div></div></div>';
+}
+function teamRow(b, assign) {
+  const conf = b.status === 'confirmed';
+  return '<article class="t-bk ' + b.status + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + esc(itemsText(b)) + (assign ? ' · ' + relDay(b.date) : '') + '</span>' +
+    (assign ? '<label class="sel"><span>Give to</span><select data-act="o-t-assign" data-arg="' + esc(b.id) + '"><option value="">Choose stylist…</option>' + freeStaff(b).map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('') + '</select></label>' : '') + '</div>' +
+    (conf && !assign ? '<div class="t-bk-a"><button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Attend</button><button class="btn btn-ghost btn-sm danger" data-act="o-t-cancel" data-arg="' + esc(b.id) + '">' + ic('x', 14) + ' Cancel</button></div>' : (conf ? '' : '<div class="t-bk-a">' + chip(b.status) + '</div>')) + '</article>';
+}
+function teamHTML() {
+  const t = nowIST().date, d = oCfg(), sel = O.team.sel, date = tDate();
+  const cnt = id => oOn(t).filter(b => b.staff === id && ['confirmed', 'done'].includes(b.status)).length;
+  if (sel === '_un') { const l = tUnassigned();
+    return '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button><div class="cal-h"><h2 class="sec-h">Not assigned yet <em class="pill">' + l.length + '</em></h2></div>' +
+      (l.length ? l.map(b => teamRow(b, true)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('check', 24) + '</div><b>Everyone is assigned</b></div>'); }
+  const st = d.staff.find(x => x.id === sel);
+  if (st) {
+    const l = tBook(st.id, date), mon = t.slice(0, 7);
+    return '<button class="linkb back-b" data-act="o-t-sel" data-arg="">‹ All stylists</button>' +
+      '<div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' +
+      '<div class="t-earns">' + earnBox('Today', stEarn(st.id, t, t)) + earnBox(mName(t) + ' so far', stEarn(st.id, mon + '-01', mon + '-31')) + '</div>' +
+      (stEarn(st.id, t, t).pct ? '' : '<p class="fine left">Set this stylist’s commission % in Owner → More → Settings → Stylists.</p>') +
+      '<div class="t-day"><button class="icon-b" aria-label="Previous day" data-act="o-tday" data-arg="' + addDays(date, -1) + '">‹</button><div><b>' + (date === t ? 'Today' : longDay(date)) + '</b><small>' + l.filter(b => b.status !== 'cancelled').length + ' customer' + (l.filter(b => b.status !== 'cancelled').length === 1 ? '' : 's') + (date === t ? ' · ' + longDay(date) : '') + '</small></div><button class="icon-b" aria-label="Next day" data-act="o-tday" data-arg="' + addDays(date, 1) + '">›</button></div>' +
+      (date !== t ? '<div class="center"><button class="linkb" data-act="o-tday" data-arg="' + t + '">Back to today</button></div>' : '') +
+      (l.length ? l.map(b => teamRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings for ' + esc(st.name) + ' show up here.</p></div>');
+  }
+  const un = tUnassigned();
+  return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + d.staff.length + '</em></h2></div>' +
+    '<div class="t-list">' + d.staff.map(s => { const n = cnt(s.id); return '<button class="t-row" data-act="o-t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + (n ? n + ' today' : 'free today') + '</small>' + ic('chev', 16) + '</button>'; }).join('') +
+    (un.length ? '<button class="t-row warn" data-act="o-t-sel" data-arg="_un"><span class="av">?</span><b>Not assigned</b><small>' + un.length + ' waiting</small>' + ic('chev', 16) + '</button>' : '') + '</div>' +
+    '<p class="fine left">Tap a name to see their customers day by day. Add, rename or remove stylists in Owner → More → Settings.</p>';
+}
+function renderTeam() {
+  applySeason();
+  if (!O.authed && !O.sample) { renderLogin(); return; }
+  const cfg = oCfg();
+  $('#view').innerHTML = '<div class="shell o-shell t-shell">' + (O.sample ? '<div class="sample-bar">' + ic('eye', 16) + '<span><b>Sample view</b> — made-up data. Nothing here is real.</span><button class="btn btn-ghost btn-xs" data-act="o-sample-off">Back to live</button></div>' : '') +
+    '<div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>Team</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(cfg.salon.name) + ' · ' + (O.sample ? 'Sample data' : S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div></div>' +
+    '<div class="o-body">' + teamHTML() + '</div></div><div id="modal-host">' + modalHTML() + '</div>';
 }
 
 /* =====================================================================
@@ -2459,7 +2502,7 @@ const curTheme = () => document.documentElement.getAttribute('data-theme') || (w
 function applyTheme() { const t = lsGet(THEME_KEY); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); }
 /* Christmas season: Auto = Dec 1 – Jan 1, or forced On/Off by the owner (Settings → Festive theme). */
 function seasonOn() {
-  const own = UI.view === 'owner', c = own && O.cfg ? O.cfg : S.cfg;
+  const own = isOwn(), c = own && O.cfg ? O.cfg : S.cfg;
   const m = own && O.draft && O.dirty ? O.draft.salon.theme : (c && c.salon && c.salon.theme);
   if (m === 'on') return true; if (m === 'off') return false;
   const n = new Date(); return n.getMonth() === 11 || (n.getMonth() === 0 && n.getDate() === 1);
@@ -2469,12 +2512,12 @@ function toggleTheme() { lsSet(THEME_KEY, curTheme() === 'dark' ? 'light' : 'dar
 
 function renderHeader() {
   applySeason();
-  const own = UI.view === 'owner', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
+  const own = isOwn(), tm = UI.view === 'team', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></a>' +
-    (own ? '<span class="role">Owner</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
+    (own ? '<span class="role">' + (tm ? 'Team' : 'Owner') + '</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
     '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
-    '<a class="btn btn-ghost btn-xs sw-link" href="' + (own ? '#/book' : '#/owner/' + O.tab) + '">' + (own ? 'Customer' : 'Owner') + '</a></div></div></header>';
+    (own ? '<a class="btn btn-ghost btn-xs sw-link" href="' + (tm ? '#/owner/' + O.tab : '#/team') + '">' + (tm ? 'Owner' : 'Team') + '</a>' : '') + '<a class="btn btn-ghost btn-xs sw-link" href="' + (own ? '#/book' : '#/owner/' + O.tab) + '">' + (own ? 'Customer' : 'Owner') + '</a></div></div></header>';
 }
 
 function navigate(view, tab) {
@@ -2485,14 +2528,16 @@ function navigate(view, tab) {
 function route() {
   const h = location.hash || '#/book', m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
-  if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
+  const was = UI.view;
+  if (h.startsWith('#/team') || (m && m[1] === 'team')) { UI.view = 'team'; if (was !== 'team') { O.team.sel = ''; O.team.date = null; } }
+  else if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
   else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : 'book';
-  document.body.classList.toggle('m-owner', UI.view === 'owner'); document.body.classList.toggle('m-cust', UI.view !== 'owner');
-  renderHeader(); renderView();
+  document.body.classList.toggle('m-owner', isOwn()); document.body.classList.toggle('m-team', UI.view === 'team'); document.body.classList.toggle('m-cust', !isOwn());
+  renderHeader(); renderView(); if (UI.view === 'team' && O.authed && !O.sample) oPoll();
 }
 function renderView() {
-  if (UI.view === 'owner') {
-    document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + ' · Owner';
+  if (isOwn()) {
+    document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + (UI.view === 'team' ? ' · Team' : ' · Owner');
     if (!O.authed && !O.sample && S.pin && !O.checking) { O.checking = true; autoLogin(); }
     renderOwner(); oUpdatePending();
   } else if (UI.view === 'wallet') { document.title = 'Wallet · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderWallet(); if (validPhone(C.phone)) loadWallet(C.phone).then(() => { if (UI.view === 'wallet') { renderWallet(); renderHeader(); } }); }
@@ -2504,18 +2549,18 @@ async function autoLogin() {
     const d = await api('/api/owner/state?since=0&cfgv=-1', { pin: S.pin });
     O.pin = S.pin; O.authed = true; O.cfg = d.cfg; O.cfgv = d.cfgv; O.live = new Map(); O.since = 0;
     d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
-    O.firstLoad = false; O.checking = false; oStartPolling(); oUpdatePending(); if (UI.view === 'owner') renderOwner();
-  } catch (e) { O.checking = false; if (e.status === 401) { lsDel('lr.pin'); S.pin = ''; } if (UI.view === 'owner') renderOwner(); }
+    O.firstLoad = false; O.checking = false; oStartPolling(); oUpdatePending(); if (isOwn()) renderOwner();
+  } catch (e) { O.checking = false; if (e.status === 401) { lsDel('lr.pin'); S.pin = ''; } if (isOwn()) renderOwner(); }
 }
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   if (e.target.closest('#theme')) { toggleTheme(); return; }
-  if (UI.view === 'owner') ownerClick(e); else customerClick(e);
+  if (isOwn()) ownerClick(e); else customerClick(e);
   const t = e.target.closest('.t-act'); if (t && !t.__h) { /* toast action buttons carry data-act and are routed above */ }
 });
-document.addEventListener('input', e => { if (UI.view === 'owner') ownerInput(e); else customerInput(e); });
-document.addEventListener('change', e => { if (UI.view === 'owner') ownerChange(e); else customerChange(e); });
+document.addEventListener('input', e => { if (isOwn()) ownerInput(e); else customerInput(e); });
+document.addEventListener('change', e => { if (isOwn()) ownerChange(e); else customerChange(e); });
 document.addEventListener('toggle', e => { const t = e.target; if (t && t.id === 'svc-fold') O.svcOpen = t.open; if (t && t.id === 'dp-fold') O.dpOpen = t.open; if (t && t.id === 'gs-help') O.gsHelp = t.open; if (t && t.classList && t.classList.contains('mn-cat')) O.mn.open[t.getAttribute('data-cat')] = t.open; if (t && t.id === 'cats-fold') O.mn.catsOpen = t.open; if (t && t.id === 'bn-fold') O.mn.bundlesOpen = t.open; if (t && t.classList && t.classList.contains('set-d')) O.setOpen[t.getAttribute('data-k')] = t.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && O.modal) { O.modal = null; renderOwner(); }
@@ -2523,10 +2568,10 @@ document.addEventListener('keydown', e => {
 });
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', route);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (UI.view !== 'owner') cRefreshConfig(); if (UI.view === 'owner') oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!isOwn()) cRefreshConfig(); if (isOwn()) oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
 /* only poll while a booking is still waiting on the salon (keeps load low when thousands use the app) */
 setInterval(() => { if (document.hidden) return; if (UI.view === 'my' && C.my.some(b => ['new', 'confirmed'].includes(b.status))) cLoadMy(true); }, 6000);
-setInterval(() => { if (!document.hidden && UI.view !== 'owner') cRefreshConfig(); }, 20000);
+setInterval(() => { if (!document.hidden && !isOwn()) cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
 async function boot() {
