@@ -486,6 +486,24 @@ async function pinGate(db, request, now, header, expected, prefix) {
   return null;
 }
 
+
+/* Per-stylist private links: each stylist has a long random token (kv 'stoken': {staffId: token}). The token alone decides whose bookings are served — the client can never choose another stylist. */
+const newToken = () => hex(crypto.getRandomValues(new Uint8Array(20)));
+async function stTokens(db, cfg, create) {
+  const rows = await db.q("SELECT v FROM kv WHERE k = 'stoken'"), m = rows[0] ? parse(rows[0].v, {}) : {}; let ch = false;
+  if (create) cfg.staff.forEach(s => { if (!m[s.id]) { m[s.id] = newToken(); ch = true; } });
+  if (ch) await db.q("INSERT INTO kv (k, v) VALUES ('stoken', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(m)]);
+  return m;
+}
+async function stylistOf(db, cfg, request, now) {
+  const tok = String(request.headers.get('x-st') || ''), ip = String(request.headers.get('x-real-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'x').trim().slice(0, 45), fk = 'sf:' + ip;
+  const fr = await db.q('SELECT v FROM kv WHERE k = $1', [fk]), rec = fr[0] ? parse(fr[0].v, null) : null, live = rec && now.ms - rec.t < 900000 ? rec : null;
+  if (live && live.n >= 10) return { err: fail('Too many wrong attempts. Please wait a few minutes.', 429) };
+  const m = await stTokens(db, cfg, false), id = tok.length >= 30 ? Object.keys(m).find(k => m[k] === tok) : '', st = id ? cfg.staff.find(x => x.id === id) : null;
+  if (!st) { await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', [fk, JSON.stringify({ n: (live ? live.n : 0) + 1, t: now.ms })]); return { err: fail('This link is no longer valid. Ask the owner for your new link.', 401) }; }
+  return { st };
+}
+
 /* A confirmed booking that the team has not marked (attended / not attended) 30 minutes after its start time is cancelled automatically (attended = 3 tells the owner why). */
 const AUTO_GRACE = 30; let lastSweep = 0;
 async function autoCancelStale(db, now) {
@@ -562,6 +580,26 @@ async function handle(request) {
     await db.q("UPDATE bookings SET status='cancelled', updated=$1 WHERE id=$2", [Date.now(), row.id]);
     return json({ ok: true });
   }
+  if (path.startsWith('/api/me/')) {
+    /* A stylist's own private page: only that stylist's bookings (today and future), names/services/times only. */
+    const g = await stylistOf(db, cfg, request, now); if (g.err) return g.err;
+    const me = g.st; await autoCancelStale(db, now);
+    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, status: b.status, attended: num(b.attended), updated: b.updated });
+    if (path === '/api/me/state') {
+      const since = Math.max(0, Number(q('since')) || 0);
+      const rows = await db.q("SELECT " + BK + " FROM bookings WHERE updated > $1 AND status <> 'new' ORDER BY updated ASC LIMIT 3000", [since]);
+      return json({ bookings: rows.map(rowOut).filter(b => b.staff === me.id).map(slim), staff: [{ id: me.id, name: me.name }], salon: cfg.salon.name, now });
+    }
+    if (path === '/api/me/attend' && method === 'POST') {
+      const r = (await db.q('SELECT status, staff FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
+      if (!r || r.staff !== me.id) return fail('Booking not found.', 404);
+      if (r.status !== 'confirmed') return fail('This visit is already finished — the owner handles that.', 409);
+      const res = await setStatus(db, cfg, { id: String(body.id), status: 'confirmed', attended: [1, 2].includes(Number(body.attended)) ? Number(body.attended) : 0 });
+      if (res.status !== 200) return res;
+      const d = await res.json(); return json({ ok: true, booking: slim(d.booking) });
+    }
+    return fail('Not found.', 404);
+  }
   if (path.startsWith('/api/team/')) {
     /* Team page: its own PIN, and it only ever sees names, services, times and who has arrived — never phone numbers, money or settings. */
     const bad = await pinGate(db, request, now, 'x-tpin', String(cfg.salon.teamPin || '1234'), 'tf:'); if (bad) return bad;
@@ -584,6 +622,11 @@ async function handle(request) {
   }
   if (path.startsWith('/api/owner/')) {
     const bad = await pinGate(db, request, now, 'x-pin', String(cfg.salon.pin), 'pf:'); if (bad) return bad;
+    if (path === '/api/owner/stylist-links') {
+      const m = await stTokens(db, cfg, true);
+      if (method === 'POST' && cfg.staff.some(s => s.id === String(body.id || ''))) { m[String(body.id)] = newToken(); await db.q("INSERT INTO kv (k, v) VALUES ('stoken', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(m)]); }
+      return json({ links: cfg.staff.map(s => ({ id: s.id, name: s.name, token: m[s.id] })) });
+    }
     if (path === '/api/owner/state') {
       await autoCancelStale(db, now);
       const since = Math.max(0, Number(q('since')) || 0);

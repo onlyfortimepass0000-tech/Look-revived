@@ -32,7 +32,8 @@ function navigate(view, tab) {
   route(); window.scrollTo(0, 0);
 }
 function route() {
-  const h = location.hash || (/^\/team\/?$/.test(location.pathname) ? '#/team' : '#/book'), m = h.match(/^#\/owner(?:\/(\w+))?/);
+  const sm = location.pathname.match(/^\/s\/([0-9a-f]{30,})\/?$/); if (sm) T.me = sm[1];
+  const h = T.me ? '#/team' : location.hash || (/^\/team\/?$/.test(location.pathname) ? '#/team' : '#/book'), m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
   if (h.startsWith('#/team')) UI.view = 'team';
   else if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }

@@ -7,6 +7,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/s/:token",
+      "destination": "/index.html"
+    },
+    {
       "source": "/c/:id",
       "destination": "/api/index?route=card/page&id=:id"
     },

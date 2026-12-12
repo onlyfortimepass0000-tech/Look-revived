@@ -923,3 +923,7 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 #brandfoot small { font-size: 12px; max-width: 320px; line-height: 1.5; margin-top: 8px; color: var(--ink-3); }
 #brandfoot a { font-weight: 800; font-size: 14px; color: var(--ink); text-decoration: none; margin-top: 4px; }
 body.m-owner #brandfoot { display: none; }
+
+/* stylist private links */
+.st-links{margin:12px 0 4px;padding:12px;border:1px solid var(--line);border-radius:14px}.st-links h4{margin:0 0 8px;font-size:14px}
+.st-link{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}.st-link div{display:flex;gap:6px}
