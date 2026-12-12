@@ -895,6 +895,18 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .gs-msg { padding: 8px 12px; border-radius: 10px; background: var(--surface-2); } .gs-msg:empty { display: none; }
 .o-body { padding-bottom: 120px; }
 
+.t-bk-a { flex-wrap: wrap; gap: 8px; } .t-no { color: var(--bad); border-color: var(--bad); }
+.t-bk.nope { border-color: var(--bad); } .chip.bad { background: var(--bad-bg, #fde8e8); color: var(--bad); }
+.o-missed { margin-top: 18px; } .o-missed .sch { border-left: 4px solid var(--bad); }
+
+.gs-steps { list-style: none; counter-reset: gs; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.gs-steps li { counter-increment: gs; position: relative; padding: 12px 14px 12px 50px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); display: grid; gap: 8px; }
+.gs-steps li::before { content: counter(gs); position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--brand, #8E1B2C); color: #fff; font: 700 14px/28px var(--sans, inherit); text-align: center; }
+.gs-steps b { font-size: 15px; } .gs-steps span { font-size: 13px; color: var(--ink-3); line-height: 1.4; } .gs-steps .btn { justify-self: start; } .gs-steps .btn-block { justify-self: stretch; }
+.gs-ok { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--good-bg, #e6f4ea); color: var(--good); } .gs-ok span { font-size: 13px; color: var(--ink-2); }
+.gs-adv { margin-top: 12px; } .gs-adv summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink-2); padding: 8px 0; }
+.sch-n { flex-wrap: wrap; row-gap: 4px; }
+
 </style>
 </head>
 <body>
@@ -1764,7 +1776,7 @@ function reqCard(b) {
 function thanksFor(b) { const c = oCfg(); return waThanksText(b, c.salon.name, { review: c.salon.review, coinValue: (c.rewards || {}).coinValue, link: location.origin }); }
 function schRow(b) {
   const done = b.status === 'done', conf = b.status === 'confirmed';
-  return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + (conf && b.attended ? '<span class="chip good here">Here</span>' : '') + '</div>' +
+  return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + (conf && b.attended === 1 ? '<span class="chip good here">Here</span>' : '') + (conf && b.attended === 2 ? '<span class="chip bad">Didn’t come · ' + esc(b.staff ? oStaff(b.staff) : 'team') + ' marked</span>' : '') + (b.status === 'cancelled' && b.attended === 3 ? '<span class="chip bad">Auto-cancelled · ' + esc(b.staff ? oStaff(b.staff) : 'team') + ' didn’t mark</span>' : '') + '</div>' +
     '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
     '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
@@ -1791,13 +1803,14 @@ function todayHTML() {
   const collected = today.filter(b => b.status === 'done').reduce((a, b) => a + b.collected, 0);
   const expected = today.filter(b => b.status === 'confirmed').reduce((a, b) => a + b.total, 0);
   /* confirmed visits on other days (booked ahead, or an earlier day not yet closed) — so Done · collect is never out of sight */
+  const missed = all.filter(b => b.status === 'cancelled' && b.attended === 3 && b.date >= addDays(t, -1)).sort(oSortT), missedH = missed.length ? '<section class="o-missed"><h2 class="sec-h">Not marked by team — auto-cancelled <em class="pill">' + missed.length + '</em></h2>' + missed.map(schRow).join('') + '</section>' : '';
   const later = all.filter(b => b.status === 'confirmed' && b.date !== t).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : oSortT(a, b));
   let ld = '', laterH = later.length ? '<section class="o-later"><h2 class="sec-h">Other days — confirmed <em class="pill">' + later.length + '</em></h2>' + later.map(b => { const h = b.date !== ld ? '<div class="up-d">' + (b.date < t ? 'Earlier — not closed yet · ' : '') + longDay(b.date) + '</div>' : ''; ld = b.date; return h + schRow(b); }).join('') + '</section>' : '';
   return undoSlot() + strip + '<div class="kpis">' + kpi('Requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
     '<div class="o-cols"><section><h2 class="sec-h">New requests' + (reqs.length ? ' <em class="pill hot">' + reqs.length + '</em>' : '') + '</h2>' +
     (reqs.length ? reqs.map(reqCard).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('bell', 24) + '</div><b>No new requests</b><p>' + (O.sample ? '' : 'When a customer books, it pops up here instantly with a sound.') + '</p></div>') + '</section>' +
     '<section><div class="cal-h"><h2 class="sec-h">Today’s schedule' + (sch.length ? ' <em class="pill">' + sch.length + '</em>' : '') + '</h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
-    (sch.length ? sch.map(schRow).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>Nothing scheduled today</b><p>Confirmed bookings for today appear here.</p></div>') + '</section></div>' + laterH;
+    (sch.length ? sch.map(schRow).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>Nothing scheduled today</b><p>Confirmed bookings for today appear here.</p></div>') + '</section></div>' + missedH + laterH;
 }
 
 /* ---------- Insights ---------- */
@@ -1909,12 +1922,15 @@ function settingsHTML() {
     '<div class="two"><label class="fld"><span>Dates look like</span>' + fmtSel('datefmt', [['iso', '2026-12-11'], ['dmy', '11/12/2026'], ['dmy-', '11-12-2026'], ['dMy', '11 Dec 2026']], sh.datefmt) + '</label><label class="fld"><span>Times look like</span>' + fmtSel('timefmt', [['12', '2:30 PM'], ['24', '14:30']], sh.timefmt) + '</label></div>' +
     ((sh.map || []).includes('id') ? '' : '<p class="fine left">Tip: if one column holds a booking ID, match it — then a visit that is edited later updates its own row instead of adding a second one.</p>') +
     ((sh.map || []).some(Boolean) ? '<p class="fine left">When you mark a visit <b>Done</b> (paid), one row is added in these columns. Undoing the Done removes that row.</p>' : '<p class="fine left bad">Match at least one column, otherwise nothing is written.</p>') + '</div>' : '';
-  const sheet = '<label class="sw sw-row"><input type="checkbox" data-set="sheet.on" data-bool="1"' + (sh.on ? ' checked' : '') + '><i></i><span>' + (sh.on ? 'On' : 'Off') + '</span></label>' +
-    '<p class="fine left">Connect your own Google Sheet. The app reads your column names (row 1), you confirm what goes where, and every visit you mark Done is then added as one row in your sheet’s own format. Nothing else in your sheet is touched.</p>' +
-    '<label class="fld"><span>Sheet link (Apps Script web app)</span><input data-set="sheet.url" value="' + esc(sh.url || '') + '" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" spellcheck="false"></label>' +
-    '<div class="gs-act"><button class="btn btn-primary btn-sm" data-act="o-gs-read">Read my sheet</button><button class="btn btn-ghost btn-sm" data-act="o-gs-test">Send a test row</button><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all paid visits now</button></div>' +
-    '<p class="gs-msg' + (O.gsMsg && !O.gsMsg.ok ? ' bad' : '') + '" id="gs-msg">' + (O.gsMsg ? esc(O.gsMsg.t) : (O.dirty ? 'Save changes first, then test.' : '')) + '</p>' + mapUI +
-    '<details id="gs-help"' + (O.gsHelp ? ' open' : '') + '><summary>One-time setup (2 minutes) — also use this to update an older script</summary><ol class="how gs-how"><li><b>Open your Google Sheet</b><span>Extensions → Apps Script. Delete everything in the editor.</span></li><li><b>Paste this script</b><span><button class="btn btn-ghost btn-xs" data-act="o-gs-copy">Copy script</button></span></li><li><b>Deploy</b><span>Deploy → New deployment → type “Web app” → Execute as <i>Me</i> → Who has access <i>Anyone</i> → Deploy. Allow access when asked.</span></li><li><b>Paste the “Web app” link above</b><span>Tap “Read my sheet”, check the column matches, tap Save, then “Send a test row”. Already set up before? Deploy → Manage deployments → pencil → Version: New version → Deploy, then Read my sheet again.</span></li></ol><pre class="gs-code" id="gs-code">' + esc(GS_SCRIPT) + '</pre></details>';
+  const conn = !!(sh.on && sh.url && hasMap && !O.dirty);
+  const sheet = (conn ? '<div class="gs-ok"><b>✓ Connected</b><span>' + (sh.tab ? 'Tab “' + esc(sh.tab) + '” · ' : '') + 'every visit you mark Done is added as a row.</span></div>' +
+      '<div class="gs-act"><button class="btn btn-primary btn-sm" data-act="o-gs-test">Send a test row</button><button class="btn btn-ghost btn-sm" data-act="o-gs-off">Disconnect</button></div>' : '') +
+    (conn ? '<details class="gs-adv"><summary>Setup steps / change link</summary>' : '') + '<ol class="gs-steps"><li><b>Copy the script</b><span>In your Google Sheet: Extensions → Apps Script → delete everything → paste.</span><button class="btn btn-ghost btn-sm" data-act="o-gs-copy">Copy script</button></li>' +
+    '<li><b>Publish it</b><span>Deploy → New deployment → Web app → access “Anyone” → Deploy. Copy the link it gives you.</span></li>' +
+    '<li><b>Paste the link here</b><input data-set="sheet.url" value="' + esc(sh.url || '') + '" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" spellcheck="false" aria-label="Web app link"><button class="btn btn-primary btn-block" data-act="o-gs-connect">' + (conn ? 'Reconnect' : 'Connect my sheet') + '</button></li></ol>' + (conn ? '</details>' : '') +
+    '<p class="gs-msg' + (O.gsMsg && !O.gsMsg.ok ? ' bad' : '') + '" id="gs-msg">' + (O.gsMsg ? esc(O.gsMsg.t) : '') + '</p>' +
+    (hasMap ? '<details class="gs-adv"><summary>Change which column gets what (optional)</summary>' + mapUI + '<div class="gs-act"><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all paid visits now</button></div></details>' : '') +
+    '<div hidden><pre id="gs-code">' + esc(GS_SCRIPT) + '</pre></div>';
   const danger = '<div class="center pad"><button class="btn btn-ghost btn-sm" data-act="o-csv">' + ic('download', 16) + ' Download all bookings (backup CSV)</button></div>' +
     '<p class="muted">Clears every booking, customer record, coin and pass from the live app. A safety copy stays in the database, but it can’t be restored from here. You’ll be asked twice before anything happens.</p><button class="btn btn-ghost btn-sm danger" data-act="o-wipe">' + ic('x', 14) + ' Clear all data…</button>';
   return '<div class="set-list">' +
@@ -2116,6 +2132,8 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-dp-apply') { const d = oDraft(), amt = Math.round(+d.salon.disp); if (!(amt >= 0 && amt <= 5000)) { toast('Enter an amount in rupees between 0 and 5000.', 'bad'); return true; } d.services.forEach(s => { s.disp = amt; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Every service now uses ' + inr(amt) + ' of supplies — tap Save to keep it.', 'good', 4200); return true; }
   if (a === 'o-team-copy') { try { await navigator.clipboard.writeText(location.origin + '/team'); toast('Team link copied', 'good'); } catch (e) { const c = $('#team-url'); if (c) { c.select(); } toast('Select and copy the link', 'info'); } return true; }
   if (a === 'o-gs-copy') { try { await navigator.clipboard.writeText(GS_SCRIPT); toast('Script copied', 'good'); } catch (e) { const c = $('#gs-code'); if (c) { const r = document.createRange(); r.selectNodeContents(c); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select & copy the script below', ''); } return true; }
+  if (a === 'o-gs-connect') { const u = String(oDraft().sheet.url || '').trim(); if (!u) { O.gsMsg = { ok: false, t: 'Paste your link first (step 3).' }; renderOwner(); return true; } await oGsRead(u, ''); if (O.gsMsg && O.gsMsg.ok) { await ownerAct('o-save'); O.gsMsg = { ok: true, t: 'Connected ✓ Now tap “Send a test row”.' }; renderOwner(); } return true; }
+  if (a === 'o-gs-off') { const d = oDraft(); d.sheet.on = false; await ownerAct('o-save'); O.gsMsg = { ok: true, t: 'Disconnected.' }; renderOwner(); return true; }
   if (a === 'o-gs-read') { const u = String(oDraft().sheet.url || '').trim(); if (!u) { O.gsMsg = { ok: false, t: 'Paste your Web app link first.' }; renderOwner(); return true; } await oGsRead(u, ''); return true; }
   if (a === 'o-gs-test' || a === 'o-gs-all') {
     if (O.dirty) { O.gsMsg = { ok: false, t: 'Tap Save first, then test.' }; renderOwner(); return true; }
@@ -2299,9 +2317,17 @@ const tNoStylist = date => tAll().filter(b => !b.staff && b.date === date && b.s
 const tTake = d => { (d.bookings || []).forEach(b => { if (TVIS.includes(b.status)) T.live.set(b.id, b); else T.live.delete(b.id); if (b.updated > T.since) T.since = b.updated; }); if (d.staff) T.staff = d.staff; if (d.salon) T.salon = d.salon; };
 
 function tRow(b, nextId, ro) {
-  const conf = b.status === 'confirmed', here = conf && b.attended;
-  return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + '</span></div>' +
-    (ro ? '' : '<div class="t-bk-a">' + (conf ? (here ? '<span class="chip good">Attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + esc(b.id) + '|0">Unattend</button>' : '<button class="btn btn-primary btn-sm" data-act="t-att" data-arg="' + esc(b.id) + '|1">' + ic('check', 14) + ' Attend</button>') : chip(b.status)) + '</div>') + '</article>';
+  const conf = b.status === 'confirmed', at = b.attended || 0, here = conf && at === 1, nope = conf && at === 2, auto = b.status === 'cancelled' && at === 3, id = esc(b.id);
+  let acts = '';
+  if (!ro) {
+    if (conf && !at) acts = '<button class="btn btn-primary btn-sm" data-act="t-att" data-arg="' + id + '|1">' + ic('check', 14) + ' Attended</button><button class="btn btn-ghost btn-sm t-no" data-act="t-att" data-arg="' + id + '|2">✕ Not attended</button>';
+    else if (here) acts = '<span class="chip good">Attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + id + '|0">Undo</button>';
+    else if (nope) acts = '<span class="chip bad">Not attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + id + '|0">Undo</button>';
+    else if (auto) acts = '<span class="chip bad">Auto-cancelled · not marked in time</span>';
+    else acts = chip(b.status);
+  }
+  return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (nope ? ' nope' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + '</span></div>' +
+    (acts ? '<div class="t-bk-a">' + acts + '</div>' : '') + '</article>';
 }
 const tUp = (id, from, skip) => tAll().filter(b => (id === '' ? !b.staff : b.staff === id) && b.date > from && b.date !== skip && b.status === 'confirmed').sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start);
 function tUpHTML(id, t, date) {
@@ -2327,7 +2353,7 @@ function tBody() {
   const cnt = id => tBook(id, t).filter(b => b.status === 'confirmed' || b.status === 'done').length, un = tNoStylist(t).length;
   return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + T.staff.length + '</em></h2></div><div class="t-list">' + T.staff.map(s => { const n = cnt(s.id), up = tUp(s.id, t, '').length; return '<button class="t-row" data-act="t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + ' today' + (up ? ' · ' + up + ' coming up' : '') + '</small><i>›</i></button>'; }).join('') +
     (un ? '<button class="t-row warn" data-act="t-sel" data-arg="_un"><span class="av">?</span><b>Not given to a stylist yet</b><small>' + un + ' today</small><i>›</i></button>' : '') + '</div>' +
-    '<p class="fine left">Tap your name to see your customers day by day. Tap <b>Attend</b> when a customer arrives — it flips to Unattend if you tapped by mistake.</p>';
+    '<p class="fine left">Tap your name to see your customers day by day. Tap <b>Attended</b> when a customer arrives, or <b>Not attended</b> if they don’t come. Unmarked bookings are cancelled automatically 30 minutes after their time.</p>';
 }
 function renderTeam() {
   applySeason();
@@ -2376,8 +2402,8 @@ async function teamClick(e) {
   if (a === 't-sel') { T.sel = arg; T.date = null; renderTeam(); window.scrollTo(0, 0); return; }
   if (a === 't-day') { T.date = arg; renderTeam(); return; }
   if (a === 't-att') {
-    const p = arg.split('|'), on = p[1] === '1';
-    try { const d = await api('/api/team/attend', { tpin: T.pin, body: { id: p[0], attended: on ? 1 : 0 } }); tTake({ bookings: [d.booking] }); toast(on ? d.booking.name.split(' ')[0] + ' marked attended' : 'Marked not attended', 'good', 2500); renderTeam(); }
+    const p = arg.split('|'), v = Number(p[1]) || 0;
+    try { const d = await api('/api/team/attend', { tpin: T.pin, body: { id: p[0], attended: v } }); tTake({ bookings: [d.booking] }); toast(v === 1 ? d.booking.name.split(' ')[0] + ' marked attended' : v === 2 ? d.booking.name.split(' ')[0] + ' marked not attended' : 'Mark removed', 'good', 2500); renderTeam(); }
     catch (er) { toast(er.message, 'bad'); tPoll(); }
   }
 }
