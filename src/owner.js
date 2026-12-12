@@ -293,7 +293,7 @@ function settingsHTML() {
     svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s, dispBase(d)))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s, dispBase(d)) + '"></label></div>'; }).join('') + '</details>';
   const staffSet = d.staff.map((st, i) => '<div class="st-row"><label class="fld st-n"><span>Name</span><input data-set="staff.' + i + '.name" value="' + esc(st.name) + '" maxlength="24"></label><button class="icon-b" aria-label="Remove ' + esc(st.name) + '" data-act="o-t-rm" data-arg="' + esc(st.id) + '">' + ic('trash', 18) + '</button>' +
     '<div class="two"><label class="fld"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (st.target || '') + '"></label><label class="fld"><span>Commission %</span><input inputmode="numeric" maxlength="3" data-set="staff.' + i + '.commission" data-num="1" value="' + (st.commission || '') + '" placeholder="e.g. 20"></label></div></div>').join('') +
-    '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 14) + ' Add stylist</button><p class="fine left">Commission % is worked out automatically from what each stylist collects, after supplies cost — see Insights → Stylist earnings. Stylists see only their customers on the separate Team page (set up below).</p>';
+    '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 14) + ' Add stylist</button>' + stLinksHTML() + '<p class="fine left">Commission % is worked out automatically from what each stylist collects, after supplies cost — see Insights → Stylist earnings. Stylists see only their customers on the separate Team page (set up below).</p>';
   const teamSet = '<p class="fine left">Your stylists open their own page — separate from Owner and Customer — and see only names, services, times and who has arrived (no phone numbers or money). Give them the link and the Team PIN.</p>' +
     '<div class="link-row"><input readonly id="team-url" value="' + esc(location.origin + '/team') + '" aria-label="Team page link"><button class="btn btn-ghost btn-sm" data-act="o-team-copy">Copy link</button></div>' +
     '<label class="fld"><span>Team PIN (4 digits) <em>default 1234</em></span><input inputmode="numeric" maxlength="4" data-set="salon.teamPin" value="' + esc(d.salon.teamPin || '1234') + '" placeholder="1234"></label>';
@@ -445,6 +445,12 @@ async function oStatus(id, status, extra) {
   const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status }, extra || {}) });
   O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; return d.booking;
 }
+/* Private per-stylist links: each stylist opens only their own customers; the long random code in the link is checked on the server. */
+function stLinksHTML() {
+  const L = O.links;
+  if (!L) return '<button class="btn btn-ghost btn-sm" data-act="o-links">' + ic('lock', 14) + ' Stylist private links</button>';
+  return '<div class="st-links"><h4>Private links</h4>' + L.map(x => '<div class="st-link"><b>' + esc(x.name) + '</b><div><button class="btn btn-ghost btn-sm" data-act="o-link-copy" data-arg="' + esc(x.id) + '">Copy link</button><button class="btn btn-ghost btn-sm" data-act="o-link-new" data-arg="' + esc(x.id) + '">New link</button></div></div>').join('') + '<p class="fine left">Send each stylist their own link. It shows only that stylist’s customers (today and upcoming). “New link” instantly stops the old one. New stylists get a link after you Save, then tap here again.</p></div>';
+}
 async function ownerAct(a, arg, el) {
   if (a.startsWith('o-') && (await menuAct(a, arg) || await cardAct(a, arg))) return true;
   if (a === 'o-login') { oLogin(); return true; }
@@ -524,6 +530,8 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-csv-cust') { oCustomersCsv(); return true; }
   if (a === 'o-logout') { O.authed = false; O.pin = ''; lsDel('lr.pin'); clearInterval(pollT); O.live = new Map(); O.draft = null; renderLogin(); return true; }
   /* settings */
+  if (a === 'o-links' || a === 'o-link-new') { try { const r = await api('/api/owner/stylist-links', a === 'o-link-new' ? { pin: O.pin, body: { id: arg } } : { pin: O.pin }); O.links = r.links; renderOwner(); if (a === 'o-link-new') toast('New link made — the old one stopped working.', 'good'); } catch (er) { toast(er.message, 'bad'); } return true; }
+  if (a === 'o-link-copy') { const x = (O.links || []).find(l => l.id === arg); if (x) { const u = location.origin + '/s/' + x.token; try { await navigator.clipboard.writeText(u); toast('Link for ' + x.name + ' copied', 'good'); } catch (e) { prompt('Copy this link', u); } } return true; }
   if (a === 'o-add-staff') { const id = 's' + Date.now().toString(36); oDraft().staff.push({ id, name: 'New stylist', target: 100000, commission: 0 }); O.dirty = true; O.setOpen.staff = true; renderOwner(); toast('Name them, then tap Save.', 'info', 3500); return true; }
   if (a === 'o-t-rm') { const d = oDraft(), i = d.staff.findIndex(x => x.id === arg); if (i < 0) return true; if (d.staff.length < 2) { toast('Keep at least one stylist.', 'info'); return true; } if (!window.confirm('Remove ' + d.staff[i].name + '? Their upcoming bookings become “not assigned” so you can hand them to someone else. Past records stay.')) return true; d.staff.splice(i, 1); O.dirty = true; O.team.sel = ''; renderOwner(); return true; }
   if (a === 'o-dp-apply') { const d = oDraft(), amt = Math.round(+d.salon.disp); if (!(amt >= 0 && amt <= 5000)) { toast('Enter an amount in rupees between 0 and 5000.', 'bad'); return true; } d.services.forEach(s => { s.disp = amt; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Every service now uses ' + inr(amt) + ' of supplies — tap Save to keep it.', 'good', 4200); return true; }

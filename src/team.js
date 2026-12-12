@@ -3,7 +3,7 @@
    its own link, its own 4-digit Team PIN (the owner sets it in Settings), its own data feed.
    It only ever shows names, services, times and who has arrived — no phone numbers, money or settings.
    ===================================================================== */
-const T = { authed: false, pin: lsGet('lr.tpin') || '', checking: false, err: '', off: false, live: new Map(), since: 0, staff: [], salon: '', sel: '', date: null, busy: false };
+const T = { me: '', authed: false, pin: lsGet('lr.tpin') || '', checking: false, err: '', off: false, live: new Map(), since: 0, staff: [], salon: '', sel: '', date: null, busy: false };
 const TVIS = ['confirmed', 'done', 'noshow', 'cancelled'];
 const tAll = () => Array.from(T.live.values());
 const tDate = () => T.date || nowIST().date;
@@ -32,7 +32,7 @@ function tUpHTML(id, t, date) {
   return '<section class="t-up">' + h + '</section>';
 }
 function tBody() {
-  const t = nowIST().date, date = tDate(), sel = T.sel;
+  const t = nowIST().date, date = tDate(), sel = T.me && T.staff[0] ? T.staff[0].id : T.sel;
   const dayBar = '<div class="t-day"><button class="icon-b" aria-label="Previous day" data-act="t-day" data-arg="' + addDays(date, -1) + '">‹</button><div><b>' + (date === t ? 'Today' : relDay(date)) + '</b><small>' + longDay(date) + '</small></div><button class="icon-b" aria-label="Next day" data-act="t-day" data-arg="' + addDays(date, 1) + '">›</button></div>' +
     (date !== t ? '<div class="center"><button class="linkb" data-act="t-day" data-arg="' + t + '">Back to today</button></div>' : '');
   const empty = '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings show up here by themselves.</p></div>';
@@ -43,7 +43,7 @@ function tBody() {
   const st = T.staff.find(x => x.id === sel);
   if (st) {
     const l = tBook(st.id, date), nx = date >= t ? (l.find(b => b.status === 'confirmed' && !b.attended) || {}).id : '';
-    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, nx)).join('') : empty) + tUpHTML(st.id, t, date);
+    return (T.me ? '' : '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button>') + '<div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, nx)).join('') : empty) + tUpHTML(st.id, t, date);
   }
   const cnt = id => tBook(id, t).filter(b => b.status === 'confirmed' || b.status === 'done').length, un = tNoStylist(t).length;
   return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + T.staff.length + '</em></h2></div><div class="t-list">' + T.staff.map(s => { const n = cnt(s.id), up = tUp(s.id, t, '').length; return '<button class="t-row" data-act="t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + ' today' + (up ? ' · ' + up + ' coming up' : '') + '</small><i>›</i></button>'; }).join('') +
@@ -53,9 +53,10 @@ function tBody() {
 function renderTeam() {
   applySeason();
   if (!T.authed) { tLogin(); return; }
-  $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>Team</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div><button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button></div><div class="o-body">' + tBody() + '</div></div>';
+  $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>Team</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' + (T.me ? '' : '<button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button>') + '</div><div class="o-body">' + tBody() + '</div></div>';
 }
 function tLogin() {
+  if (T.me) { $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>' + (T.checking ? 'Opening your page…' : 'Link not valid') + '</h1>' + (T.checking ? '' : '<p class="muted">' + esc(T.err || 'This link is no longer valid. Ask the owner for your new link.') + '</p>') + '</section></div>'; return; }
   $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>Team sign-in</h1><p class="muted">' + (T.off ? 'The Team page is switched off. Ask the owner to set a Team PIN in Settings.' : 'Enter the 4-digit Team PIN to see today’s customers.') + '</p>' +
     (T.off ? '' : '<input id="tpin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="4-digit Team PIN">') +
     (T.err ? '<div class="alert bad">' + esc(T.err) + '</div>' : '') +
@@ -63,14 +64,14 @@ function tLogin() {
   const p = $('#tpin'); if (p) p.focus({ preventScroll: true });
 }
 async function tLoad(pin, first) {
-  const d = await api('/api/team/state?since=' + (first ? 0 : T.since), { tpin: pin });
+  const d = T.me ? await api('/api/me/state?since=' + (first ? 0 : T.since), { st: T.me }) : await api('/api/team/state?since=' + (first ? 0 : T.since), { tpin: pin });
   if (first) { T.live = new Map(); T.since = 0; }
   tTake(d); return d;
 }
 async function tSignIn(pin) {
   T.checking = true; T.err = ''; T.off = false; tLogin();
   try { await tLoad(pin, true); T.authed = true; T.checking = false; T.pin = pin; lsSet('lr.tpin', pin); renderTeam(); tStart(); }
-  catch (e) { T.checking = false; T.authed = false; if (e.status === 403) T.off = true; else T.err = e.status === 401 ? 'That PIN is not right.' : e.message; lsDel('lr.tpin'); T.pin = ''; tLogin(); }
+  catch (e) { T.checking = false; T.authed = false; if (e.status === 403) T.off = true; else T.err = e.status === 401 ? (T.me ? 'This link is no longer valid. Ask the owner for your new link.' : 'That PIN is not right.') : e.message; if (!T.me) { lsDel('lr.tpin'); T.pin = ''; } tLogin(); }
 }
 let tPollT = null;
 async function tPoll() {
@@ -85,6 +86,7 @@ async function tPoll() {
 function tStart() { clearInterval(tPollT); tPollT = setInterval(tPoll, 2000); }
 function tEnter() {
   T.sel = ''; T.date = null; clearInterval(tPollT);
+  if (T.me) { if (T.authed) { renderTeam(); tStart(); tPoll(); } else tSignIn(''); return; }
   if (T.authed) { renderTeam(); tStart(); tPoll(); }
   else if (T.pin) tSignIn(T.pin);
   else tLogin();
@@ -98,7 +100,7 @@ async function teamClick(e) {
   if (a === 't-day') { T.date = arg; renderTeam(); return; }
   if (a === 't-att') {
     const p = arg.split('|'), v = Number(p[1]) || 0;
-    try { const d = await api('/api/team/attend', { tpin: T.pin, body: { id: p[0], attended: v } }); tTake({ bookings: [d.booking] }); toast(v === 1 ? d.booking.name.split(' ')[0] + ' marked attended' : v === 2 ? d.booking.name.split(' ')[0] + ' marked not attended' : 'Mark removed', 'good', 2500); renderTeam(); }
+    try { const d = await api(T.me ? '/api/me/attend' : '/api/team/attend', { tpin: T.pin, st: T.me, body: { id: p[0], attended: v } }); tTake({ bookings: [d.booking] }); toast(v === 1 ? d.booking.name.split(' ')[0] + ' marked attended' : v === 2 ? d.booking.name.split(' ')[0] + ' marked not attended' : 'Mark removed', 'good', 2500); renderTeam(); }
     catch (er) { toast(er.message, 'bad'); tPoll(); }
   }
 }

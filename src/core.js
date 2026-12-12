@@ -46,6 +46,7 @@ async function api(path, opt) {
   if (opt.pin) headers['x-pin'] = opt.pin;
   if (opt.wpin) headers['x-wpin'] = opt.wpin;
   if (opt.tpin) headers['x-tpin'] = opt.tpin;
+  if (opt.st) headers['x-st'] = opt.st;
   /* Network blips and brief server hiccups are retried automatically (twice) before the person ever sees an error.
      Safe because bookings are idempotent on the server and everything else is a plain read or overwrite. */
   let res, data = {};

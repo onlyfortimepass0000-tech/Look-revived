@@ -937,6 +937,10 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 #brandfoot a { font-weight: 800; font-size: 14px; color: var(--ink); text-decoration: none; margin-top: 4px; }
 body.m-owner #brandfoot { display: none; }
 
+/* stylist private links */
+.st-links{margin:12px 0 4px;padding:12px;border:1px solid var(--line);border-radius:14px}.st-links h4{margin:0 0 8px;font-size:14px}
+.st-link{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}.st-link div{display:flex;gap:6px}
+
 </style>
 </head>
 <body>
@@ -1239,6 +1243,7 @@ async function api(path, opt) {
   if (opt.pin) headers['x-pin'] = opt.pin;
   if (opt.wpin) headers['x-wpin'] = opt.wpin;
   if (opt.tpin) headers['x-tpin'] = opt.tpin;
+  if (opt.st) headers['x-st'] = opt.st;
   /* Network blips and brief server hiccups are retried automatically (twice) before the person ever sees an error.
      Safe because bookings are idempotent on the server and everything else is a plain read or overwrite. */
   let res, data = {};
@@ -1954,7 +1959,7 @@ function settingsHTML() {
     svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s, dispBase(d)))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s, dispBase(d)) + '"></label></div>'; }).join('') + '</details>';
   const staffSet = d.staff.map((st, i) => '<div class="st-row"><label class="fld st-n"><span>Name</span><input data-set="staff.' + i + '.name" value="' + esc(st.name) + '" maxlength="24"></label><button class="icon-b" aria-label="Remove ' + esc(st.name) + '" data-act="o-t-rm" data-arg="' + esc(st.id) + '">' + ic('trash', 18) + '</button>' +
     '<div class="two"><label class="fld"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (st.target || '') + '"></label><label class="fld"><span>Commission %</span><input inputmode="numeric" maxlength="3" data-set="staff.' + i + '.commission" data-num="1" value="' + (st.commission || '') + '" placeholder="e.g. 20"></label></div></div>').join('') +
-    '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 14) + ' Add stylist</button><p class="fine left">Commission % is worked out automatically from what each stylist collects, after supplies cost — see Insights → Stylist earnings. Stylists see only their customers on the separate Team page (set up below).</p>';
+    '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 14) + ' Add stylist</button>' + stLinksHTML() + '<p class="fine left">Commission % is worked out automatically from what each stylist collects, after supplies cost — see Insights → Stylist earnings. Stylists see only their customers on the separate Team page (set up below).</p>';
   const teamSet = '<p class="fine left">Your stylists open their own page — separate from Owner and Customer — and see only names, services, times and who has arrived (no phone numbers or money). Give them the link and the Team PIN.</p>' +
     '<div class="link-row"><input readonly id="team-url" value="' + esc(location.origin + '/team') + '" aria-label="Team page link"><button class="btn btn-ghost btn-sm" data-act="o-team-copy">Copy link</button></div>' +
     '<label class="fld"><span>Team PIN (4 digits) <em>default 1234</em></span><input inputmode="numeric" maxlength="4" data-set="salon.teamPin" value="' + esc(d.salon.teamPin || '1234') + '" placeholder="1234"></label>';
@@ -2106,6 +2111,12 @@ async function oStatus(id, status, extra) {
   const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status }, extra || {}) });
   O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; return d.booking;
 }
+/* Private per-stylist links: each stylist opens only their own customers; the long random code in the link is checked on the server. */
+function stLinksHTML() {
+  const L = O.links;
+  if (!L) return '<button class="btn btn-ghost btn-sm" data-act="o-links">' + ic('lock', 14) + ' Stylist private links</button>';
+  return '<div class="st-links"><h4>Private links</h4>' + L.map(x => '<div class="st-link"><b>' + esc(x.name) + '</b><div><button class="btn btn-ghost btn-sm" data-act="o-link-copy" data-arg="' + esc(x.id) + '">Copy link</button><button class="btn btn-ghost btn-sm" data-act="o-link-new" data-arg="' + esc(x.id) + '">New link</button></div></div>').join('') + '<p class="fine left">Send each stylist their own link. It shows only that stylist’s customers (today and upcoming). “New link” instantly stops the old one. New stylists get a link after you Save, then tap here again.</p></div>';
+}
 async function ownerAct(a, arg, el) {
   if (a.startsWith('o-') && (await menuAct(a, arg) || await cardAct(a, arg))) return true;
   if (a === 'o-login') { oLogin(); return true; }
@@ -2185,6 +2196,8 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-csv-cust') { oCustomersCsv(); return true; }
   if (a === 'o-logout') { O.authed = false; O.pin = ''; lsDel('lr.pin'); clearInterval(pollT); O.live = new Map(); O.draft = null; renderLogin(); return true; }
   /* settings */
+  if (a === 'o-links' || a === 'o-link-new') { try { const r = await api('/api/owner/stylist-links', a === 'o-link-new' ? { pin: O.pin, body: { id: arg } } : { pin: O.pin }); O.links = r.links; renderOwner(); if (a === 'o-link-new') toast('New link made — the old one stopped working.', 'good'); } catch (er) { toast(er.message, 'bad'); } return true; }
+  if (a === 'o-link-copy') { const x = (O.links || []).find(l => l.id === arg); if (x) { const u = location.origin + '/s/' + x.token; try { await navigator.clipboard.writeText(u); toast('Link for ' + x.name + ' copied', 'good'); } catch (e) { prompt('Copy this link', u); } } return true; }
   if (a === 'o-add-staff') { const id = 's' + Date.now().toString(36); oDraft().staff.push({ id, name: 'New stylist', target: 100000, commission: 0 }); O.dirty = true; O.setOpen.staff = true; renderOwner(); toast('Name them, then tap Save.', 'info', 3500); return true; }
   if (a === 'o-t-rm') { const d = oDraft(), i = d.staff.findIndex(x => x.id === arg); if (i < 0) return true; if (d.staff.length < 2) { toast('Keep at least one stylist.', 'info'); return true; } if (!window.confirm('Remove ' + d.staff[i].name + '? Their upcoming bookings become “not assigned” so you can hand them to someone else. Past records stay.')) return true; d.staff.splice(i, 1); O.dirty = true; O.team.sel = ''; renderOwner(); return true; }
   if (a === 'o-dp-apply') { const d = oDraft(), amt = Math.round(+d.salon.disp); if (!(amt >= 0 && amt <= 5000)) { toast('Enter an amount in rupees between 0 and 5000.', 'bad'); return true; } d.services.forEach(s => { s.disp = amt; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Every service now uses ' + inr(amt) + ' of supplies — tap Save to keep it.', 'good', 4200); return true; }
@@ -2367,7 +2380,7 @@ function oCustomersCsv() {
    its own link, its own 4-digit Team PIN (the owner sets it in Settings), its own data feed.
    It only ever shows names, services, times and who has arrived — no phone numbers, money or settings.
    ===================================================================== */
-const T = { authed: false, pin: lsGet('lr.tpin') || '', checking: false, err: '', off: false, live: new Map(), since: 0, staff: [], salon: '', sel: '', date: null, busy: false };
+const T = { me: '', authed: false, pin: lsGet('lr.tpin') || '', checking: false, err: '', off: false, live: new Map(), since: 0, staff: [], salon: '', sel: '', date: null, busy: false };
 const TVIS = ['confirmed', 'done', 'noshow', 'cancelled'];
 const tAll = () => Array.from(T.live.values());
 const tDate = () => T.date || nowIST().date;
@@ -2396,7 +2409,7 @@ function tUpHTML(id, t, date) {
   return '<section class="t-up">' + h + '</section>';
 }
 function tBody() {
-  const t = nowIST().date, date = tDate(), sel = T.sel;
+  const t = nowIST().date, date = tDate(), sel = T.me && T.staff[0] ? T.staff[0].id : T.sel;
   const dayBar = '<div class="t-day"><button class="icon-b" aria-label="Previous day" data-act="t-day" data-arg="' + addDays(date, -1) + '">‹</button><div><b>' + (date === t ? 'Today' : relDay(date)) + '</b><small>' + longDay(date) + '</small></div><button class="icon-b" aria-label="Next day" data-act="t-day" data-arg="' + addDays(date, 1) + '">›</button></div>' +
     (date !== t ? '<div class="center"><button class="linkb" data-act="t-day" data-arg="' + t + '">Back to today</button></div>' : '');
   const empty = '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings show up here by themselves.</p></div>';
@@ -2407,7 +2420,7 @@ function tBody() {
   const st = T.staff.find(x => x.id === sel);
   if (st) {
     const l = tBook(st.id, date), nx = date >= t ? (l.find(b => b.status === 'confirmed' && !b.attended) || {}).id : '';
-    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, nx)).join('') : empty) + tUpHTML(st.id, t, date);
+    return (T.me ? '' : '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button>') + '<div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, nx)).join('') : empty) + tUpHTML(st.id, t, date);
   }
   const cnt = id => tBook(id, t).filter(b => b.status === 'confirmed' || b.status === 'done').length, un = tNoStylist(t).length;
   return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + T.staff.length + '</em></h2></div><div class="t-list">' + T.staff.map(s => { const n = cnt(s.id), up = tUp(s.id, t, '').length; return '<button class="t-row" data-act="t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + ' today' + (up ? ' · ' + up + ' coming up' : '') + '</small><i>›</i></button>'; }).join('') +
@@ -2417,9 +2430,10 @@ function tBody() {
 function renderTeam() {
   applySeason();
   if (!T.authed) { tLogin(); return; }
-  $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>Team</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div><button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button></div><div class="o-body">' + tBody() + '</div></div>';
+  $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>Team</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' + (T.me ? '' : '<button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button>') + '</div><div class="o-body">' + tBody() + '</div></div>';
 }
 function tLogin() {
+  if (T.me) { $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>' + (T.checking ? 'Opening your page…' : 'Link not valid') + '</h1>' + (T.checking ? '' : '<p class="muted">' + esc(T.err || 'This link is no longer valid. Ask the owner for your new link.') + '</p>') + '</section></div>'; return; }
   $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>Team sign-in</h1><p class="muted">' + (T.off ? 'The Team page is switched off. Ask the owner to set a Team PIN in Settings.' : 'Enter the 4-digit Team PIN to see today’s customers.') + '</p>' +
     (T.off ? '' : '<input id="tpin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="4-digit Team PIN">') +
     (T.err ? '<div class="alert bad">' + esc(T.err) + '</div>' : '') +
@@ -2427,14 +2441,14 @@ function tLogin() {
   const p = $('#tpin'); if (p) p.focus({ preventScroll: true });
 }
 async function tLoad(pin, first) {
-  const d = await api('/api/team/state?since=' + (first ? 0 : T.since), { tpin: pin });
+  const d = T.me ? await api('/api/me/state?since=' + (first ? 0 : T.since), { st: T.me }) : await api('/api/team/state?since=' + (first ? 0 : T.since), { tpin: pin });
   if (first) { T.live = new Map(); T.since = 0; }
   tTake(d); return d;
 }
 async function tSignIn(pin) {
   T.checking = true; T.err = ''; T.off = false; tLogin();
   try { await tLoad(pin, true); T.authed = true; T.checking = false; T.pin = pin; lsSet('lr.tpin', pin); renderTeam(); tStart(); }
-  catch (e) { T.checking = false; T.authed = false; if (e.status === 403) T.off = true; else T.err = e.status === 401 ? 'That PIN is not right.' : e.message; lsDel('lr.tpin'); T.pin = ''; tLogin(); }
+  catch (e) { T.checking = false; T.authed = false; if (e.status === 403) T.off = true; else T.err = e.status === 401 ? (T.me ? 'This link is no longer valid. Ask the owner for your new link.' : 'That PIN is not right.') : e.message; if (!T.me) { lsDel('lr.tpin'); T.pin = ''; } tLogin(); }
 }
 let tPollT = null;
 async function tPoll() {
@@ -2449,6 +2463,7 @@ async function tPoll() {
 function tStart() { clearInterval(tPollT); tPollT = setInterval(tPoll, 2000); }
 function tEnter() {
   T.sel = ''; T.date = null; clearInterval(tPollT);
+  if (T.me) { if (T.authed) { renderTeam(); tStart(); tPoll(); } else tSignIn(''); return; }
   if (T.authed) { renderTeam(); tStart(); tPoll(); }
   else if (T.pin) tSignIn(T.pin);
   else tLogin();
@@ -2462,7 +2477,7 @@ async function teamClick(e) {
   if (a === 't-day') { T.date = arg; renderTeam(); return; }
   if (a === 't-att') {
     const p = arg.split('|'), v = Number(p[1]) || 0;
-    try { const d = await api('/api/team/attend', { tpin: T.pin, body: { id: p[0], attended: v } }); tTake({ bookings: [d.booking] }); toast(v === 1 ? d.booking.name.split(' ')[0] + ' marked attended' : v === 2 ? d.booking.name.split(' ')[0] + ' marked not attended' : 'Mark removed', 'good', 2500); renderTeam(); }
+    try { const d = await api(T.me ? '/api/me/attend' : '/api/team/attend', { tpin: T.pin, st: T.me, body: { id: p[0], attended: v } }); tTake({ bookings: [d.booking] }); toast(v === 1 ? d.booking.name.split(' ')[0] + ' marked attended' : v === 2 ? d.booking.name.split(' ')[0] + ' marked not attended' : 'Mark removed', 'good', 2500); renderTeam(); }
     catch (er) { toast(er.message, 'bad'); tPoll(); }
   }
 }
@@ -2838,7 +2853,8 @@ function navigate(view, tab) {
   route(); window.scrollTo(0, 0);
 }
 function route() {
-  const h = location.hash || (/^\/team\/?$/.test(location.pathname) ? '#/team' : '#/book'), m = h.match(/^#\/owner(?:\/(\w+))?/);
+  const sm = location.pathname.match(/^\/s\/([0-9a-f]{30,})\/?$/); if (sm) T.me = sm[1];
+  const h = T.me ? '#/team' : location.hash || (/^\/team\/?$/.test(location.pathname) ? '#/team' : '#/book'), m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
   if (h.startsWith('#/team')) UI.view = 'team';
   else if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
