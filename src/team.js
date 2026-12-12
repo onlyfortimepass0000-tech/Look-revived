@@ -56,7 +56,7 @@ function renderTeam() {
   $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>Team</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div><button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button></div><div class="o-body">' + tBody() + '</div></div>';
 }
 function tLogin() {
-  $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic">' + ic('user', 26) + '</div><h1>Team sign-in</h1><p class="muted">' + (T.off ? 'The Team page is switched off. Ask the owner to set a Team PIN in Settings.' : 'Enter the 4-digit Team PIN to see today’s customers.') + '</p>' +
+  $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>Team sign-in</h1><p class="muted">' + (T.off ? 'The Team page is switched off. Ask the owner to set a Team PIN in Settings.' : 'Enter the 4-digit Team PIN to see today’s customers.') + '</p>' +
     (T.off ? '' : '<input id="tpin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="4-digit Team PIN">') +
     (T.err ? '<div class="alert bad">' + esc(T.err) + '</div>' : '') +
     (T.off ? '' : '<button class="btn btn-primary btn-lg btn-block" data-act="t-login">' + (T.checking ? 'Checking…' : 'Open team page') + '</button>') + '</section></div>';
