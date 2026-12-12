@@ -18,7 +18,7 @@ function cardModalHTML() {
   const k = O.card; if (!k) return '';
   const first = (k.name || 'your customer').split(' ')[0];
   if (k.url) {
-    const msg = 'Hi ' + first + '! ✨ Your ' + oCfg().salon.name + ' glow-up card is ready — have a look and share it with your friends:\n' + k.url;
+    const msg = '✨ *' + first + ', your glow-up card is ready!* ✨\n\nWe made a little something from your visit to ' + oCfg().salon.name + ' — tap to see it, save it and share it with your friends 👇\n' + k.url + '\n\n_Book your next glow-up anytime: ' + location.origin + '_';
     return '<div class="modal-bg" data-act="o-close"><div class="modal card-m" role="dialog" aria-label="Achievement card" data-stop="1"><h2>Card ready ✨</h2><canvas id="cc" class="cc" width="1080" height="1350"></canvas>' +
       '<p class="muted">Link for ' + esc(first) + ': <b>' + esc(k.url.replace(/^https?:\/\//, '')) + '</b></p>' +
       '<div class="m-act cc-act"><a class="btn btn-wa" target="_blank" rel="noopener" href="' + esc(waLink(k.phone, msg)) + '">' + ic('wa', 16) + ' Send on WhatsApp</a><button class="btn btn-ghost" data-act="o-card-copy">Copy link</button>' +
@@ -85,7 +85,8 @@ async function cardAct(a, arg) {
     k.busy = true; oRefreshModal();
     try {
       cardDraw(); const cv = $('#cc'); let q = .88, img = cv.toDataURL('image/jpeg', q); while (img.length > 900000 && q > .5) { q -= .08; img = cv.toDataURL('image/jpeg', q); }
-      const r = await api('/api/owner/card', { pin: O.pin, body: { phone: k.phone, name: k.name, title: k.title, review: k.review, img } });
+      const tc = document.createElement('canvas'); tc.width = 480; tc.height = 600; tc.getContext('2d').drawImage(cv, 0, 0, 480, 600); let tq = .72, thumb = tc.toDataURL('image/jpeg', tq); while (thumb.length > 110000 && tq > .4) { tq -= .08; thumb = tc.toDataURL('image/jpeg', tq); }
+      const r = await api('/api/owner/card', { pin: O.pin, body: { phone: k.phone, name: k.name, title: k.title, review: k.review, img, thumb } });
       k.url = location.origin + '/c/' + r.id; k.dataUrl = img;
     } catch (e) { toast(e.message, 'bad', 5000); }
     k.busy = false; oRefreshModal(); return true;

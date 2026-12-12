@@ -29,7 +29,7 @@ function parse(v, d) { if (v && typeof v === 'object') return v; try { return JS
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '8';
+const SCHEMA_V = '9';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -61,6 +61,7 @@ function ensure(db) {
       ['CREATE INDEX IF NOT EXISTS coin_adj_phone ON coin_adj(phone)'],
       ['CREATE TABLE IF NOT EXISTS cards (id TEXT PRIMARY KEY, phone TEXT, name TEXT, title TEXT, review TEXT, img TEXT, created BIGINT)'],
       ['CREATE INDEX IF NOT EXISTS cards_phone ON cards(phone)'],
+      ['ALTER TABLE cards ADD COLUMN IF NOT EXISTS thumb TEXT'],
       ['CREATE TABLE IF NOT EXISTS dues_archive (id TEXT, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT, archived BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS coin_adj_archive (id TEXT, phone TEXT, booking_id TEXT, delta INT, note TEXT, created BIGINT, archived BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS passes_archive (phone TEXT, valid_to TEXT, archived BIGINT)'],
@@ -480,19 +481,19 @@ async function handle(request) {
 
   if (path === '/api/config') return json({ config: publicConfig(cfg), now }, 200, 'public, s-maxage=8, stale-while-revalidate=20');
   if (path === '/api/card/img') {
-    const r = await db.q('SELECT img FROM cards WHERE id = $1', [String(q('id') || '').slice(0, 24)]);
+    const r = await db.q('SELECT img, thumb FROM cards WHERE id = $1', [String(q('id') || '').slice(0, 24)]);
     if (!r[0]) return new Response('Not found', { status: 404 });
-    const bin = atob(r[0].img), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const bin = atob((q('t') && r[0].thumb) ? r[0].thumb : r[0].img), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     return new Response(u8, { status: 200, headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' } });
   }
   if (path === '/api/card/page') {
     const id = String(q('id') || '').slice(0, 24), r = await db.q('SELECT id, name, title, review FROM cards WHERE id = $1', [id]), origin = url.origin, salon = (cfg.salon || {}).name || 'Look Revived';
-    const page = (status, inner, head) => new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' + head + '<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 0,#3a2620,#120d12 60%);color:#f4ead8;font:500 16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;padding:20px}main{width:100%;max-width:440px;text-align:center}img{width:100%;height:auto;border-radius:22px;display:block;box-shadow:0 30px 60px -20px #000}h1{font:600 22px Georgia,serif;margin:18px 0 4px}p{margin:6px 0 16px;color:#d9c9b0}.b{display:flex;flex-direction:column;gap:10px;margin:18px 0}a.btn{display:block;padding:14px 18px;border-radius:14px;text-decoration:none;font-weight:800;background:#e9c47a;color:#2a1a10}a.btn.g{background:transparent;color:#f4ead8;border:1.5px solid #6b5645}small{color:#9d8c78}</style></head><body><main>' + inner + '</main></body></html>', { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': status === 200 ? 'public, max-age=300' : 'no-store' } });
+    const page = (status, inner, head) => new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' + head + '<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 0,#3a2620,#120d12 60%);color:#f4ead8;font:500 16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;padding:20px}main{width:100%;max-width:440px;text-align:center}img{width:100%;height:auto;border-radius:22px;display:block;box-shadow:0 0 0 1.5px rgba(233,196,122,.55),0 40px 80px -24px #000,0 0 90px -30px rgba(233,196,122,.5);animation:in .7s ease both}@keyframes in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}h1{font:600 22px Georgia,serif;margin:18px 0 4px}p{margin:6px 0 16px;color:#d9c9b0}.b{display:flex;flex-direction:column;gap:10px;margin:18px 0}a.btn{display:block;padding:14px 18px;border-radius:14px;text-decoration:none;font-weight:800;background:#e9c47a;color:#2a1a10}a.btn.g{background:transparent;color:#f4ead8;border:1.5px solid #6b5645}small{color:#9d8c78}</style></head><body><main>' + inner + '</main></body></html>', { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': status === 200 ? 'public, max-age=300' : 'no-store' } });
     if (!r[0]) return page(404, '<h1>This card isn’t available</h1><p>The link may be wrong or the card was removed.</p><a class="btn" href="' + escH(origin) + '/">Visit ' + escH(salon) + '</a>', '<title>' + escH(salon) + '</title>');
-    const c = r[0], imgUrl = origin + '/api/card/img?id=' + escH(c.id), t = escH(c.name || 'A glow-up') + '’s glow-up at ' + escH(salon), rv = (cfg.salon || {}).review;
+    const c = r[0], imgUrl = origin + '/api/card/img?id=' + escH(c.id), ogUrl = imgUrl + '&amp;t=1', t = escH(c.name || 'A glow-up') + '’s glow-up at ' + escH(salon), rv = (cfg.salon || {}).review;
     return page(200, '<img src="' + imgUrl + '" alt="' + t + '"><h1>' + escH(c.title || 'Achievement unlocked') + '</h1>' + (c.review ? '<p>' + escH(c.review) + '</p>' : '') +
       '<div class="b"><a class="btn" href="' + escH(origin) + '/">Book your glow-up</a>' + (rv && /^https?:\/\//.test(rv) ? '<a class="btn g" href="' + escH(rv) + '" rel="noopener">Leave us a Google review</a>' : '') + '<a class="btn g" href="' + imgUrl + '" download="glow-up.jpg">Save image</a></div><small>' + escH(salon) + '</small>',
-      '<title>' + t + '</title><meta property="og:type" content="website"><meta property="og:title" content="' + t + '"><meta property="og:description" content="' + escH(c.review || 'Achievement unlocked ✨') + '"><meta property="og:image" content="' + imgUrl + '"><meta property="og:image:width" content="1080"><meta property="og:image:height" content="1350"><meta name="twitter:card" content="summary_large_image">');
+      '<title>' + t + '</title><meta property="og:type" content="website"><meta property="og:title" content="' + t + '"><meta property="og:description" content="' + escH(c.review || 'Achievement unlocked ✨') + '"><meta property="og:image" content="' + ogUrl + '"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="480"><meta property="og:image:height" content="600"><meta name="twitter:card" content="summary_large_image">');
   }
   if (path === '/api/wallet') {
     const none = status => json({ status, coins: 0, passUntil: null, earned: 0, due: 0, dues: [], history: [] });
@@ -610,8 +611,9 @@ async function handle(request) {
       const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.');
       const img = String(body.img || '').replace(/^data:image\/jpeg;base64,/, ''); if (!/^\/9j\//.test(img) || !/^[A-Za-z0-9+/=]+$/.test(img)) return fail('Send the card as a JPEG image.');
       if (img.length > 1200000) return fail('That card image is too large — try smaller photos.');
+      let thumb = String(body.thumb || '').replace(/^data:image\/jpeg;base64,/, ''); if (!/^\/9j\//.test(thumb) || !/^[A-Za-z0-9+/=]+$/.test(thumb) || thumb.length > 150000) thumb = '';
       const id = newId().slice(3) + newId().slice(3, 6);
-      await db.q('INSERT INTO cards (id, phone, name, title, review, img, created) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, ph, cleanText(body.name, 40), cleanText(body.title, 60), cleanText(body.review, 140), img, Date.now()]);
+      await db.q('INSERT INTO cards (id, phone, name, title, review, img, thumb, created) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [id, ph, cleanText(body.name, 40), cleanText(body.title, 60), cleanText(body.review, 140), img, thumb || null, Date.now()]);
       return json({ ok: true, id });
     }
     if (path === '/api/owner/wallets') {
