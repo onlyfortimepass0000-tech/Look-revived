@@ -18,9 +18,9 @@ function toggleTheme() { lsSet(THEME_KEY, curTheme() === 'dark' ? 'light' : 'dar
 function renderHeader() {
   applySeason();
   const own = isOwn(), tm = UI.view === 'team', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
-  if (tm) { $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><span class="brand"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></span><span class="role">Team</span><div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button></div></div></header>'; return; }
+  if (tm) { $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><span class="brand"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></span><span class="role">Team</span><div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button></div></div></header>'; return; }
   const up = C.my.filter(b => !isPast(b)).length;
-  $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="mono">LR</span><span class="bn">' + esc(name) + '</span></a>' +
+  $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></a>' +
     (own ? '<span class="role">' + 'Owner' + '</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
     '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
     '<a class="btn btn-ghost btn-xs sw-link" href="' + (own ? '#/book' : '#/owner/' + O.tab) + '">' + (own ? 'Customer' : 'Owner') + '</a></div></div></header>';
@@ -82,6 +82,8 @@ setInterval(() => { if (document.hidden) return; if (UI.view === 'my' && C.my.so
 setInterval(() => { if (!document.hidden && !isOwn() && UI.view !== 'team') cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
+function hideSplash() { const sp = $('#splash'); if (!sp) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }
+setTimeout(hideSplash, 6000);   // never keep the splash on screen if the network is slow
 async function boot() {
   applyTheme();
   $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>';
@@ -89,7 +91,7 @@ async function boot() {
   catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services, cats: DEFAULTS.cats, rewards: DEFAULTS.rewards, pass: DEFAULTS.pass, bundles: DEFAULTS.bundles })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
   applyCats(S.cfg);
   if (validPhone(C.phone)) loadWallet(C.phone).then(renderHeader);
-  route();
+  route(); hideSplash();
   if (S.mine.length) cLoadMy(true).then(renderHeader);
 }
 boot();
