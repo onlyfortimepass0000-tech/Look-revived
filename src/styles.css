@@ -894,3 +894,7 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .gs-ok { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--good-bg, #e6f4ea); color: var(--good); } .gs-ok span { font-size: 13px; color: var(--ink-2); }
 .gs-adv { margin-top: 12px; } .gs-adv summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink-2); padding: 8px 0; }
 .sch-n { flex-wrap: wrap; row-gap: 4px; }
+
+.sheet-warn { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; padding: 11px 14px; border-radius: 14px; background: color-mix(in srgb, #c0392b 10%, var(--surface)); border: 1px solid color-mix(in srgb, #c0392b 45%, var(--line)); font-size: 13px; line-height: 1.4; }
+.sheet-warn b { color: #c0392b; }
+.gs-kind { margin-bottom: 10px; } .gs-kind button { font-size: 13px; padding: 9px 6px; }

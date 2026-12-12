@@ -28,6 +28,7 @@ async function oPoll() {
   try {
     const d = await api('/api/owner/state?since=' + Math.max(0, O.since - 1) + '&cfgv=' + O.cfgv, { pin: O.pin });
     if (d.cfg) { O.cfg = d.cfg; O.cfgv = d.cfgv; if (!O.dirty) O.draft = null; }
+    if ((d.sheetErr || null) !== (O.sheetErr || null)) { O.sheetErr = d.sheetErr || null; const sb = $('#sheet-banner'); if (sb) sb.outerHTML = sheetBanner(); }
     const fresh = []; let changed = !!d.cfg;
     d.bookings.forEach(b => {
       const old = O.live.get(b.id); if (!old || old.updated !== b.updated || old.status !== b.status) changed = true;
@@ -53,7 +54,8 @@ function undoHTML() {
   return '<details class="undo-d" id="undo-d"' + (O.undoOpen ? ' open' : '') + '><summary><span>' + ic('undo', 16) + ' Undo a mistake</span><em class="pill">' + l.length + '</em><small>last 15 min</small></summary><ul class="undo-l">' +
     l.map(u => { const m = Math.floor((now - u.created) / 60000), left = Math.max(1, 15 - m); return '<li><div><b>' + esc(u.label) + '</b><small>' + (m < 1 ? 'just now' : m + ' min ago') + ' · ' + left + ' min left</small></div><button class="btn btn-ghost btn-sm" data-act="o-undo" data-arg="' + esc(u.id) + '">' + ic('undo', 14) + ' Undo</button></li>'; }).join('') + '</ul></details>';
 }
-const undoSlot = () => '<div id="undo-slot">' + undoHTML() + '</div>';
+const sheetBanner = () => '<div id="sheet-banner">' + (O.sheetErr ? '<div class="sheet-warn" role="alert"><b>⚠ Google Sheet</b><span>' + esc(O.sheetErr) + '</span></div>' : '') + '</div>';
+const undoSlot = () => sheetBanner() + '<div id="undo-slot">' + undoHTML() + '</div>';
 async function oUndo(force) {
   if (O.sample || !O.authed) return; if (!force && Date.now() - O.undoAt < 10000) return; O.undoAt = Date.now();
   try { const d = await api('/api/owner/undo', { pin: O.pin }); O.undo = d.items || []; const s = $('#undo-slot'); if (s && !O.modal) s.innerHTML = undoHTML(); } catch (e) { /* keep the last list */ }
@@ -116,7 +118,7 @@ async function oLogin() {
     O.pin = pin; O.since = 0; O.cfgv = -1; O.live = new Map(); O.firstLoad = true;
     const d = await api('/api/owner/state?since=0&cfgv=-1', { pin });
     O.authed = true; O.checking = false; lsSet('lr.pin', pin); S.pin = pin;
-    O.cfg = d.cfg; O.cfgv = d.cfgv; d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
+    O.sheetErr = d.sheetErr || null; O.cfg = d.cfg; O.cfgv = d.cfgv; d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
     O.firstLoad = false; oUpdatePending(); oStartPolling(); renderOwner();
   } catch (e) { O.checking = false; O.authed = false; O.loginErr = e.status === 401 ? 'That PIN is not right.' : e.message; renderLogin(); }
 }
@@ -306,15 +308,19 @@ function settingsHTML() {
     '<div class="two"><label class="fld"><span>Dates look like</span>' + fmtSel('datefmt', [['iso', '2026-12-11'], ['dmy', '11/12/2026'], ['dmy-', '11-12-2026'], ['dMy', '11 Dec 2026']], sh.datefmt) + '</label><label class="fld"><span>Times look like</span>' + fmtSel('timefmt', [['12', '2:30 PM'], ['24', '14:30']], sh.timefmt) + '</label></div>' +
     ((sh.map || []).includes('id') ? '' : '<p class="fine left">Tip: if one column holds a booking ID, match it — then a visit that is edited later updates its own row instead of adding a second one.</p>') +
     ((sh.map || []).some(Boolean) ? '<p class="fine left">When you mark a visit <b>Done</b> (paid), one row is added in these columns. Undoing the Done removes that row.</p>' : '<p class="fine left bad">Match at least one column, otherwise nothing is written.</p>') + '</div>' : '';
-  const conn = !!(sh.on && sh.url && hasMap && !O.dirty);
-  const sheet = (conn ? '<div class="gs-ok"><b>✓ Connected</b><span>' + (sh.tab ? 'Tab “' + esc(sh.tab) + '” · ' : '') + 'every visit you mark Done is added as a row.</span></div>' +
-      '<div class="gs-act"><button class="btn btn-primary btn-sm" data-act="o-gs-test">Send a test row</button><button class="btn btn-ghost btn-sm" data-act="o-gs-off">Disconnect</button></div>' : '') +
-    (conn ? '<details class="gs-adv"><summary>Setup steps / change link</summary>' : '') + '<ol class="gs-steps"><li><b>Copy the script</b><span>In your Google Sheet: Extensions → Apps Script → delete everything → paste.</span><button class="btn btn-ghost btn-sm" data-act="o-gs-copy">Copy script</button></li>' +
+  const kind = O.gsKind || (sh.on && !sh.ledger && hasMap ? 'list' : 'ledger'), isL = kind === 'ledger';
+  const conn = !!(sh.on && sh.url && (isL ? sh.ledger : (hasMap && !sh.ledger)) && !O.dirty);
+  const kindUI = '<div class="more-seg gs-kind" role="tablist">' + [['ledger', 'Daily ledger (a tab per day)'], ['list', 'One list of visits']].map(x => '<button class="' + (kind === x[0] ? 'on' : '') + '" data-act="o-gs-kind" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+  const stylistNote = isL ? '<p class="fine left">Each visit goes to that day’s tab (like <b>12/12 (SAT)</b>), in the row for its time: <b>Name - Service - Stylist code</b>, the stylist’s amount, sanitize, and GPAY/CC or CASH. The formula columns are never touched. Stylist names in <b>Settings → Stylists</b> must match your sheet’s stylist columns' + ((gi.stylists || []).length ? ' (' + esc(gi.stylists.join(', ')) + ')' : '') + '.</p>' : '';
+  const sheet = kindUI + (conn ? '<div class="gs-ok"><b>✓ Connected</b><span>' + (isL ? 'every visit you mark Done is written into its day tab' : (sh.tab ? 'Tab “' + esc(sh.tab) + '” · ' : '') + 'every visit you mark Done is added as a row.') + '</span></div>' +
+      '<div class="gs-act"><button class="btn btn-primary btn-sm" data-act="o-gs-test">' + (isL ? 'Test (writes nothing)' : 'Send a test row') + '</button><button class="btn btn-ghost btn-sm" data-act="o-gs-off">Disconnect</button></div>' : '') +
+    (conn ? '<details class="gs-adv"><summary>Setup steps / change link</summary>' : '') + stylistNote + '<ol class="gs-steps"><li><b>Copy the script</b><span>In your Google Sheet: Extensions → Apps Script → delete everything → paste.</span><button class="btn btn-ghost btn-sm" data-act="o-gs-copy" data-arg="' + kind + '">Copy script</button></li>' +
     '<li><b>Publish it</b><span>Deploy → New deployment → Web app → access “Anyone” → Deploy. Copy the link it gives you.</span></li>' +
     '<li><b>Paste the link here</b><input data-set="sheet.url" value="' + esc(sh.url || '') + '" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" spellcheck="false" aria-label="Web app link"><button class="btn btn-primary btn-block" data-act="o-gs-connect">' + (conn ? 'Reconnect' : 'Connect my sheet') + '</button></li></ol>' + (conn ? '</details>' : '') +
     '<p class="gs-msg' + (O.gsMsg && !O.gsMsg.ok ? ' bad' : '') + '" id="gs-msg">' + (O.gsMsg ? esc(O.gsMsg.t) : '') + '</p>' +
-    (hasMap ? '<details class="gs-adv"><summary>Change which column gets what (optional)</summary>' + mapUI + '<div class="gs-act"><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all paid visits now</button></div></details>' : '') +
-    '<div hidden><pre id="gs-code">' + esc(GS_SCRIPT) + '</pre></div>';
+    (isL && conn ? '<div class="gs-act"><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all paid visits now</button></div>' : '') +
+    (hasMap && !isL ? '<details class="gs-adv"><summary>Change which column gets what (optional)</summary>' + mapUI + '<div class="gs-act"><button class="btn btn-ghost btn-sm" data-act="o-gs-all">Send all paid visits now</button></div></details>' : '') +
+    '<div hidden><pre id="gs-code">' + esc(isL ? GS_LEDGER : GS_SCRIPT) + '</pre></div>';
   const danger = '<div class="center pad"><button class="btn btn-ghost btn-sm" data-act="o-csv">' + ic('download', 16) + ' Download all bookings (backup CSV)</button></div>' +
     '<p class="muted">Clears every booking, customer record, coin and pass from the live app. A safety copy stays in the database, but it can’t be restored from here. You’ll be asked twice before anything happens.</p><button class="btn btn-ghost btn-sm danger" data-act="o-wipe">' + ic('x', 14) + ' Clear all data…</button>';
   return '<div class="set-list">' +
@@ -332,6 +338,7 @@ function moreHTML() {
   const seg = '<div class="more-seg" role="tablist">' + [['insights', 'Insights'], ['settings', 'Settings']].map(x => '<button class="' + (O.more === x[0] ? 'on' : '') + '" data-act="o-more" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
   return seg + (O.more === 'settings' ? settingsHTML() : insightsHTML());
 }
+const GS_LEDGER = __LEDGER_GS__;
 const GS_SCRIPT = `function pick_(d) {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), name = d && d.tab ? String(d.tab) : '';
   return (name && ss.getSheetByName(name)) || ss.getSheets()[0];
@@ -361,7 +368,13 @@ async function oGsRead(url, tab) {
   O.gsMsg = { ok: true, t: 'Reading your sheet…' }; const m = $('#gs-msg'); if (m) m.textContent = 'Reading your sheet…';
   try {
     const r = await api('/api/owner/sheet-read', { pin: O.pin, body: { url, tab } }), d = oDraft();
-    d.sheet = Object.assign({}, d.sheet, { url, on: true, tab: r.tab, cols: r.head, map: r.map, datefmt: r.datefmt, timefmt: r.timefmt });
+    if (r.ledger) {
+      d.sheet = Object.assign({}, d.sheet, { url, on: true, ledger: true, tab: '', cols: [], map: [] });
+      O.gsInfo = { ledger: true, tabs: r.tabs, stylists: r.stylists }; O.gsKind = 'ledger'; O.dirty = true; O.setOpen.sheet = true;
+      O.gsMsg = r.ok ? { ok: true, t: 'Read ✓ ' + r.tabs.length + ' tabs. Stylists found: ' + (r.stylists.join(', ') || 'none') + '.' } : { ok: false, t: 'That sheet does not look like your daily ledger (row 1 needs the SANITIZE, GPAY/CC and CASH columns).' };
+      renderOwner(); return;
+    }
+    d.sheet = Object.assign({}, d.sheet, { url, on: true, ledger: false, tab: r.tab, cols: r.head, map: r.map, datefmt: r.datefmt, timefmt: r.timefmt });
     O.gsInfo = { tab: r.tab, tabs: r.tabs, sample: r.sample, rows: r.rows }; O.dirty = true; O.setOpen.sheet = true;
     O.gsMsg = { ok: true, t: 'Read ✓ ' + r.head.filter(Boolean).length + ' columns, ' + r.rows + (r.rows === 1 ? ' row' : ' rows') + '. Check the matches below, then Save.' };
   } catch (e) { O.gsMsg = { ok: false, t: e.message }; }
@@ -515,14 +528,15 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-t-rm') { const d = oDraft(), i = d.staff.findIndex(x => x.id === arg); if (i < 0) return true; if (d.staff.length < 2) { toast('Keep at least one stylist.', 'info'); return true; } if (!window.confirm('Remove ' + d.staff[i].name + '? Their upcoming bookings become “not assigned” so you can hand them to someone else. Past records stay.')) return true; d.staff.splice(i, 1); O.dirty = true; O.team.sel = ''; renderOwner(); return true; }
   if (a === 'o-dp-apply') { const d = oDraft(), amt = Math.round(+d.salon.disp); if (!(amt >= 0 && amt <= 5000)) { toast('Enter an amount in rupees between 0 and 5000.', 'bad'); return true; } d.services.forEach(s => { s.disp = amt; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Every service now uses ' + inr(amt) + ' of supplies — tap Save to keep it.', 'good', 4200); return true; }
   if (a === 'o-team-copy') { try { await navigator.clipboard.writeText(location.origin + '/team'); toast('Team link copied', 'good'); } catch (e) { const c = $('#team-url'); if (c) { c.select(); } toast('Select and copy the link', 'info'); } return true; }
-  if (a === 'o-gs-copy') { try { await navigator.clipboard.writeText(GS_SCRIPT); toast('Script copied', 'good'); } catch (e) { const c = $('#gs-code'); if (c) { const r = document.createRange(); r.selectNodeContents(c); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select & copy the script below', ''); } return true; }
+  if (a === 'o-gs-kind') { O.gsKind = arg; O.gsMsg = null; renderOwner(); return true; }
+  if (a === 'o-gs-copy') { try { await navigator.clipboard.writeText(arg === 'ledger' ? GS_LEDGER : GS_SCRIPT); toast('Script copied', 'good'); } catch (e) { const c = $('#gs-code'); if (c) { const r = document.createRange(); r.selectNodeContents(c); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select & copy the script below', ''); } return true; }
   if (a === 'o-gs-connect') { const u = String(oDraft().sheet.url || '').trim(); if (!u) { O.gsMsg = { ok: false, t: 'Paste your link first (step 3).' }; renderOwner(); return true; } await oGsRead(u, ''); if (O.gsMsg && O.gsMsg.ok) { await ownerAct('o-save'); O.gsMsg = { ok: true, t: 'Connected ✓ Now tap “Send a test row”.' }; renderOwner(); } return true; }
   if (a === 'o-gs-off') { const d = oDraft(); d.sheet.on = false; await ownerAct('o-save'); O.gsMsg = { ok: true, t: 'Disconnected.' }; renderOwner(); return true; }
   if (a === 'o-gs-read') { const u = String(oDraft().sheet.url || '').trim(); if (!u) { O.gsMsg = { ok: false, t: 'Paste your Web app link first.' }; renderOwner(); return true; } await oGsRead(u, ''); return true; }
   if (a === 'o-gs-test' || a === 'o-gs-all') {
     if (O.dirty) { O.gsMsg = { ok: false, t: 'Tap Save first, then test.' }; renderOwner(); return true; }
     O.gsMsg = { ok: true, t: 'Sending…' }; const m = $('#gs-msg'); if (m) m.textContent = 'Sending…';
-    try { const r = await api('/api/owner/sheet', { pin: O.pin, body: { mode: a === 'o-gs-all' ? 'all' : 'test' } }); O.gsMsg = r.ok ? { ok: true, t: 'Done ✓ ' + r.n + (r.n === 1 ? ' row' : ' rows') + ' sent — check your sheet.' } : { ok: false, t: r.error || 'The sheet did not accept it.' }; } catch (e) { O.gsMsg = { ok: false, t: e.message }; }
+    try { const r = await api('/api/owner/sheet', { pin: O.pin, body: { mode: a === 'o-gs-all' ? 'all' : 'test' } }); O.gsMsg = r.ok ? { ok: true, t: r.info ? 'Done ✓ ' + r.info.replace(/^ok\s*/i, '') : 'Done ✓ ' + r.n + (r.n === 1 ? ' row' : ' rows') + ' sent — check your sheet.' } : { ok: false, t: r.error || 'The sheet did not accept it.' }; } catch (e) { O.gsMsg = { ok: false, t: e.message }; }
     renderOwner(); return true;
   }
   if (a === 'o-add-bundle') { const d = oDraft(), on = d.services.filter(x => x.on).slice(0, 2).map(x => x.id); d.bundles.push({ id: 'b' + Date.now().toString(36), name: 'New bundle', items: on, price: 0, on: true }); O.dirty = true; renderOwner(); return true; }
