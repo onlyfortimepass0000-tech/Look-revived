@@ -186,11 +186,14 @@ function todayHTML() {
   const sch = today.filter(b => ['confirmed', 'done', 'noshow'].includes(b.status)).sort(oSortT);
   const collected = today.filter(b => b.status === 'done').reduce((a, b) => a + b.collected, 0);
   const expected = today.filter(b => b.status === 'confirmed').reduce((a, b) => a + b.total, 0);
+  /* confirmed visits on other days (booked ahead, or an earlier day not yet closed) — so Done · collect is never out of sight */
+  const later = all.filter(b => b.status === 'confirmed' && b.date !== t).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : oSortT(a, b));
+  let ld = '', laterH = later.length ? '<section class="o-later"><h2 class="sec-h">Other days — confirmed <em class="pill">' + later.length + '</em></h2>' + later.map(b => { const h = b.date !== ld ? '<div class="up-d">' + (b.date < t ? 'Earlier — not closed yet · ' : '') + longDay(b.date) + '</div>' : ''; ld = b.date; return h + schRow(b); }).join('') + '</section>' : '';
   return undoSlot() + strip + '<div class="kpis">' + kpi('Requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
     '<div class="o-cols"><section><h2 class="sec-h">New requests' + (reqs.length ? ' <em class="pill hot">' + reqs.length + '</em>' : '') + '</h2>' +
     (reqs.length ? reqs.map(reqCard).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('bell', 24) + '</div><b>No new requests</b><p>' + (O.sample ? '' : 'When a customer books, it pops up here instantly with a sound.') + '</p></div>') + '</section>' +
     '<section><div class="cal-h"><h2 class="sec-h">Today’s schedule' + (sch.length ? ' <em class="pill">' + sch.length + '</em>' : '') + '</h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
-    (sch.length ? sch.map(schRow).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>Nothing scheduled today</b><p>Confirmed bookings for today appear here.</p></div>') + '</section></div>';
+    (sch.length ? sch.map(schRow).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>Nothing scheduled today</b><p>Confirmed bookings for today appear here.</p></div>') + '</section></div>' + laterH;
 }
 
 /* ---------- Insights ---------- */

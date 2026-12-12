@@ -94,7 +94,7 @@ function sumHTML() {
   if (q.bundleDisc) h += line('Bundle saving', '−' + inr(q.bundleDisc), 'save');
   if (q.passDisc) h += line(esc(S.cfg.pass.name) + ' · ' + S.cfg.pass.pct + '% off', '−' + inr(q.passDisc), 'save');
   if (q.passBuy) h += line(esc(S.cfg.pass.name) + ' (new)', inr(q.passPrice));
-  h += '<div class="ln tot"><span>' + (q.est ? 'Estimated total at the salon' : 'To pay at the salon') + '</span><b>' + (q.est ? 'from ' : '') + inr(q.total) + '</b></div></div>' + (q.est ? '<p class="from-note">' + FROM_NOTE + '</p>' : '');
+  h += '<div class="ln tot"><span>' + (q.est ? 'Estimated total at the salon' : 'To pay at the salon') + '</span><b>' + (q.est ? 'from ' : '') + inr(q.total) + '</b></div></div>' + (q.est ? '<div class="from-note">' + '<i class="fn-ic">!</i>' + '<p>' + FROM_NOTE + '</p></div>' : '');
   if (ok && w.coins > 0) h += '<p class="hint">' + ic('coin', 14) + ' You have <b>' + w.coins + ' coins</b> — they can be redeemed at the shop counter.</p>';
   else if (ok && w.coins === 0) h += '<p class="hint">' + ic('coin', 14) + ' No coins yet — you’ll earn <b>' + q.earn + '</b> on this visit.</p>';
   else if (!validPhone(C.phone)) h += '<p class="hint">' + ic('coin', 14) + ' Enter your mobile number above to see your coins.</p>';
@@ -108,12 +108,12 @@ function stepperHTML() {
   return '<ol class="stepper" aria-label="Booking steps">' + STEPS.map((s, i) => { const n = i + 1, st = n < C.step ? 'done' : n === C.step ? 'cur' : '';
     return '<li class="' + st + '"' + (n < C.step ? ' data-act="goto" data-arg="' + n + '" role="button" tabindex="0"' : '') + '><i>' + (n < C.step ? ic('check', 13) : n) + '</i><span>' + s + '</span></li>'; }).join('') + '</ol>';
 }
-const FROM_NOTE = '* Starting price — the final price depends on your hair length, type and the products used, and is confirmed at the salon.';
+const FROM_NOTE = '<b>* This is a starting price, not the final price.</b> The final price depends on your hair length, hair type and the products used, and is confirmed at the salon before your service.';
 function svcListHTML() {
   const svcs = cSvcs(), qs = C.q.trim().toLowerCase();
   const list = svcs.filter(s => (C.cat === 'all' || s.cat === C.cat) && (!qs || s.name.toLowerCase().includes(qs) || (CATS[s.cat] || '').toLowerCase().includes(qs)));
   const row = s => { const ci = catInfo(S.cfg, s.cat); return '<label class="svc' + (C.sel.has(s.id) ? ' on' : '') + '"><input type="checkbox" data-act="svc" data-arg="' + esc(s.id) + '" ' + (C.sel.has(s.id) ? 'checked' : '') + '><span class="box">' + ic('check', 14) + '</span><span class="svc-ic c-' + esc(ci.k) + '">' + ic(ci.ic, 18) + '</span><span class="svc-t"><b>' + esc(s.name) + '</b><small>' + dur(s.mins) + '</small></span><span class="svc-p">' + (s.from ? '<small>from</small> ' : '') + inr(s.price) + (s.from ? '<i>*</i>' : '') + '</span></label>'; };
-  return (list.length ? list.map(row).join('') : '<p class="muted pad">' + (qs ? 'Nothing matches “' + esc(C.q.trim()) + '”.' : 'No services here yet.') + '</p>') + (list.some(s => s.from) ? '<p class="from-note">' + FROM_NOTE + '</p>' : '');
+  return (list.length ? list.map(row).join('') : '<p class="muted pad">' + (qs ? 'Nothing matches “' + esc(C.q.trim()) + '”.' : 'No services here yet.') + '</p>') + (list.some(s => s.from) ? '<div class="from-note">' + '<i class="fn-ic">!</i>' + '<p>' + FROM_NOTE + '</p></div>' : '');
 }
 function openChip() {
   const s = S.cfg.salon, n = nowIST(), isOpen = n.min >= s.open && n.min < s.close;
