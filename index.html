@@ -880,6 +880,21 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .ln.tot.est b { color: var(--warn); }
 .from-note { box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 18%, transparent); }
 
+.t-up { margin-top: 22px; } .t-up-h { margin: 0 0 6px; } .t-up-d { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 12px 0 6px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--ink-2); font: 700 13px var(--sans, inherit); text-align: left; } .t-up-d i { font-style: normal; opacity: .6; }
+
+/* Google Sheet settings — phone layout */
+@media (max-width: 560px) {
+  .gs-col { grid-template-columns: 1fr; gap: 6px; padding: 12px 0; }
+  .gs-h b { font-size: 15px; } .gs-h small { white-space: normal; }
+  .gs-col select { min-height: 46px; font-size: 15px; }
+  .gs-act { flex-direction: column; } .gs-act .btn { width: 100%; justify-content: center; min-height: 46px; }
+  .set-d[data-k="sheet"] input[data-set="sheet.url"] { font-size: 14px; }
+  .gs-code { font-size: 11px; max-height: 200px; }
+  .gs-how li { padding-bottom: 6px; }
+}
+.gs-msg { padding: 8px 12px; border-radius: 10px; background: var(--surface-2); } .gs-msg:empty { display: none; }
+.o-body { padding-bottom: 120px; }
+
 </style>
 </head>
 <body>
@@ -2288,6 +2303,13 @@ function tRow(b, nextId, ro) {
   return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + '</span></div>' +
     (ro ? '' : '<div class="t-bk-a">' + (conf ? (here ? '<span class="chip good">Attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + esc(b.id) + '|0">Unattend</button>' : '<button class="btn btn-primary btn-sm" data-act="t-att" data-arg="' + esc(b.id) + '|1">' + ic('check', 14) + ' Attend</button>') : chip(b.status)) + '</div>') + '</article>';
 }
+const tUp = (id, from, skip) => tAll().filter(b => (id === '' ? !b.staff : b.staff === id) && b.date > from && b.date !== skip && b.status === 'confirmed').sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start);
+function tUpHTML(id, t, date) {
+  const l = tUp(id, t, date); if (!l.length) return '';
+  let h = '<h3 class="sec-h t-up-h">Coming up <em class="pill">' + l.length + '</em></h3>', cur = '';
+  l.forEach(b => { if (b.date !== cur) { cur = b.date; h += '<button class="t-up-d" data-act="t-day" data-arg="' + cur + '">' + (relDay(cur) === longDay(cur) ? longDay(cur) : relDay(cur) + ' · ' + longDay(cur)) + '<i>›</i></button>'; } h += tRow(b, '', false); });
+  return '<section class="t-up">' + h + '</section>';
+}
 function tBody() {
   const t = nowIST().date, date = tDate(), sel = T.sel;
   const dayBar = '<div class="t-day"><button class="icon-b" aria-label="Previous day" data-act="t-day" data-arg="' + addDays(date, -1) + '">‹</button><div><b>' + (date === t ? 'Today' : relDay(date)) + '</b><small>' + longDay(date) + '</small></div><button class="icon-b" aria-label="Next day" data-act="t-day" data-arg="' + addDays(date, 1) + '">›</button></div>' +
@@ -2295,15 +2317,15 @@ function tBody() {
   const empty = '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings show up here by themselves.</p></div>';
   if (sel === '_un') {
     const l = tNoStylist(date);
-    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">?</span><h2>Not given to a stylist yet</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, '', true)).join('') : empty);
+    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">?</span><h2>Not given to a stylist yet</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, '', true)).join('') : empty) + tUpHTML('', t, date);
   }
   const st = T.staff.find(x => x.id === sel);
   if (st) {
     const l = tBook(st.id, date), nx = date >= t ? (l.find(b => b.status === 'confirmed' && !b.attended) || {}).id : '';
-    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, nx)).join('') : empty);
+    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, nx)).join('') : empty) + tUpHTML(st.id, t, date);
   }
   const cnt = id => tBook(id, t).filter(b => b.status === 'confirmed' || b.status === 'done').length, un = tNoStylist(t).length;
-  return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + T.staff.length + '</em></h2></div><div class="t-list">' + T.staff.map(s => { const n = cnt(s.id); return '<button class="t-row" data-act="t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + ' today</small><i>›</i></button>'; }).join('') +
+  return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + T.staff.length + '</em></h2></div><div class="t-list">' + T.staff.map(s => { const n = cnt(s.id), up = tUp(s.id, t, '').length; return '<button class="t-row" data-act="t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + ' today' + (up ? ' · ' + up + ' coming up' : '') + '</small><i>›</i></button>'; }).join('') +
     (un ? '<button class="t-row warn" data-act="t-sel" data-arg="_un"><span class="av">?</span><b>Not given to a stylist yet</b><small>' + un + ' today</small><i>›</i></button>' : '') + '</div>' +
     '<p class="fine left">Tap your name to see your customers day by day. Tap <b>Attend</b> when a customer arrives — it flips to Unattend if you tapped by mistake.</p>';
 }
@@ -2560,7 +2582,7 @@ function cardModalHTML() {
   const k = O.card; if (!k) return '';
   const first = (k.name || 'your customer').split(' ')[0];
   if (k.url) {
-    const msg = 'Hi ' + first + '! ✨ Your ' + oCfg().salon.name + ' glow-up card is ready — have a look and share it with your friends:\n' + k.url;
+    const msg = '✨ *' + first + ', your glow-up card is ready!* ✨\n\nWe made a little something from your visit to ' + oCfg().salon.name + ' — tap to see it, save it and share it with your friends 👇\n' + k.url + '\n\n_Book your next glow-up anytime: ' + location.origin + '_';
     return '<div class="modal-bg" data-act="o-close"><div class="modal card-m" role="dialog" aria-label="Achievement card" data-stop="1"><h2>Card ready ✨</h2><canvas id="cc" class="cc" width="1080" height="1350"></canvas>' +
       '<p class="muted">Link for ' + esc(first) + ': <b>' + esc(k.url.replace(/^https?:\/\//, '')) + '</b></p>' +
       '<div class="m-act cc-act"><a class="btn btn-wa" target="_blank" rel="noopener" href="' + esc(waLink(k.phone, msg)) + '">' + ic('wa', 16) + ' Send on WhatsApp</a><button class="btn btn-ghost" data-act="o-card-copy">Copy link</button>' +
@@ -2627,7 +2649,8 @@ async function cardAct(a, arg) {
     k.busy = true; oRefreshModal();
     try {
       cardDraw(); const cv = $('#cc'); let q = .88, img = cv.toDataURL('image/jpeg', q); while (img.length > 900000 && q > .5) { q -= .08; img = cv.toDataURL('image/jpeg', q); }
-      const r = await api('/api/owner/card', { pin: O.pin, body: { phone: k.phone, name: k.name, title: k.title, review: k.review, img } });
+      const tc = document.createElement('canvas'); tc.width = 480; tc.height = 600; tc.getContext('2d').drawImage(cv, 0, 0, 480, 600); let tq = .72, thumb = tc.toDataURL('image/jpeg', tq); while (thumb.length > 110000 && tq > .4) { tq -= .08; thumb = tc.toDataURL('image/jpeg', tq); }
+      const r = await api('/api/owner/card', { pin: O.pin, body: { phone: k.phone, name: k.name, title: k.title, review: k.review, img, thumb } });
       k.url = location.origin + '/c/' + r.id; k.dataUrl = img;
     } catch (e) { toast(e.message, 'bad', 5000); }
     k.busy = false; oRefreshModal(); return true;

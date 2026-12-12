@@ -16,6 +16,13 @@ function tRow(b, nextId, ro) {
   return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + '</span></div>' +
     (ro ? '' : '<div class="t-bk-a">' + (conf ? (here ? '<span class="chip good">Attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + esc(b.id) + '|0">Unattend</button>' : '<button class="btn btn-primary btn-sm" data-act="t-att" data-arg="' + esc(b.id) + '|1">' + ic('check', 14) + ' Attend</button>') : chip(b.status)) + '</div>') + '</article>';
 }
+const tUp = (id, from, skip) => tAll().filter(b => (id === '' ? !b.staff : b.staff === id) && b.date > from && b.date !== skip && b.status === 'confirmed').sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start);
+function tUpHTML(id, t, date) {
+  const l = tUp(id, t, date); if (!l.length) return '';
+  let h = '<h3 class="sec-h t-up-h">Coming up <em class="pill">' + l.length + '</em></h3>', cur = '';
+  l.forEach(b => { if (b.date !== cur) { cur = b.date; h += '<button class="t-up-d" data-act="t-day" data-arg="' + cur + '">' + (relDay(cur) === longDay(cur) ? longDay(cur) : relDay(cur) + ' · ' + longDay(cur)) + '<i>›</i></button>'; } h += tRow(b, '', false); });
+  return '<section class="t-up">' + h + '</section>';
+}
 function tBody() {
   const t = nowIST().date, date = tDate(), sel = T.sel;
   const dayBar = '<div class="t-day"><button class="icon-b" aria-label="Previous day" data-act="t-day" data-arg="' + addDays(date, -1) + '">‹</button><div><b>' + (date === t ? 'Today' : relDay(date)) + '</b><small>' + longDay(date) + '</small></div><button class="icon-b" aria-label="Next day" data-act="t-day" data-arg="' + addDays(date, 1) + '">›</button></div>' +
@@ -23,15 +30,15 @@ function tBody() {
   const empty = '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings show up here by themselves.</p></div>';
   if (sel === '_un') {
     const l = tNoStylist(date);
-    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">?</span><h2>Not given to a stylist yet</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, '', true)).join('') : empty);
+    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">?</span><h2>Not given to a stylist yet</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, '', true)).join('') : empty) + tUpHTML('', t, date);
   }
   const st = T.staff.find(x => x.id === sel);
   if (st) {
     const l = tBook(st.id, date), nx = date >= t ? (l.find(b => b.status === 'confirmed' && !b.attended) || {}).id : '';
-    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, nx)).join('') : empty);
+    return '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button><div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (l.length ? l.map(b => tRow(b, nx)).join('') : empty) + tUpHTML(st.id, t, date);
   }
   const cnt = id => tBook(id, t).filter(b => b.status === 'confirmed' || b.status === 'done').length, un = tNoStylist(t).length;
-  return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + T.staff.length + '</em></h2></div><div class="t-list">' + T.staff.map(s => { const n = cnt(s.id); return '<button class="t-row" data-act="t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + ' today</small><i>›</i></button>'; }).join('') +
+  return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + T.staff.length + '</em></h2></div><div class="t-list">' + T.staff.map(s => { const n = cnt(s.id), up = tUp(s.id, t, '').length; return '<button class="t-row" data-act="t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + ' today' + (up ? ' · ' + up + ' coming up' : '') + '</small><i>›</i></button>'; }).join('') +
     (un ? '<button class="t-row warn" data-act="t-sel" data-arg="_un"><span class="av">?</span><b>Not given to a stylist yet</b><small>' + un + ' today</small><i>›</i></button>' : '') + '</div>' +
     '<p class="fine left">Tap your name to see your customers day by day. Tap <b>Attend</b> when a customer arrives — it flips to Unattend if you tapped by mistake.</p>';
 }
