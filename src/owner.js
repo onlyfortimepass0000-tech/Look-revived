@@ -144,7 +144,8 @@ function freeStaff(b) { const busy = oAll().filter(x => x.id !== b.id && x.statu
 function ago(ms) { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
 function perks(b) {
   const p = []; if (b.bundle_disc) p.push('Bundle −' + inr(b.bundle_disc)); if (b.pass_disc) p.push('Pass −' + inr(b.pass_disc)); if (b.coins_used) p.push(b.coins_used + ' coins used'); if (b.pass_buy) p.push('Buying ' + esc(oCfg().pass ? oCfg().pass.name : 'Pass'));
-  return p.length ? '<p class="rq-perk">' + ic('gift', 14) + ' ' + p.join(' · ') + '</p>' : '';
+  const w = O.sample ? null : O.wal[b.phone], bal = w && w.due > 0 && b.status !== 'done' ? '<p class="rq-bal">' + ic('coin', 14) + ' <b>Old balance ' + inr(w.due) + '</b> — collect it with this visit</p>' : '';
+  return bal + (p.length ? '<p class="rq-perk">' + ic('gift', 14) + ' ' + p.join(' · ') + '</p>' : '');
 }
 function reqCard(b) {
   const free = freeStaff(b), sel = O.pick[b.id] !== undefined ? O.pick[b.id] : ((b.pref && free.some(s => s.id === b.pref)) ? b.pref : (free[0] || {}).id || '');
