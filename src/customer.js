@@ -94,7 +94,7 @@ function sumHTML() {
   if (q.bundleDisc) h += line('Bundle saving', '−' + inr(q.bundleDisc), 'save');
   if (q.passDisc) h += line(esc(S.cfg.pass.name) + ' · ' + S.cfg.pass.pct + '% off', '−' + inr(q.passDisc), 'save');
   if (q.passBuy) h += line(esc(S.cfg.pass.name) + ' (new)', inr(q.passPrice));
-  h += '<div class="ln tot"><span>' + (q.est ? 'Estimated total at the salon' : 'To pay at the salon') + '</span><b>' + (q.est ? 'from ' : '') + inr(q.total) + '</b></div></div>' + (q.est ? '<div class="from-note">' + '<i class="fn-ic">!</i>' + '<p>' + FROM_NOTE + '</p></div>' : '');
+  h += '<div class="ln tot' + (q.est ? ' est' : '') + '"><span>' + (q.est ? 'Estimated total at the salon' : 'To pay at the salon') + '</span><b>' + (q.est ? 'from ' : '') + inr(q.total) + (q.est ? '*' : '') + '</b></div></div>' + (q.est ? '<div class="from-note">' + '<i class="fn-ic">!</i>' + '<p>' + FROM_NOTE + '</p></div>' : '');
   if (ok && w.coins > 0) h += '<p class="hint">' + ic('coin', 14) + ' You have <b>' + w.coins + ' coins</b> — they can be redeemed at the shop counter.</p>';
   else if (ok && w.coins === 0) h += '<p class="hint">' + ic('coin', 14) + ' No coins yet — you’ll earn <b>' + q.earn + '</b> on this visit.</p>';
   else if (!validPhone(C.phone)) h += '<p class="hint">' + ic('coin', 14) + ' Enter your mobile number above to see your coins.</p>';
