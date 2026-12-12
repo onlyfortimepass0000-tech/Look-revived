@@ -1,0 +1,133 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Look Revived — Operating Guide</title>
+<style>
+@page{size:A4;margin:18mm 16mm}
+*{box-sizing:border-box}body{font:11pt/1.5 Georgia,'Times New Roman',serif;color:#2a1a10;margin:0}
+h1{font-size:30pt;margin:0 0 4pt;color:#8E1B2C}h2{font-size:17pt;color:#8E1B2C;border-bottom:2px solid #E9C47A;padding-bottom:3pt;margin:22pt 0 8pt;page-break-after:avoid}
+h3{font-size:12.5pt;margin:14pt 0 4pt;color:#1F5C3E;page-break-after:avoid}p{margin:4pt 0}ul,ol{margin:4pt 0 6pt 16pt;padding:0}li{margin:2pt 0}
+.cover{height:240mm;display:flex;flex-direction:column;justify-content:center;page-break-after:always}
+.sub{font-size:14pt;color:#6b5645}.box{border:1.5px solid #E9C47A;background:#fbf3df;border-radius:8px;padding:8pt 12pt;margin:8pt 0}
+.warn{border-color:#b25c00;background:#fff1dc}table{border-collapse:collapse;width:100%;margin:6pt 0}td,th{border:1px solid #d9c9b0;padding:4pt 7pt;text-align:left;vertical-align:top;font-size:10.5pt}th{background:#f3e8d0}
+code{background:#f3e8d0;padding:0 3pt;border-radius:3px;font-size:10pt}.pb{page-break-before:always}
+</style></head><body>
+<div class="cover"><h1>Look Revived</h1><p class="sub">Salon booking &amp; owner dashboard — complete operating guide</p>
+<div class="box"><b>Links</b><br>Customer app: <code>https://look-revived.vercel.app</code><br>Owner dashboard: <code>https://look-revived.vercel.app/#/owner</code> &nbsp;·&nbsp; PIN <b>1234</b><br>Team (stylists) page: <code>https://look-revived.vercel.app/team</code> &nbsp;·&nbsp; PIN <b>1234</b></div>
+<p>Three separate areas, one live system: <b>Customers</b> book, the <b>Owner</b> runs the salon, the <b>Team</b> marks who arrived. Everything syncs live (about every 2 seconds).</p>
+<div class="box warn"><b>Important:</b> The app never takes payments. Customers pay at the salon. Coins and balances are only tracking numbers.</div></div>
+
+<h2>1. How the three areas fit together</h2>
+<table><tr><th>Area</th><th>Who</th><th>Opens at</th><th>Sees</th></tr>
+<tr><td>Customer</td><td>Your clients</td><td>/</td><td>Menu, booking, own wallet (coins, balance), own bookings</td></tr>
+<tr><td>Owner</td><td>You / manager</td><td>/#/owner (PIN)</td><td>Everything: bookings, money, customers, settings</td></tr>
+<tr><td>Team</td><td>Stylists</td><td>/team (PIN)</td><td>Names, services, times only. No phone numbers, no money</td></tr></table>
+<p>Daily flow: customer books → owner <b>confirms</b> → stylist taps <b>Attended</b> when the customer arrives → owner taps <b>Done · collect</b> and records the money → coins are earned, any balance is carried forward, and (if connected) a row is added to your Google Sheet.</p>
+
+<h2>2. Customer guide (what your clients see)</h2>
+<h3>Booking in 4 steps</h3>
+<ol><li><b>Services</b> — pick services (search or categories). Bundles (combos) and the Look Revived Pass can be added here.</li>
+<li><b>Date &amp; time</b> — choose a day and a free slot. Busy slots are greyed out.</li>
+<li><b>Extras</b> — optional preferred stylist, a drink on arrival, a note for the salon.</li>
+<li><b>Confirm</b> — name and mobile number. The summary shows the total.</li></ol>
+<div class="box warn"><b>Starting prices (*):</b> Services marked <b>from ₹X*</b> have a starting price. At checkout the total is highlighted and a yellow note says the final price depends on hair length, type and products used, and is confirmed at the salon.</div>
+<h3>Coins, Pass and Wallet</h3>
+<ul><li><b>Coins:</b> ₹100 spent = 5 coins; 1 coin = ₹1 off a future visit; coins can cover up to 50% of a bill. Coins are earned when the owner marks a visit Done.</li>
+<li><b>Look Revived Pass:</b> ₹999, valid 90 days, 10% off every service. Paid at the salon.</li>
+<li><b>Wallet tab:</b> enter mobile number and a personal 4-digit wallet PIN to see coins, balance due and history. Customers can only view; the salon adds or removes coins.</li>
+<li><b>Balance due:</b> if a customer pays less than the bill, the remainder shows in their wallet and is collected next visit.</li></ul>
+<h3>Bookings tab &amp; cancelling</h3><p>Customers see their bookings and can cancel up to 30 minutes before the start time. After that they must call the salon.</p>
+<h3>Smart card link</h3><p>When you send a glow-up card on WhatsApp, the customer opens <code>/c/&lt;code&gt;</code> and sees the card, a Book button, Save image and (if set) a Google review button.</p>
+
+<h2 class="pb">3. Owner guide</h2>
+<p>Open <code>/#/owner</code>, enter PIN <b>1234</b>. Bottom tabs: <b>Today · Customers · Menu · More</b>. Change the PIN in More → Settings → Salon.</p>
+<h3>3.1 Today tab</h3>
+<ul><li><b>Date strip</b> — jump to any day to see its bookings.</li>
+<li><b>New requests</b> — a new customer booking pops up with a sound. Tap <b>Confirm</b> (optionally pick the stylist) or <b>Decline</b>. If the customer has an old balance, the card shows “Old balance ₹X — collect it with this visit”.</li>
+<li><b>Today's schedule</b> — confirmed bookings. Each has:
+ <ul><li><b>Done · collect</b> — opens the collect screen (see 3.2).</li><li><b>No-show</b> — customer did not come.</li><li>WhatsApp / call buttons.</li></ul></li>
+<li><b>Add booking</b> — create a booking yourself (walk-ins, phone bookings).</li>
+<li><b>Other days — confirmed</b> — confirmed bookings on future days (and earlier unclosed days) so the collect button is never lost.</li>
+<li><b>Not marked by team — auto-cancelled</b> — red section (see 5).</li>
+<li><b>Undo a mistake</b> — top card. Lists the last 15 minutes of actions (Done, payment change, coins, balances, settings, added booking). Tap one to reverse it. If something changed afterwards it will refuse safely.</li></ul>
+<h3>3.2 The collect screen (marking a visit Done)</h3>
+<ol><li>Check or edit the amount to bill.</li><li>Choose how it was paid (cash, UPI shown at the counter, card…). No payment is taken inside the app.</li>
+<li>Enter the <b>disposables/supplies cost</b> for this visit (default is set in Settings → Supplies cost).</li>
+<li>Apply the customer's <b>coins</b> if they want to use them.</li>
+<li>If the customer paid <b>less than the bill</b>, enter what was received — the difference is saved as a <b>balance to carry forward</b> to the next visit (add an optional note).</li>
+<li>If they owe an <b>old balance</b> and paid some today, enter it in “Old balance received today”.</li>
+<li>Tap <b>Done</b>. Coins are earned, the customer's wallet updates, the Google Sheet row is added.</li></ol>
+<p>Changed your mind about the payment? Re-open the done visit and collect again — it updates the same record (and the same sheet row).</p>
+<h3>3.3 Customers tab</h3>
+<ul><li>Search by name or number. Tap a customer to see visits, average bill, coins and balance.</li>
+<li>Tabs inside: <b>Visits</b>, <b>Coins</b> (add or use coins with a note), <b>Balance</b> (add or clear a balance).</li>
+<li><b>Smart card</b> button — creates the glow-up card (section 6).</li></ul>
+<h3>3.4 Menu tab</h3>
+<p>Edit services, prices, durations and categories. Tick the <b>starting price (*)</b> option on services whose price varies — customers then see “from ₹X*” and the warning note. Save changes with the bar at the bottom (customers see them immediately).</p>
+<h3>3.5 More tab</h3>
+<table><tr><th>Section</th><th>What it does</th></tr>
+<tr><td>Insights</td><td>Revenue, bookings, busiest days, targets, and <b>Stylist earnings</b> (today / this month: collected, after supplies, commission).</td></tr>
+<tr><td>Salon</td><td>Name, opening hours, slot step, Owner PIN, monthly target, Google review link.</td></tr>
+<tr><td>Coins &amp; membership</td><td>Coin rate, max % coins can cover, Pass price/days/discount, bundles (combos).</td></tr>
+<tr><td>Festive theme</td><td>Auto (Dec 1–Jan 1), On or Off.</td></tr>
+<tr><td>Team page</td><td>Copy the /team link, set the Team PIN (default 1234).</td></tr>
+<tr><td>Stylists</td><td>Add, rename, delete stylists; monthly target; <b>commission %</b>.</td></tr>
+<tr><td>Supplies cost</td><td>Default disposables cost per visit.</td></tr>
+<tr><td>Google Sheet</td><td>Connect your sheet (section 7).</td></tr>
+<tr><td>Backup &amp; danger zone</td><td>Download all bookings as CSV. “Clear all data” wipes the live app (asks twice) — use only to reset after testing.</td></tr></table>
+<p>Always tap <b>Save changes</b> in the bar after editing settings.</p>
+
+<h2 class="pb">4. Team (stylist) guide</h2>
+<ol><li>Open <code>https://look-revived.vercel.app/team</code> and enter the Team PIN (default 1234).</li>
+<li>You see a list of stylists with “N customers today · N coming up”. Tap your name.</li>
+<li>Today's customers are shown with <b>time · customer name · service</b>.</li>
+<li>Use ‹ › to move between days. <b>Coming up</b> lists every future booking grouped by date; tap a date to open it.</li>
+<li>When a customer arrives tap <b>Attended</b>. If they do not come tap <b>Not attended</b>. Tapped by mistake? Tap <b>Undo</b>.</li>
+<li>The first unmarked booking is highlighted as <b>Next up</b>.</li></ol>
+<div class="box warn"><b>Auto-cancel rule:</b> If a confirmed booking is not marked Attended or Not attended within <b>30 minutes</b> of its start time, it is cancelled automatically. The stylist sees “Auto-cancelled · not marked in time”.</div>
+<p>The Team page never shows phone numbers or money. Owner changes (cancel, confirm) appear on it within a couple of seconds.</p>
+
+<h2>5. What the owner sees about attendance</h2>
+<table><tr><th>Situation</th><th>Owner sees</th></tr>
+<tr><td>Stylist tapped Attended</td><td>Green “Here” tag on the booking</td></tr>
+<tr><td>Stylist tapped Not attended</td><td>Red “Didn't come · Riya marked” tag; booking stays confirmed — you decide (Done, No-show or cancel)</td></tr>
+<tr><td>Nobody marked it within 30 min</td><td>Booking cancelled; listed in red under “Not marked by team — auto-cancelled” with “Not marked by Riya”</td></tr>
+<tr><td>Owner cancelled it</td><td>Normal cancelled booking — auto-cancel never touches it</td></tr></table>
+
+<h2>6. Achievement (smart) card</h2>
+<ol><li>Owner → <b>Customers</b> → open a customer → <b>Smart card</b>.</li>
+<li>Add a <b>Before</b> and an <b>After</b> photo from the phone gallery.</li>
+<li>Edit the title (e.g. “The Salon Legend”) and the customer's one-line quote — or tap <b>✨ Write a review for me</b> for a ready line (tap again for another).</li>
+<li>Tap <b>Create card</b>. A studio-style card is drawn.</li>
+<li><b>Send on WhatsApp</b> opens a message with the card link — WhatsApp shows the card as a preview above the message. <b>Save image</b> downloads the card; <b>Copy link</b> copies the link.</li></ol>
+<p>The card title grows with visits: Fresh Start → Glow Getter → Radiant Regular → Salon Legend.</p>
+
+<h2 class="pb">7. Connect your Google Sheet</h2>
+<p>Every visit you mark <b>Done</b> becomes one row in your own sheet, in your own column layout. Undoing a Done removes the row. Nothing else in your sheet is touched.</p>
+<ol><li><b>Prepare:</b> put your column titles in row 1 of the sheet (for example Date, Client, Mobile, Service, Stylist, Amount, Payment mode, Balance, Notes).</li>
+<li>In the app: Owner → More → <b>Google Sheet</b> → <b>Copy script</b>.</li>
+<li>In your Google Sheet: <b>Extensions → Apps Script</b>. Delete everything, paste the script, save.</li>
+<li><b>Deploy → New deployment → Web app</b>. Execute as: <i>Me</i>. Who has access: <i>Anyone</i>. Deploy and allow access.</li>
+<li>Copy the <b>Web app link</b> (starts with script.google.com).</li>
+<li>Paste it in the app and tap <b>Connect my sheet</b>. The app reads your columns, matches them automatically and saves.</li>
+<li>Tap <b>Send a test row</b> and check your sheet.</li></ol>
+<p><b>Change matches (optional):</b> open “Change which column gets what” to choose a different field per column, pick the tab, and set date/time styles. If one column is a booking ID, match it so edits update the same row. <b>Send all paid visits now</b> back-fills earlier Done visits.</p>
+<p><b>Updating an older script:</b> paste the new script, then Deploy → Manage deployments → pencil → New version → Deploy, and tap Reconnect.</p>
+<p><b>Disconnect</b> turns writing off; your sheet stays as it is.</p>
+
+<h2>8. Rules &amp; handy facts</h2>
+<ul><li>No payments inside the app; payment is recorded by the owner after taking it at the salon.</li>
+<li>Customer cancellations allowed until 30 minutes before the booking.</li>
+<li>Wrong PIN tries are limited; too many causes a temporary lockout.</li>
+<li>Undo works for 15 minutes.</li>
+<li>All times are Indian Standard Time.</li>
+<li>Owner and Team PINs can be the same (default both 1234); change either in Settings for better privacy.</li></ul>
+
+<h2>9. Troubleshooting</h2>
+<table><tr><th>Problem</th><th>What to do</th></tr>
+<tr><td>Can't find the collect button</td><td>Today tab → scroll to “Other days — confirmed” (future/earlier days).</td></tr>
+<tr><td>Team page says wrong PIN</td><td>Default is 1234. Check More → Settings → Team page.</td></tr>
+<tr><td>Booking disappeared from team page</td><td>It may have been cancelled or auto-cancelled — check the owner's red section.</td></tr>
+<tr><td>Sheet says link not accepted</td><td>Use the Web app link that starts with script.google.com and ends with /exec; access must be “Anyone”.</td></tr>
+<tr><td>No row added in sheet</td><td>Rows are added only when a visit is marked Done (paid). Tap Send a test row; ensure at least one column is matched.</td></tr>
+<tr><td>WhatsApp card shows no picture</td><td>Create a new card (older cards have no preview image). WhatsApp may cache an old preview — resend with a fresh card.</td></tr>
+<tr><td>Changes not showing for customers</td><td>Tap Save changes in the bottom bar.</td></tr>
+<tr><td>Made a mistake</td><td>Today tab → Undo a mistake (within 15 minutes).</td></tr></table>
+</body></html>
