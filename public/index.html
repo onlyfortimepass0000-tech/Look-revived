@@ -870,6 +870,11 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .gs-h b { display: block; font-size: 14px; } .gs-h small { display: block; color: var(--ink-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gs-col select { min-width: 0; width: 100%; } .gs-map .fine.bad { color: var(--bad); }
 .rq-bal { margin: 6px 0 0; font-size: 13px; color: var(--bad); display: flex; gap: 6px; align-items: center; }
+/* starting-price disclaimer — must be impossible to miss */
+.from-note { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: var(--warn-bg); border: 1.5px solid var(--warn); color: var(--ink); font-size: 14px; line-height: 1.45; }
+.from-note p { margin: 0; } .from-note b { color: var(--warn); }
+.fn-ic { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--warn); color: #fff; font: 800 14px/22px var(--sans); text-align: center; font-style: normal; }
+.up-d { margin: 14px 2px 6px; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); } .o-later { margin-top: 22px; }
 
 </style>
 </head>
@@ -1354,7 +1359,7 @@ function sumHTML() {
   if (q.bundleDisc) h += line('Bundle saving', '−' + inr(q.bundleDisc), 'save');
   if (q.passDisc) h += line(esc(S.cfg.pass.name) + ' · ' + S.cfg.pass.pct + '% off', '−' + inr(q.passDisc), 'save');
   if (q.passBuy) h += line(esc(S.cfg.pass.name) + ' (new)', inr(q.passPrice));
-  h += '<div class="ln tot"><span>' + (q.est ? 'Estimated total at the salon' : 'To pay at the salon') + '</span><b>' + (q.est ? 'from ' : '') + inr(q.total) + '</b></div></div>' + (q.est ? '<p class="from-note">' + FROM_NOTE + '</p>' : '');
+  h += '<div class="ln tot"><span>' + (q.est ? 'Estimated total at the salon' : 'To pay at the salon') + '</span><b>' + (q.est ? 'from ' : '') + inr(q.total) + '</b></div></div>' + (q.est ? '<div class="from-note">' + '<i class="fn-ic">!</i>' + '<p>' + FROM_NOTE + '</p></div>' : '');
   if (ok && w.coins > 0) h += '<p class="hint">' + ic('coin', 14) + ' You have <b>' + w.coins + ' coins</b> — they can be redeemed at the shop counter.</p>';
   else if (ok && w.coins === 0) h += '<p class="hint">' + ic('coin', 14) + ' No coins yet — you’ll earn <b>' + q.earn + '</b> on this visit.</p>';
   else if (!validPhone(C.phone)) h += '<p class="hint">' + ic('coin', 14) + ' Enter your mobile number above to see your coins.</p>';
@@ -1368,12 +1373,12 @@ function stepperHTML() {
   return '<ol class="stepper" aria-label="Booking steps">' + STEPS.map((s, i) => { const n = i + 1, st = n < C.step ? 'done' : n === C.step ? 'cur' : '';
     return '<li class="' + st + '"' + (n < C.step ? ' data-act="goto" data-arg="' + n + '" role="button" tabindex="0"' : '') + '><i>' + (n < C.step ? ic('check', 13) : n) + '</i><span>' + s + '</span></li>'; }).join('') + '</ol>';
 }
-const FROM_NOTE = '* Starting price — the final price depends on your hair length, type and the products used, and is confirmed at the salon.';
+const FROM_NOTE = '<b>* This is a starting price, not the final price.</b> The final price depends on your hair length, hair type and the products used, and is confirmed at the salon before your service.';
 function svcListHTML() {
   const svcs = cSvcs(), qs = C.q.trim().toLowerCase();
   const list = svcs.filter(s => (C.cat === 'all' || s.cat === C.cat) && (!qs || s.name.toLowerCase().includes(qs) || (CATS[s.cat] || '').toLowerCase().includes(qs)));
   const row = s => { const ci = catInfo(S.cfg, s.cat); return '<label class="svc' + (C.sel.has(s.id) ? ' on' : '') + '"><input type="checkbox" data-act="svc" data-arg="' + esc(s.id) + '" ' + (C.sel.has(s.id) ? 'checked' : '') + '><span class="box">' + ic('check', 14) + '</span><span class="svc-ic c-' + esc(ci.k) + '">' + ic(ci.ic, 18) + '</span><span class="svc-t"><b>' + esc(s.name) + '</b><small>' + dur(s.mins) + '</small></span><span class="svc-p">' + (s.from ? '<small>from</small> ' : '') + inr(s.price) + (s.from ? '<i>*</i>' : '') + '</span></label>'; };
-  return (list.length ? list.map(row).join('') : '<p class="muted pad">' + (qs ? 'Nothing matches “' + esc(C.q.trim()) + '”.' : 'No services here yet.') + '</p>') + (list.some(s => s.from) ? '<p class="from-note">' + FROM_NOTE + '</p>' : '');
+  return (list.length ? list.map(row).join('') : '<p class="muted pad">' + (qs ? 'Nothing matches “' + esc(C.q.trim()) + '”.' : 'No services here yet.') + '</p>') + (list.some(s => s.from) ? '<div class="from-note">' + '<i class="fn-ic">!</i>' + '<p>' + FROM_NOTE + '</p></div>' : '');
 }
 function openChip() {
   const s = S.cfg.salon, n = nowIST(), isOpen = n.min >= s.open && n.min < s.close;
@@ -1766,11 +1771,14 @@ function todayHTML() {
   const sch = today.filter(b => ['confirmed', 'done', 'noshow'].includes(b.status)).sort(oSortT);
   const collected = today.filter(b => b.status === 'done').reduce((a, b) => a + b.collected, 0);
   const expected = today.filter(b => b.status === 'confirmed').reduce((a, b) => a + b.total, 0);
+  /* confirmed visits on other days (booked ahead, or an earlier day not yet closed) — so Done · collect is never out of sight */
+  const later = all.filter(b => b.status === 'confirmed' && b.date !== t).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : oSortT(a, b));
+  let ld = '', laterH = later.length ? '<section class="o-later"><h2 class="sec-h">Other days — confirmed <em class="pill">' + later.length + '</em></h2>' + later.map(b => { const h = b.date !== ld ? '<div class="up-d">' + (b.date < t ? 'Earlier — not closed yet · ' : '') + longDay(b.date) + '</div>' : ''; ld = b.date; return h + schRow(b); }).join('') + '</section>' : '';
   return undoSlot() + strip + '<div class="kpis">' + kpi('Requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
     '<div class="o-cols"><section><h2 class="sec-h">New requests' + (reqs.length ? ' <em class="pill hot">' + reqs.length + '</em>' : '') + '</h2>' +
     (reqs.length ? reqs.map(reqCard).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('bell', 24) + '</div><b>No new requests</b><p>' + (O.sample ? '' : 'When a customer books, it pops up here instantly with a sound.') + '</p></div>') + '</section>' +
     '<section><div class="cal-h"><h2 class="sec-h">Today’s schedule' + (sch.length ? ' <em class="pill">' + sch.length + '</em>' : '') + '</h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
-    (sch.length ? sch.map(schRow).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>Nothing scheduled today</b><p>Confirmed bookings for today appear here.</p></div>') + '</section></div>';
+    (sch.length ? sch.map(schRow).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>Nothing scheduled today</b><p>Confirmed bookings for today appear here.</p></div>') + '</section></div>' + laterH;
 }
 
 /* ---------- Insights ---------- */
