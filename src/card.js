@@ -50,7 +50,8 @@ function cardDraw() {
   let g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#171016'); g.addColorStop(1, '#2A1B18'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   g = c.createRadialGradient(W * .8, 120, 20, W * .8, 120, 620); g.addColorStop(0, 'rgba(233,196,122,.20)'); g.addColorStop(1, 'rgba(233,196,122,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   /* header */
-  c.fillStyle = '#F4EAD8'; c.textBaseline = 'alphabetic'; c.font = ccFit(c, salon, 440, 52, 700, SER); c.fillText(salon, 70, 108);
+  c.fillStyle = '#E9C47A'; c.save(); c.translate(70, 42); c.scale(0.106, 0.106); c.fill(new Path2D(LOGO_D), 'evenodd'); c.restore();
+  c.fillStyle = '#F4EAD8'; c.textBaseline = 'alphabetic'; c.font = ccFit(c, salon, 340, 50, 700, SER); c.fillText(salon, 158, 108);
   c.font = '800 22px ' + SAN; const pill = 'ACHIEVEMENT UNLOCKED', pw = c.measureText(pill).width + 64; c.strokeStyle = '#E9C47A'; c.lineWidth = 3; c.fillStyle = 'rgba(233,196,122,.10)'; ccRR(c, W - 70 - pw, 62, pw, 64, 32); c.fill(); c.stroke(); c.fillStyle = '#F3D694'; c.textAlign = 'center'; c.fillText(pill, W - 70 - pw / 2, 103); c.textAlign = 'left';
   /* glass card */
   const cx = 70, cy = 190, cw = 940, ch = 830; g = c.createLinearGradient(0, cy, 0, cy + ch); g.addColorStop(0, '#A89479'); g.addColorStop(.55, '#6A5440'); g.addColorStop(1, '#3E2E22'); c.fillStyle = g; ccRR(c, cx, cy, cw, ch, 44); c.fill();
@@ -68,7 +69,7 @@ function cardDraw() {
   c.fillStyle = 'rgba(244,234,216,.7)'; c.font = '500 26px ' + SAN; c.fillText(location.host + ' · or message us on WhatsApp', 112, 1226);
   g = c.createLinearGradient(0, 1090, 0, 1210); g.addColorStop(0, '#F3D694'); g.addColorStop(1, '#C99A4E'); c.fillStyle = g; ccRR(c, 818, 1086, 148, 130, 30); c.fill();
   c.fillStyle = '#2A1B18'; c.save(); c.translate(855, 1109); c.scale(0.1084, 0.1084); c.fill(new Path2D(LOGO_D), 'evenodd'); c.restore();
-  c.fillStyle = 'rgba(244,234,216,.55)'; c.font = '500 25px ' + SAN; c.textAlign = 'center'; c.fillText(salon, W / 2, 1306); c.textAlign = 'left';
+  c.fillStyle = 'rgba(244,234,216,.6)'; c.font = '600 22px ' + SAN; c.textAlign = 'center'; c.fillText(salon.toUpperCase() + '  ·  WHERE BEAUTY MEETS TREND', W / 2 + 28, 1308); const fw = c.measureText(salon.toUpperCase() + '  ·  WHERE BEAUTY MEETS TREND').width; c.textAlign = 'left'; c.fillStyle = '#E9C47A'; c.save(); c.translate(W / 2 + 28 - fw / 2 - 52, 1270); c.scale(0.062, 0.062); c.fill(new Path2D(LOGO_D), 'evenodd'); c.restore();
 }
 const cardLoad = file => new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('That photo could not be opened.')); im.src = u; });
 

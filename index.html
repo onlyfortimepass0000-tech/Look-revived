@@ -927,12 +927,23 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 :root[data-theme="dark"] { --logo: #FBF6F0; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --logo: #FBF6F0; } }
 
+.lock-ic.lg-login { background: none; box-shadow: none; width: auto; height: 64px; color: var(--logo); }
+.lock-ic.lg-login .lg { height: 100%; width: auto; }
+#brandfoot { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; padding: 34px 24px 130px; color: var(--ink-2); }
+#brandfoot .lg-mark { height: 42px; width: auto; opacity: .9; margin-bottom: 6px; }
+#brandfoot b { font: 600 16px var(--serif); color: var(--ink); letter-spacing: .02em; }
+#brandfoot em { font: 600 11px var(--sans); font-style: normal; letter-spacing: .16em; text-transform: uppercase; }
+#brandfoot small { font-size: 12px; max-width: 320px; line-height: 1.5; margin-top: 8px; color: var(--ink-3); }
+#brandfoot a { font-weight: 800; font-size: 14px; color: var(--ink); text-decoration: none; margin-top: 4px; }
+body.m-owner #brandfoot { display: none; }
+
 </style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><svg class="lg" viewBox="0 0 681 775"><path fill="currentColor" fill-rule="evenodd" d="M298 770C294 768 289 763 287 759C280 750 277 749 264 749C253 750 249 751 235 758C223 764 222 764 212 759C204 755 202 750 207 743C212 738 224 733 251 725C277 718 281 716 281 703C281 691 277 687 252 673C207 647 190 636 171 617C153 599 143 586 134 568C127 553 123 549 117 550C109 551 105 557 96 578C78 622 74 626 53 625C39 624 36 622 35 611C34 604 28 598 19 596C8 594 0 589 0 584C-0 582 8 575 14 570C30 560 37 545 46 505C55 460 58 449 71 427C78 414 79 412 82 401C87 376 92 373 143 365C153 364 165 362 170 360C187 354 199 353 230 351C264 348 255 355 308 294C343 254 354 234 354 214C354 202 353 200 340 190C328 180 322 161 319 118C317 85 335 69 375 69C408 69 417 74 422 94C427 114 437 128 465 152C475 162 475 162 486 165C493 167 500 169 503 170C505 170 509 170 510 170C516 171 541 166 565 159C573 157 583 149 585 144C589 137 588 130 580 118C575 111 569 98 567 88C565 83 563 75 561 72C551 51 556 33 574 19C608 -5 639 -7 656 15C665 27 668 39 671 66C672 86 673 94 677 111C679 125 681 146 681 172C681 206 679 215 666 242C639 300 639 302 639 329C639 347 639 348 642 361C649 387 647 405 636 426C628 443 626 451 625 489C623 548 629 623 638 655C640 661 644 674 646 682C658 721 658 752 648 762C640 769 619 773 582 774C546 775 544 772 549 738C552 719 552 704 549 692C540 661 540 657 540 600C540 557 539 540 536 518C531 482 530 466 528 407C526 347 528 328 535 304C554 244 553 235 528 226C515 222 498 214 493 210C491 209 485 202 479 195C453 166 448 162 431 162C418 162 413 167 414 185C414 200 413 199 440 240C457 266 457 266 473 311C488 353 487 348 486 390C486 429 485 438 481 466C477 499 474 504 460 508C452 511 448 513 442 519C435 525 432 526 419 527C403 529 394 528 382 526C364 522 345 523 340 528C337 531 337 546 340 559C344 579 345 621 343 670C340 715 340 716 372 723C409 732 421 742 405 753C394 760 388 760 376 752C368 747 364 746 352 746C339 746 335 748 329 757C317 776 309 779 298 770Z"/></svg><b>Look Revived</b><small>Where Beauty Meets Trend</small></div>
 <div id="hdr"></div>
 <main id="view"></main>
+<footer id="brandfoot"></footer>
 <div id="toasts" aria-live="polite"></div>
 <script>
 /* =====================================================================
@@ -1139,6 +1150,11 @@ function sheetDetect(sample, kind) {
   if (/^\d{4}-\d{2}-\d{2}/.test(v)) return 'iso'; if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(v)) return 'dmy'; if (/^\d{1,2}-\d{1,2}-\d{4}/.test(v)) return 'dmy-'; if (/^\d{1,2} [A-Za-z]{3}/.test(v)) return 'dMy'; return 'iso';
 }
 
+/* Brand mark: the stylist-and-client silhouette from the salon's card, traced to a vector. It takes the text colour, so it is black on light and white on dark. */
+const LOGO_D = 'M298 770C294 768 289 763 287 759C280 750 277 749 264 749C253 750 249 751 235 758C223 764 222 764 212 759C204 755 202 750 207 743C212 738 224 733 251 725C277 718 281 716 281 703C281 691 277 687 252 673C207 647 190 636 171 617C153 599 143 586 134 568C127 553 123 549 117 550C109 551 105 557 96 578C78 622 74 626 53 625C39 624 36 622 35 611C34 604 28 598 19 596C8 594 0 589 0 584C-0 582 8 575 14 570C30 560 37 545 46 505C55 460 58 449 71 427C78 414 79 412 82 401C87 376 92 373 143 365C153 364 165 362 170 360C187 354 199 353 230 351C264 348 255 355 308 294C343 254 354 234 354 214C354 202 353 200 340 190C328 180 322 161 319 118C317 85 335 69 375 69C408 69 417 74 422 94C427 114 437 128 465 152C475 162 475 162 486 165C493 167 500 169 503 170C505 170 509 170 510 170C516 171 541 166 565 159C573 157 583 149 585 144C589 137 588 130 580 118C575 111 569 98 567 88C565 83 563 75 561 72C551 51 556 33 574 19C608 -5 639 -7 656 15C665 27 668 39 671 66C672 86 673 94 677 111C679 125 681 146 681 172C681 206 679 215 666 242C639 300 639 302 639 329C639 347 639 348 642 361C649 387 647 405 636 426C628 443 626 451 625 489C623 548 629 623 638 655C640 661 644 674 646 682C658 721 658 752 648 762C640 769 619 773 582 774C546 775 544 772 549 738C552 719 552 704 549 692C540 661 540 657 540 600C540 557 539 540 536 518C531 482 530 466 528 407C526 347 528 328 535 304C554 244 553 235 528 226C515 222 498 214 493 210C491 209 485 202 479 195C453 166 448 162 431 162C418 162 413 167 414 185C414 200 413 199 440 240C457 266 457 266 473 311C488 353 487 348 486 390C486 429 485 438 481 466C477 499 474 504 460 508C452 511 448 513 442 519C435 525 432 526 419 527C403 529 394 528 382 526C364 522 345 523 340 528C337 531 337 546 340 559C344 579 345 621 343 670C340 715 340 716 372 723C409 732 421 742 405 753C394 760 388 760 376 752C368 747 364 746 352 746C339 746 335 748 329 757C317 776 309 779 298 770Z';
+const LOGO_VB = '0 0 681 775';
+const logoSVG = cls => '<svg class="lg ' + (cls || '') + '" viewBox="' + LOGO_VB + '" role="img" aria-label="Look Revived"><path fill="currentColor" fill-rule="evenodd" d="' + LOGO_D + '"/></svg>';
+
 /* =====================================================================
    PRICING · one function shared by the app (live preview) and the server
    (the authoritative price). Order: bundle saving → pass % → coins.
@@ -1322,10 +1338,6 @@ async function loadWallet(phone, pin) {
 }
 const fmtUntil = d => d ? dNum(d) + ' ' + mName(d) + ' ' + d.slice(0, 4) : '';
 
-/* Brand mark: the stylist-and-client silhouette from the salon's card, traced to a vector. It takes the text colour, so it is black on light and white on dark. */
-const LOGO_D = 'M298 770C294 768 289 763 287 759C280 750 277 749 264 749C253 750 249 751 235 758C223 764 222 764 212 759C204 755 202 750 207 743C212 738 224 733 251 725C277 718 281 716 281 703C281 691 277 687 252 673C207 647 190 636 171 617C153 599 143 586 134 568C127 553 123 549 117 550C109 551 105 557 96 578C78 622 74 626 53 625C39 624 36 622 35 611C34 604 28 598 19 596C8 594 0 589 0 584C-0 582 8 575 14 570C30 560 37 545 46 505C55 460 58 449 71 427C78 414 79 412 82 401C87 376 92 373 143 365C153 364 165 362 170 360C187 354 199 353 230 351C264 348 255 355 308 294C343 254 354 234 354 214C354 202 353 200 340 190C328 180 322 161 319 118C317 85 335 69 375 69C408 69 417 74 422 94C427 114 437 128 465 152C475 162 475 162 486 165C493 167 500 169 503 170C505 170 509 170 510 170C516 171 541 166 565 159C573 157 583 149 585 144C589 137 588 130 580 118C575 111 569 98 567 88C565 83 563 75 561 72C551 51 556 33 574 19C608 -5 639 -7 656 15C665 27 668 39 671 66C672 86 673 94 677 111C679 125 681 146 681 172C681 206 679 215 666 242C639 300 639 302 639 329C639 347 639 348 642 361C649 387 647 405 636 426C628 443 626 451 625 489C623 548 629 623 638 655C640 661 644 674 646 682C658 721 658 752 648 762C640 769 619 773 582 774C546 775 544 772 549 738C552 719 552 704 549 692C540 661 540 657 540 600C540 557 539 540 536 518C531 482 530 466 528 407C526 347 528 328 535 304C554 244 553 235 528 226C515 222 498 214 493 210C491 209 485 202 479 195C453 166 448 162 431 162C418 162 413 167 414 185C414 200 413 199 440 240C457 266 457 266 473 311C488 353 487 348 486 390C486 429 485 438 481 466C477 499 474 504 460 508C452 511 448 513 442 519C435 525 432 526 419 527C403 529 394 528 382 526C364 522 345 523 340 528C337 531 337 546 340 559C344 579 345 621 343 670C340 715 340 716 372 723C409 732 421 742 405 753C394 760 388 760 376 752C368 747 364 746 352 746C339 746 335 748 329 757C317 776 309 779 298 770Z';
-const LOGO_VB = '0 0 681 775';
-const logoSVG = cls => '<svg class="lg ' + (cls || '') + '" viewBox="' + LOGO_VB + '" role="img" aria-label="Look Revived"><path fill="currentColor" fill-rule="evenodd" d="' + LOGO_D + '"/></svg>';
 
 /* =====================================================================
    CUSTOMER · 4-step booking (Services → Time → Extras → Confirm) + "My bookings"
@@ -1752,7 +1764,7 @@ function oAlert(list) {
 
 /* ---------- login ---------- */
 function renderLogin() {
-  $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic">' + ic('user', 26) + '</div><h1>Owner sign-in</h1><p class="muted">Enter your 4-digit PIN to see bookings.</p>' +
+  $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>Owner sign-in</h1><p class="muted">Enter your 4-digit PIN to see bookings.</p>' +
     '<input id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="4-digit PIN">' +
     (O.loginErr ? '<div class="alert bad">' + esc(O.loginErr) + '</div>' : '') +
     '<button class="btn btn-primary btn-lg btn-block" data-act="o-login">' + (O.checking ? 'Checking…' : 'Open dashboard') + '</button>' +
@@ -2408,7 +2420,7 @@ function renderTeam() {
   $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>Team</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div><button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button></div><div class="o-body">' + tBody() + '</div></div>';
 }
 function tLogin() {
-  $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic">' + ic('user', 26) + '</div><h1>Team sign-in</h1><p class="muted">' + (T.off ? 'The Team page is switched off. Ask the owner to set a Team PIN in Settings.' : 'Enter the 4-digit Team PIN to see today’s customers.') + '</p>' +
+  $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>Team sign-in</h1><p class="muted">' + (T.off ? 'The Team page is switched off. Ask the owner to set a Team PIN in Settings.' : 'Enter the 4-digit Team PIN to see today’s customers.') + '</p>' +
     (T.off ? '' : '<input id="tpin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="4-digit Team PIN">') +
     (T.err ? '<div class="alert bad">' + esc(T.err) + '</div>' : '') +
     (T.off ? '' : '<button class="btn btn-primary btn-lg btn-block" data-act="t-login">' + (T.checking ? 'Checking…' : 'Open team page') + '</button>') + '</section></div>';
@@ -2687,7 +2699,8 @@ function cardDraw() {
   let g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#171016'); g.addColorStop(1, '#2A1B18'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   g = c.createRadialGradient(W * .8, 120, 20, W * .8, 120, 620); g.addColorStop(0, 'rgba(233,196,122,.20)'); g.addColorStop(1, 'rgba(233,196,122,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   /* header */
-  c.fillStyle = '#F4EAD8'; c.textBaseline = 'alphabetic'; c.font = ccFit(c, salon, 440, 52, 700, SER); c.fillText(salon, 70, 108);
+  c.fillStyle = '#E9C47A'; c.save(); c.translate(70, 42); c.scale(0.106, 0.106); c.fill(new Path2D(LOGO_D), 'evenodd'); c.restore();
+  c.fillStyle = '#F4EAD8'; c.textBaseline = 'alphabetic'; c.font = ccFit(c, salon, 340, 50, 700, SER); c.fillText(salon, 158, 108);
   c.font = '800 22px ' + SAN; const pill = 'ACHIEVEMENT UNLOCKED', pw = c.measureText(pill).width + 64; c.strokeStyle = '#E9C47A'; c.lineWidth = 3; c.fillStyle = 'rgba(233,196,122,.10)'; ccRR(c, W - 70 - pw, 62, pw, 64, 32); c.fill(); c.stroke(); c.fillStyle = '#F3D694'; c.textAlign = 'center'; c.fillText(pill, W - 70 - pw / 2, 103); c.textAlign = 'left';
   /* glass card */
   const cx = 70, cy = 190, cw = 940, ch = 830; g = c.createLinearGradient(0, cy, 0, cy + ch); g.addColorStop(0, '#A89479'); g.addColorStop(.55, '#6A5440'); g.addColorStop(1, '#3E2E22'); c.fillStyle = g; ccRR(c, cx, cy, cw, ch, 44); c.fill();
@@ -2705,7 +2718,7 @@ function cardDraw() {
   c.fillStyle = 'rgba(244,234,216,.7)'; c.font = '500 26px ' + SAN; c.fillText(location.host + ' · or message us on WhatsApp', 112, 1226);
   g = c.createLinearGradient(0, 1090, 0, 1210); g.addColorStop(0, '#F3D694'); g.addColorStop(1, '#C99A4E'); c.fillStyle = g; ccRR(c, 818, 1086, 148, 130, 30); c.fill();
   c.fillStyle = '#2A1B18'; c.save(); c.translate(855, 1109); c.scale(0.1084, 0.1084); c.fill(new Path2D(LOGO_D), 'evenodd'); c.restore();
-  c.fillStyle = 'rgba(244,234,216,.55)'; c.font = '500 25px ' + SAN; c.textAlign = 'center'; c.fillText(salon, W / 2, 1306); c.textAlign = 'left';
+  c.fillStyle = 'rgba(244,234,216,.6)'; c.font = '600 22px ' + SAN; c.textAlign = 'center'; c.fillText(salon.toUpperCase() + '  ·  WHERE BEAUTY MEETS TREND', W / 2 + 28, 1308); const fw = c.measureText(salon.toUpperCase() + '  ·  WHERE BEAUTY MEETS TREND').width; c.textAlign = 'left'; c.fillStyle = '#E9C47A'; c.save(); c.translate(W / 2 + 28 - fw / 2 - 52, 1270); c.scale(0.062, 0.062); c.fill(new Path2D(LOGO_D), 'evenodd'); c.restore();
 }
 const cardLoad = file => new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('That photo could not be opened.')); im.src = u; });
 
@@ -2875,6 +2888,7 @@ setInterval(() => { if (document.hidden) return; if (UI.view === 'my' && C.my.so
 setInterval(() => { if (!document.hidden && !isOwn() && UI.view !== 'team') cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
+function renderFoot() { const f = $('#brandfoot'); if (f && !f.firstChild) f.innerHTML = '<span class="lg-mark">' + logoSVG() + '</span><b>Kim’s Look Revived</b><em>Where Beauty Meets Trend</em><small>Penrose, Shop No. 10, near Hiranandani Foundation School, Hiranandani Estate, Godhbunder Road, Thane (W) 400607</small><a href="tel:+919833789116">98337 89116</a>'; }
 function hideSplash() { const sp = $('#splash'); if (!sp) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }
 setTimeout(hideSplash, 6000);   // never keep the splash on screen if the network is slow
 async function boot() {
@@ -2884,7 +2898,7 @@ async function boot() {
   catch (e) { S.cfg = JSON.parse(JSON.stringify({ salon: DEFAULTS.salon, staff: DEFAULTS.staff, services: DEFAULTS.services, cats: DEFAULTS.cats, rewards: DEFAULTS.rewards, pass: DEFAULTS.pass, bundles: DEFAULTS.bundles })); toast('You appear to be offline — showing the menu only.', 'bad', 6000); }
   applyCats(S.cfg);
   if (validPhone(C.phone)) loadWallet(C.phone).then(renderHeader);
-  route(); hideSplash();
+  route(); renderFoot(); hideSplash();
   if (S.mine.length) cLoadMy(true).then(renderHeader);
 }
 boot();

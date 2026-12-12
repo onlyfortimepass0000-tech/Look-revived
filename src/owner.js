@@ -103,7 +103,7 @@ function oAlert(list) {
 
 /* ---------- login ---------- */
 function renderLogin() {
-  $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic">' + ic('user', 26) + '</div><h1>Owner sign-in</h1><p class="muted">Enter your 4-digit PIN to see bookings.</p>' +
+  $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>Owner sign-in</h1><p class="muted">Enter your 4-digit PIN to see bookings.</p>' +
     '<input id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="4-digit PIN">' +
     (O.loginErr ? '<div class="alert bad">' + esc(O.loginErr) + '</div>' : '') +
     '<button class="btn btn-primary btn-lg btn-block" data-act="o-login">' + (O.checking ? 'Checking…' : 'Open dashboard') + '</button>' +
