@@ -12,9 +12,17 @@ const tNoStylist = date => tAll().filter(b => !b.staff && b.date === date && b.s
 const tTake = d => { (d.bookings || []).forEach(b => { if (TVIS.includes(b.status)) T.live.set(b.id, b); else T.live.delete(b.id); if (b.updated > T.since) T.since = b.updated; }); if (d.staff) T.staff = d.staff; if (d.salon) T.salon = d.salon; };
 
 function tRow(b, nextId, ro) {
-  const conf = b.status === 'confirmed', here = conf && b.attended;
-  return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + '</span></div>' +
-    (ro ? '' : '<div class="t-bk-a">' + (conf ? (here ? '<span class="chip good">Attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + esc(b.id) + '|0">Unattend</button>' : '<button class="btn btn-primary btn-sm" data-act="t-att" data-arg="' + esc(b.id) + '|1">' + ic('check', 14) + ' Attend</button>') : chip(b.status)) + '</div>') + '</article>';
+  const conf = b.status === 'confirmed', at = b.attended || 0, here = conf && at === 1, nope = conf && at === 2, auto = b.status === 'cancelled' && at === 3, id = esc(b.id);
+  let acts = '';
+  if (!ro) {
+    if (conf && !at) acts = '<button class="btn btn-primary btn-sm" data-act="t-att" data-arg="' + id + '|1">' + ic('check', 14) + ' Attended</button><button class="btn btn-ghost btn-sm t-no" data-act="t-att" data-arg="' + id + '|2">✕ Not attended</button>';
+    else if (here) acts = '<span class="chip good">Attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + id + '|0">Undo</button>';
+    else if (nope) acts = '<span class="chip bad">Not attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + id + '|0">Undo</button>';
+    else if (auto) acts = '<span class="chip bad">Auto-cancelled · not marked in time</span>';
+    else acts = chip(b.status);
+  }
+  return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (nope ? ' nope' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + '</span></div>' +
+    (acts ? '<div class="t-bk-a">' + acts + '</div>' : '') + '</article>';
 }
 const tUp = (id, from, skip) => tAll().filter(b => (id === '' ? !b.staff : b.staff === id) && b.date > from && b.date !== skip && b.status === 'confirmed').sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start);
 function tUpHTML(id, t, date) {
@@ -40,7 +48,7 @@ function tBody() {
   const cnt = id => tBook(id, t).filter(b => b.status === 'confirmed' || b.status === 'done').length, un = tNoStylist(t).length;
   return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + T.staff.length + '</em></h2></div><div class="t-list">' + T.staff.map(s => { const n = cnt(s.id), up = tUp(s.id, t, '').length; return '<button class="t-row" data-act="t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + ' today' + (up ? ' · ' + up + ' coming up' : '') + '</small><i>›</i></button>'; }).join('') +
     (un ? '<button class="t-row warn" data-act="t-sel" data-arg="_un"><span class="av">?</span><b>Not given to a stylist yet</b><small>' + un + ' today</small><i>›</i></button>' : '') + '</div>' +
-    '<p class="fine left">Tap your name to see your customers day by day. Tap <b>Attend</b> when a customer arrives — it flips to Unattend if you tapped by mistake.</p>';
+    '<p class="fine left">Tap your name to see your customers day by day. Tap <b>Attended</b> when a customer arrives, or <b>Not attended</b> if they don’t come. Unmarked bookings are cancelled automatically 30 minutes after their time.</p>';
 }
 function renderTeam() {
   applySeason();
@@ -89,8 +97,8 @@ async function teamClick(e) {
   if (a === 't-sel') { T.sel = arg; T.date = null; renderTeam(); window.scrollTo(0, 0); return; }
   if (a === 't-day') { T.date = arg; renderTeam(); return; }
   if (a === 't-att') {
-    const p = arg.split('|'), on = p[1] === '1';
-    try { const d = await api('/api/team/attend', { tpin: T.pin, body: { id: p[0], attended: on ? 1 : 0 } }); tTake({ bookings: [d.booking] }); toast(on ? d.booking.name.split(' ')[0] + ' marked attended' : 'Marked not attended', 'good', 2500); renderTeam(); }
+    const p = arg.split('|'), v = Number(p[1]) || 0;
+    try { const d = await api('/api/team/attend', { tpin: T.pin, body: { id: p[0], attended: v } }); tTake({ bookings: [d.booking] }); toast(v === 1 ? d.booking.name.split(' ')[0] + ' marked attended' : v === 2 ? d.booking.name.split(' ')[0] + ' marked not attended' : 'Mark removed', 'good', 2500); renderTeam(); }
     catch (er) { toast(er.message, 'bad'); tPoll(); }
   }
 }

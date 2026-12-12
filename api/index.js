@@ -217,7 +217,7 @@ async function setStatus(db, cfg, body) {
   const status = body.status || row.status;
   if (!STATUSES.includes(status)) return fail('Unknown status.');
   let staff = row.staff, collected = num(row.collected), method = row.method, earned = num(row.earned), disp = num(row.disp), paid = row.paid == null ? null : num(row.paid), coinpay = num(row.coinpay), due = num(row.due);
-  let attended = num(row.attended); if (body.attended !== undefined) attended = body.attended ? 1 : 0;
+  let attended = num(row.attended); if (body.attended !== undefined) attended = [1, 2].includes(Number(body.attended)) ? Number(body.attended) : 0;
   if (body.staff !== undefined) staff = cfg.staff.some(s => s.id === body.staff) ? body.staff : null;
   const snap = { status: row.status, staff: row.staff, collected: num(row.collected), method: row.method, earned: num(row.earned), disp: num(row.disp), paid: row.paid == null ? null : num(row.paid), coinpay: num(row.coinpay), due: num(row.due), attended: num(row.attended) };
   const undoData = { snap };
@@ -469,6 +469,12 @@ async function pinGate(db, request, now, header, expected, prefix) {
   return null;
 }
 
+/* A confirmed booking that the team has not marked (attended / not attended) 30 minutes after its start time is cancelled automatically (attended = 3 tells the owner why). */
+const AUTO_GRACE = 30; let lastSweep = 0;
+async function autoCancelStale(db, now) {
+  const t = Date.now(); if (t - lastSweep < 15000) return; lastSweep = t;
+  try { await db.q("UPDATE bookings SET status='cancelled', attended=3, updated=$1 WHERE status='confirmed' AND COALESCE(attended,0)=0 AND day >= $2 AND (day < $3 OR (day = $3 AND start_min + $4 <= $5))", [t, addDays(now.date, -1), now.date, AUTO_GRACE, now.min]); } catch (e) { console.error("sweep", e.message); }
+}
 /* ---------- router ---------- */
 async function handle(request) {
   const url = new URL(request.url), method = request.method;
@@ -542,7 +548,8 @@ async function handle(request) {
   if (path.startsWith('/api/team/')) {
     /* Team page: its own PIN, and it only ever sees names, services, times and who has arrived — never phone numbers, money or settings. */
     const bad = await pinGate(db, request, now, 'x-tpin', String(cfg.salon.teamPin || '1234'), 'tf:'); if (bad) return bad;
-    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, status: b.status, attended: b.attended ? 1 : 0, updated: b.updated });
+    await autoCancelStale(db, now);
+    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, status: b.status, attended: num(b.attended), updated: b.updated });
     if (path === '/api/team/state') {
       const since = Math.max(0, Number(q('since')) || 0);
       const rows = await db.q("SELECT " + BK + " FROM bookings WHERE updated > $1 AND status <> 'new' ORDER BY updated ASC LIMIT 3000", [since]);
@@ -552,7 +559,7 @@ async function handle(request) {
       const r = (await db.q('SELECT status FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
       if (!r) return fail('Booking not found.', 404);
       if (r.status !== 'confirmed') return fail('This visit is already finished — the owner handles that.', 409);
-      const res = await setStatus(db, cfg, { id: String(body.id), status: 'confirmed', attended: body.attended ? 1 : 0 });
+      const res = await setStatus(db, cfg, { id: String(body.id), status: 'confirmed', attended: [1, 2].includes(Number(body.attended)) ? Number(body.attended) : 0 });
       if (res.status !== 200) return res;
       const d = await res.json(); return json({ ok: true, booking: slim(d.booking) });
     }
@@ -561,6 +568,7 @@ async function handle(request) {
   if (path.startsWith('/api/owner/')) {
     const bad = await pinGate(db, request, now, 'x-pin', String(cfg.salon.pin), 'pf:'); if (bad) return bad;
     if (path === '/api/owner/state') {
+      await autoCancelStale(db, now);
       const since = Math.max(0, Number(q('since')) || 0);
       const rows = await db.q('SELECT ' + BK + ' FROM bookings WHERE updated > $1 ORDER BY updated ASC LIMIT 3000', [since]);
       return json({ bookings: rows.map(rowOut), now, cfg: Number(q('cfgv')) === cfg.v ? undefined : cfg, cfgv: cfg.v });
