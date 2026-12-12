@@ -67,7 +67,7 @@ function cardDraw() {
   c.fillStyle = '#F3D694'; c.font = '800 27px ' + SAN; c.fillText('NOW IT’S YOUR TURN', 112, 1118); c.fillStyle = '#FFFFFF'; c.font = '700 54px ' + SER; c.fillText('Book your glow-up', 112, 1184);
   c.fillStyle = 'rgba(244,234,216,.7)'; c.font = '500 26px ' + SAN; c.fillText(location.host + ' · or message us on WhatsApp', 112, 1226);
   g = c.createLinearGradient(0, 1090, 0, 1210); g.addColorStop(0, '#F3D694'); g.addColorStop(1, '#C99A4E'); c.fillStyle = g; ccRR(c, 818, 1086, 148, 130, 30); c.fill();
-  c.fillStyle = '#2A1B18'; c.textAlign = 'center'; c.font = '700 54px ' + SER; c.fillText(salon.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(), 892, 1168); c.textAlign = 'left';
+  c.fillStyle = '#2A1B18'; c.save(); c.translate(855, 1109); c.scale(0.1084, 0.1084); c.fill(new Path2D(LOGO_D), 'evenodd'); c.restore();
   c.fillStyle = 'rgba(244,234,216,.55)'; c.font = '500 25px ' + SAN; c.textAlign = 'center'; c.fillText(salon, W / 2, 1306); c.textAlign = 'left';
 }
 const cardLoad = file => new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('That photo could not be opened.')); im.src = u; });
