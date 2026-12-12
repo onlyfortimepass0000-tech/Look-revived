@@ -293,7 +293,7 @@ function settingsHTML() {
     '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 14) + ' Add stylist</button><p class="fine left">Commission % is worked out automatically from what each stylist collects, after supplies cost — see Insights → Stylist earnings. Stylists see only their customers on the separate Team page (set up below).</p>';
   const teamSet = '<p class="fine left">Your stylists open their own page — separate from Owner and Customer — and see only names, services, times and who has arrived (no phone numbers or money). Give them the link and the Team PIN.</p>' +
     '<div class="link-row"><input readonly id="team-url" value="' + esc(location.origin + '/team') + '" aria-label="Team page link"><button class="btn btn-ghost btn-sm" data-act="o-team-copy">Copy link</button></div>' +
-    '<label class="fld"><span>Team PIN (4 digits) <em>leave empty to switch the Team page off</em></span><input inputmode="numeric" maxlength="4" data-set="salon.teamPin" value="' + esc(d.salon.teamPin || '') + '" placeholder="e.g. 5678"></label>';
+    '<label class="fld"><span>Team PIN (4 digits) <em>default 1234</em></span><input inputmode="numeric" maxlength="4" data-set="salon.teamPin" value="' + esc(d.salon.teamPin || '1234') + '" placeholder="1234"></label>';
   const themeLabel = v => v === 'on' ? 'Christmas · always on' : v === 'off' ? 'Off' : 'Christmas · Dec 1 – Jan 1';
   const theme = '<label class="fld"><span>Christmas theme <em>(red &amp; green, snow, little Santa hats)</em></span><select data-set="salon.theme">' + [['auto', 'Christmas · Dec 1 – Jan 1'], ['on', 'Christmas · always on'], ['off', 'Off']].map(x => '<option value="' + x[0] + '"' + ((d.salon.theme || 'auto') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label><p class="fine left">Auto switches itself on in December and off after New Year’s Day. Customers see it too.</p>';
   const sh = d.sheet || {}, gi = O.gsInfo || {}, hasMap = (sh.cols || []).length > 0;
@@ -317,7 +317,7 @@ function settingsHTML() {
     setCard('salon', 'Salon', esc(d.salon.name) + ' · ' + fmtTime(d.salon.open) + '–' + fmtTime(d.salon.close), salon) +
     setCard('coins', 'Coins &amp; membership', '1 coin = ' + inr(d.rewards.coinValue) + ' · pass ' + (d.pass.on ? inr(d.pass.price) : 'off'), coins) +
     setCard('theme', 'Festive theme', themeLabel(d.salon.theme), theme) +
-    setCard('team', 'Team page', d.salon.teamPin ? 'on · /team' : 'off — set a PIN', teamSet) +
+    setCard('team', 'Team page', 'on · /team', teamSet) +
     setCard('staff', 'Stylists', d.staff.map(x => esc(x.name)).join(' · '), staffSet) +
     setCard('supplies', 'Supplies cost', inr(dispBase(d)) + ' per service', dp) +
     setCard('sheet', 'Google Sheet', sh.on ? 'on' : 'off', sheet) +

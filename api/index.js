@@ -319,7 +319,7 @@ async function undoRun(db, cfg, body) {
   } else if (u.kind === 'config') {
     if (num(cfg.v) !== num(u.stamp)) return fail('Settings were saved again after that. Undo the later save first.', 409);
     const prev = parse(d.prev, null); if (!prev) return fail('Nothing to restore.');
-    prev.salon = Object.assign({}, prev.salon || {}, { pin: cfg.salon.pin, teamPin: cfg.salon.teamPin || '' }); prev.v = Date.now();
+    prev.salon = Object.assign({}, prev.salon || {}, { pin: cfg.salon.pin, teamPin: cfg.salon.teamPin || '1234' }); prev.v = Date.now();
     await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['config', JSON.stringify(prev)]); cfgCache = null;
   } else return fail('Unknown action.');
   await db.q('UPDATE undo_log SET undone = 1 WHERE id = $1', [u.id]);
@@ -340,8 +340,7 @@ async function saveConfig(db, cfg, body) {
     if (s.disp !== undefined) next.salon.disp = Math.min(5000, Math.max(0, Math.round(+s.disp) || 0));
     if (s.review !== undefined) { const r = String(s.review || '').trim().slice(0, 300); next.salon.review = /^https:\/\/[^\s]+$/.test(r) ? r : ''; }
     if (s.pin !== undefined) { if (!/^\d{4}$/.test(String(s.pin))) return fail('PIN must be 4 digits.'); next.salon.pin = String(s.pin); }
-    if (s.teamPin !== undefined) { const tp = String(s.teamPin || '').trim(); if (tp && !/^\d{4}$/.test(tp)) return fail('Team PIN must be 4 digits (or empty to switch the Team page off).'); next.salon.teamPin = tp; }
-    if (next.salon.teamPin && next.salon.teamPin === next.salon.pin) return fail('The Team PIN must be different from the Owner PIN.');
+    if (s.teamPin !== undefined) { const tp = String(s.teamPin || '').trim(); if (tp && !/^\d{4}$/.test(tp)) return fail('Team PIN must be 4 digits.'); next.salon.teamPin = tp || '1234'; }
   }
   if (Array.isArray(body.staff)) {
     next.staff = uniq(body.staff.slice(0, 20), (s, i) => ({ id: cleanText(s.id, 20) || ('s' + Date.now().toString(36) + i), name: cleanText(s.name, 24) || 'Stylist', target: Math.max(0, Math.round(+s.target) || 0), commission: Math.max(0, Math.min(100, Math.round(+s.commission) || 0)) }));
@@ -541,8 +540,7 @@ async function handle(request) {
   }
   if (path.startsWith('/api/team/')) {
     /* Team page: its own PIN, and it only ever sees names, services, times and who has arrived — never phone numbers, money or settings. */
-    if (!cfg.salon.teamPin) return fail('The Team page is switched off. Ask the owner to set a Team PIN.', 403, { code: 'team_off' });
-    const bad = await pinGate(db, request, now, 'x-tpin', String(cfg.salon.teamPin), 'tf:'); if (bad) return bad;
+    const bad = await pinGate(db, request, now, 'x-tpin', String(cfg.salon.teamPin || '1234'), 'tf:'); if (bad) return bad;
     const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, status: b.status, attended: b.attended ? 1 : 0, updated: b.updated });
     if (path === '/api/team/state') {
       const since = Math.max(0, Number(q('since')) || 0);
