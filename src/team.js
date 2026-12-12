@@ -53,7 +53,7 @@ function tBody() {
 function renderTeam() {
   applySeason();
   if (!T.authed) { tLogin(); return; }
-  $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>Team</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' + (T.me ? '' : '<button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button>') + '</div><div class="o-body">' + tBody() + '</div></div>';
+  $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1><span class="lg-mark">' + logoSVG() + '</span>' + (T.me ? esc((T.staff[0] || {}).name || 'Team') : 'Team') + '</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' + (T.me ? '' : '<button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button>') + '</div><div class="o-body">' + tBody() + '</div></div>';
 }
 function tLogin() {
   if (T.me) { $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>' + (T.checking ? 'Opening your page…' : 'Link not valid') + '</h1>' + (T.checking ? '' : '<p class="muted">' + esc(T.err || 'This link is no longer valid. Ask the owner for your new link.') + '</p>') + '</section></div>'; return; }

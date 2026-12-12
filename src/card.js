@@ -69,12 +69,17 @@ function cardDraw() {
   /* gold seal between them */
   g = c.createLinearGradient(0, py + 220, 0, py + 320); g.addColorStop(0, '#F6DC9C'); g.addColorStop(1, '#C99A4E'); c.fillStyle = g; c.beginPath(); c.arc(W / 2, py + 270, 54, 0, 6.2832); c.fill(); c.strokeStyle = '#0D0809'; c.lineWidth = 5; c.stroke();
   logo(W / 2 - 25, py + 242, 0.0655, '#0D0809');
+  /* sparkles around the pair */
+  const spark = (x, y, r, a) => { c.save(); c.globalAlpha = a; c.fillStyle = '#FFF3CF'; c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill(); c.restore(); };
+  spark(130, 440, 26, .9); spark(960, 420, 34, 1); spark(1010, 900, 22, .8); spark(80, 880, 18, .7); spark(540, 405, 16, .8);
   /* quote */
-  let y = py + ph + 60;
+  let y = py + ph + 56;
   if (k.review) { c.fillStyle = GOLD; c.font = '700 84px ' + SER; ctr('“', y); c.fillStyle = CREAM; c.font = 'italic 500 36px ' + SER; c.textAlign = 'center'; ccWrap(c, k.review.replace(/^[“"]|[”"]$/g, ''), W - 220).slice(0, 2).forEach((l, i) => c.fillText(l, W / 2, y + 34 + i * 44)); c.textAlign = 'left'; y += 34 + 44 * Math.min(2, ccWrap(c, k.review, W - 220).length) + 20; } else y += 40;
   /* service chips, centred */
   c.font = '700 24px ' + SAN; const labs = (k.chips || []).map(t => t.length > 22 ? t.slice(0, 21) + '…' : t).slice(0, 4), ws = labs.map(t => c.measureText(t).width + 40), tot = ws.reduce((a, b) => a + b + 12, -12);
   let x = (W - tot) / 2; labs.forEach((t, i) => { c.fillStyle = 'rgba(233,196,122,.14)'; ccRR(c, x, y, ws[i], 46, 23); c.fill(); c.strokeStyle = 'rgba(233,196,122,.6)'; c.lineWidth = 1.5; c.stroke(); c.fillStyle = CREAM; c.fillText(t, x + 20, y + 31); x += ws[i] + 12; });
+  /* five stars + divider */
+  c.fillStyle = GOLD; c.font = '700 30px ' + SAN; ls(8); ctr('★★★★★', Math.min(y + 84, 1160)); ls(0);
   /* call to action: one bold gold bar */
   g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#F6DC9C'); g.addColorStop(1, '#D3A455'); c.fillStyle = g; ccRR(c, 96, 1182, W - 192, 84, 42); c.fill();
   c.fillStyle = '#0D0809'; c.font = '800 38px ' + SER; c.textAlign = 'center'; c.fillText('Book your glow-up  →', W / 2, 1238); c.textAlign = 'left';
