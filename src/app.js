@@ -83,7 +83,7 @@ setInterval(() => { if (document.hidden) return; if (UI.view === 'my' && C.my.so
 setInterval(() => { if (!document.hidden && !isOwn() && UI.view !== 'team') cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
-function renderFoot() { const f = $('#brandfoot'); if (f && !f.firstChild) f.innerHTML = '<span class="lg-mark">' + logoSVG() + '</span><b>Kim’s Look Revived</b><em>Where Beauty Meets Trend</em><small>Penrose, Shop No. 10, near Hiranandani Foundation School, Hiranandani Estate, Godhbunder Road, Thane (W) 400607</small><a href="tel:+919833789116">98337 89116</a>'; }
+function renderFoot() { const f = $('#brandfoot'); if (f && !f.firstChild) f.innerHTML = '<span class="lg-mark">' + logoSVG() + '</span><b>Look Revived</b><em>Where Beauty Meets Trend</em><small>Penrose, Shop No. 10, near Hiranandani Foundation School, Hiranandani Estate, Godhbunder Road, Thane (W) 400607</small><a href="tel:+919833789116">98337 89116</a>'; }
 function hideSplash() { const sp = $('#splash'); if (!sp) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }
 setTimeout(hideSplash, 6000);   // never keep the splash on screen if the network is slow
 async function boot() {
