@@ -1,0 +1,42 @@
+// Runs src/ledger.gs against the in-memory daily-ledger fake.
+import assert from 'node:assert/strict';
+import { makeSheet } from './ledger-harness.mjs';
+const { tabs, ctx } = makeSheet(['MASTER ', '11/12 (FRI)', '12/12 (SAT)']);
+const post = items => ctx.doPost({ postData: { contents: JSON.stringify({ v: 3, items }) } }).s;
+const B = (o) => ({ id: 'LR-1', date: '2026-12-12', start: 630, name: 'Aarav Shah', phone: '9820012345', svc: 'HC', staff: 'Vicky', collected: 340, disp: 60, paid: 340, method: 'upi', due: 0, ...o });
+const T = tabs[2], cell = (r, c) => T.g[r - 1][c];
+assert.equal(ctx.lrTabName('2026-12-12'), '12/12 (SAT)'); assert.equal(ctx.lrTabName('2026-12-01'), '1/12 (TUE)');
+assert.equal(ctx.lrMin('7.30-45 PM'), 19 * 60 + 30); assert.equal(ctx.lrMin('2;30PM'), 870); assert.equal(ctx.lrMin(0.4375), 630); assert.equal(ctx.lrMin('12.00 PM'), 720);
+// 1. a haircut at 10:30 lands in row 2 (first 10:30 slot)
+assert.match(post([{ op: 'put', b: B() }]), /^ok 1/);
+assert.equal(cell(2, 1), 'Aarav Shah - HC - VP'); assert.equal(cell(2, 4), 280); assert.equal(cell(2, 8), 60); assert.equal(cell(2, 11), 340); assert.equal(cell(2, 12), '');
+assert.equal(cell(2, 9), 0, 'formula column J untouched'); assert.equal(T.notes['2:2'].startsWith('LR:LR-1'), true);
+// 2. a second booking at the same time takes row 3; a third goes to the next free row (row 4, the 11.00 slot)
+post([{ op: 'put', b: B({ id: 'LR-2', name: 'Meera', staff: 'Raina', svc: 'TH', collected: 80, disp: 0, paid: 80, method: 'cash' }) }]);
+assert.equal(cell(3, 1), 'Meera - TH - RV'); assert.equal(cell(3, 6), 80); assert.equal(cell(3, 12), 80); assert.equal(cell(3, 11), '');
+post([{ op: 'put', b: B({ id: 'LR-3', name: 'Zed', start: 630 }) }]); assert.equal(cell(4, 1), 'Zed - HC - VP');
+// 3. re-collect with a different amount/stylist/method updates the SAME row and clears the old cells
+post([{ op: 'put', b: B({ staff: 'Pramod', collected: 700, disp: 120, paid: 500, due: 200, method: 'cash' }) }]);
+assert.equal(cell(2, 4), '', 'old stylist cell cleared'); assert.equal(cell(2, 5), 580); assert.equal(cell(2, 8), 120); assert.equal(cell(2, 11), ''); assert.equal(cell(2, 12), 500);
+assert.equal(cell(2, 15), 'Aarav Shah'); assert.equal(cell(2, 16), '9820012345'); assert.equal(cell(2, 17), 200); assert.equal(cell(2, 1), 'Aarav Shah - HC - PJ');
+// 4. paying the balance (re-collect with due 0) clears the balance cells
+post([{ op: 'put', b: B({ staff: 'Pramod', collected: 700, disp: 120, paid: 700, due: 0, method: 'cash' }) }]); assert.equal(cell(2, 17), ''); assert.equal(cell(2, 15), '');
+// 5. undo (del) clears only this booking's row and its note
+assert.match(post([{ op: 'del', b: B() }]), /^ok/); assert.equal(cell(2, 1), ''); assert.equal(cell(2, 5), ''); assert.equal(cell(2, 12), ''); assert.equal(T.notes['2:2'], undefined); assert.equal(cell(3, 1), 'Meera - TH - RV', 'neighbour untouched');
+// 6. a booking at 2pm goes to the 2.00 PM rows; a row someone typed by hand is never overwritten
+// a row someone typed by hand is never overwritten
+const r2 = T.g.findIndex((r, i) => i > 0 && r[0] === '2.00 PM'); T.g[r2][1] = 'typed by hand';
+post([{ op: 'put', b: B({ id: 'LR-4', start: 840, name: 'Late' }) }]); assert.equal(T.g[r2][1], 'typed by hand'); assert.equal(T.g[r2 + 1][1], 'Late - HC - VP');
+// 7. errors: unknown stylist, no stylist, missing day tab (Monday), full-day safety
+assert.match(post([{ op: 'put', b: B({ id: 'x', staff: 'Nobody' }) }]), /^err:.*not a stylist column/);
+assert.match(post([{ op: 'put', b: B({ id: 'x', staff: null }) }]), /^err:.*no stylist/);
+assert.match(post([{ op: 'put', b: B({ id: 'x', date: '2026-12-14' }) }]), /^err:.*14\/12 \(MON\)/);
+// 8. deleting something never placed is fine; a test op writes nothing
+assert.match(post([{ op: 'del', b: B({ id: 'never' }) }]), /^ok/);
+const before = JSON.stringify(T.g); assert.match(post([{ op: 'test', b: B({ id: 'LR-T' }) }]), /^ok 1/); assert.equal(JSON.stringify(T.g), before);
+// 9. a name that starts with = cannot become a formula
+post([{ op: 'put', b: B({ id: 'LR-5', start: 1200, name: '=HYPERLINK("x")' }) }]); assert.ok(!T.g.some(r => String(r[1]).startsWith('=')));
+// 10. the ledger fills up -> clear error instead of overwriting
+for (let i = 0; i < 45; i++) post([{ op: 'put', b: B({ id: 'F' + i, start: 700, name: 'F' + i }) }]);
+assert.match(post([{ op: 'put', b: B({ id: 'F99', start: 700 }) }]), /no free row/);
+console.log('ledger.gs: all checks passed');

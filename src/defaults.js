@@ -178,7 +178,14 @@ DEFAULTS.bundles = [
 ];
 
 /* Google Sheet sync (optional): the owner pastes an Apps Script web-app URL in Settings; every booking is mirrored to the sheet. */
-DEFAULTS.sheet = { on: false, url: '', tab: '', cols: [], map: [], datefmt: 'iso', timefmt: '12' };
+DEFAULTS.sheet = { on: false, url: '', tab: '', cols: [], map: [], datefmt: 'iso', timefmt: '12', ledger: false };
+/* Daily-ledger sheets write the service as the short names the salon already uses (HC, TH, TUP…). Best guess from the service name; the sheet owner can correct any of them by hand. */
+const LEDGER_ABBR = [[/hair\s*cut|baby cut|pixie|hair trim/i, 'HC'], [/beard colou?r/i, 'B COL'], [/beard|shave/i, 'B TRIM'], [/moustache|side locks$/i, 'M TRIM'], [/head massage/i, 'HM'], [/wash/i, 'HW'], [/blow dry/i, 'BD'], [/deep condition/i, 'DEEP COND'], [/hair spa|spa/i, 'H SPA'], [/global/i, 'GLOBAL'], [/touch\s*up/i, 'TUP'], [/colou?r/i, 'COL'], [/smoothening/i, 'SMOOTH'], [/cysteine|keratin|botox/i, 'KERATIN'], [/highlight/i, 'HLIGHTS'], [/streak/i, 'STREAK'], [/ombre/i, 'OMBRE'], [/thread/i, 'TH'], [/wax/i, 'WAX'], [/d-tan/i, 'DTAN'], [/bleach/i, 'BLEACH'], [/polish/i, 'POLISH'], [/clean\s*up/i, 'CLEANUP'], [/facial/i, 'FACIAL'], [/pedicure/i, 'PD'], [/manicure/i, 'MANI'], [/nail/i, 'NAIL'], [/massage/i, 'MASSAGE'], [/makeup/i, 'MAKEUP'], [/bun/i, 'BUN'], [/sari|saree/i, 'DRAPE']];
+function ledgerSvc(items) {
+  const out = [];
+  (items || []).forEach(i => { const n = String((i && i.name) || ''), m = LEDGER_ABBR.find(r => r[0].test(n)), a = m ? m[1] : n.replace(/\(.*?\)|–.*$/g, '').trim().toUpperCase().slice(0, 14); if (a && !out.includes(a)) out.push(a); });
+  return out.join(' & ');
+}
 /* Mapping: the owner's own sheet decides the columns. Each column header is matched to one of these fields (auto-guessed, then confirmable). */
 const SHEET_FIELDS = [['id', 'Booking ID'], ['date', 'Date'], ['time', 'Time'], ['name', 'Customer name'], ['phone', 'Phone'], ['services', 'Services'], ['stylist', 'Stylist'], ['total', 'Bill total'], ['collected', 'Amount billed (final)'], ['paid', 'Paid now'], ['due', 'Balance due'], ['method', 'Paid by'], ['coins', 'Coins used'], ['earned', 'Coins earned'], ['disp', 'Supplies cost'], ['net', 'Net after supplies'], ['status', 'Status']];
 const SHEET_GUESS = [['id', /\b(id|ref|booking no|invoice|bill no|receipt)\b/], ['date', /date|day/], ['time', /time|slot/], ['phone', /phone|mobile|contact|whats|number/], ['name', /name|customer|client/], ['services', /service|treatment|work|item|particular/], ['stylist', /stylist|staff|artist|employee|attended|done by|by$/],
