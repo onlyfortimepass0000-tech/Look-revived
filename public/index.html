@@ -869,6 +869,7 @@ html[data-season="xmas"] .mono { box-shadow: inset 0 0 0 1px color-mix(in srgb, 
 .gs-map { margin-top: 10px; } .gs-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .gs-h b { display: block; font-size: 14px; } .gs-h small { display: block; color: var(--ink-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gs-col select { min-width: 0; width: 100%; } .gs-map .fine.bad { color: var(--bad); }
+.rq-bal { margin: 6px 0 0; font-size: 13px; color: var(--bad); display: flex; gap: 6px; align-items: center; }
 
 </style>
 </head>
@@ -1723,7 +1724,8 @@ function freeStaff(b) { const busy = oAll().filter(x => x.id !== b.id && x.statu
 function ago(ms) { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
 function perks(b) {
   const p = []; if (b.bundle_disc) p.push('Bundle −' + inr(b.bundle_disc)); if (b.pass_disc) p.push('Pass −' + inr(b.pass_disc)); if (b.coins_used) p.push(b.coins_used + ' coins used'); if (b.pass_buy) p.push('Buying ' + esc(oCfg().pass ? oCfg().pass.name : 'Pass'));
-  return p.length ? '<p class="rq-perk">' + ic('gift', 14) + ' ' + p.join(' · ') + '</p>' : '';
+  const w = O.sample ? null : O.wal[b.phone], bal = w && w.due > 0 && b.status !== 'done' ? '<p class="rq-bal">' + ic('coin', 14) + ' <b>Old balance ' + inr(w.due) + '</b> — collect it with this visit</p>' : '';
+  return bal + (p.length ? '<p class="rq-perk">' + ic('gift', 14) + ' ' + p.join(' · ') + '</p>' : '');
 }
 function reqCard(b) {
   const free = freeStaff(b), sel = O.pick[b.id] !== undefined ? O.pick[b.id] : ((b.pref && free.some(s => s.id === b.pref)) ? b.pref : (free[0] || {}).id || '');
@@ -2556,7 +2558,7 @@ function cardModalHTML() {
     '<p class="muted">Add a before and an after photo from your gallery. The card is made for you — send it to ' + esc(first) + ' on WhatsApp.</p><canvas id="cc" class="cc" width="1080" height="1350"></canvas>' +
     '<div class="cc-pick"><label class="btn btn-ghost btn-sm">' + (k.before ? '✓ Before photo' : '＋ Before photo') + '<input id="cc-before" type="file" accept="image/*" hidden></label><label class="btn btn-ghost btn-sm">' + (k.after ? '✓ After photo' : '＋ After photo') + '<input id="cc-after" type="file" accept="image/*" hidden></label></div>' +
     '<label class="fld"><span>Title</span><input id="cc-title" maxlength="32" value="' + esc(k.title) + '"></label>' +
-    '<label class="fld"><span>One line from the customer <em>(optional)</em></span><input id="cc-quote" maxlength="90" value="' + esc(k.review) + '"></label>' +
+    '<label class="fld"><span>One line from the customer <em>(optional)</em></span><input id="cc-quote" maxlength="90" value="' + esc(k.review) + '"></label><button class="btn btn-ghost btn-sm" data-act="o-card-gen">✨ Write a review for me</button>' +
     '<div class="m-act"><button class="btn btn-ghost" data-act="o-close">Cancel</button><button class="btn btn-primary" data-act="o-card-make"' + (k.busy ? ' disabled' : '') + '>' + (k.busy ? 'Creating…' : 'Create card') + '</button></div></div></div>';
 }
 
@@ -2602,6 +2604,7 @@ const cardLoad = file => new Promise((res, rej) => { const u = URL.createObjectU
 
 /* ---------- events ---------- */
 async function cardAct(a, arg) {
+  if (a === 'o-card-gen') { if (O.card) cardGenReview(); return true; }
   if (a === 'o-card') { cardOpen(arg); return true; }
   if (a === 'o-card-edit') { if (O.card) { O.card.url = ''; renderOwner(); } return true; }
   if (a === 'o-card-copy') { try { await navigator.clipboard.writeText(O.card.url); toast('Link copied', 'good'); } catch (e) { toast(O.card.url, 'info', 6000); } return true; }
@@ -2624,6 +2627,12 @@ async function cardChange(e) {
   const f = t.files && t.files[0]; if (!f) return true;
   try { const im = await cardLoad(f); O.card[t.id === 'cc-before' ? 'before' : 'after'] = im; oRefreshModal(); } catch (err) { toast(err.message, 'bad'); }
   return true;
+}
+/* Writes a short achievement line from this customer's own history (visits, favourite service) — a fresh one each tap. */
+function cardGenReview() {
+  const k = O.card, c = oCustomers().find(x => x.phone === k.phone), v = c ? c.visits : 0, fav = c && c.favSvc && c.favSvc[0] ? String(c.favSvc[0]).replace(/\s*\(.*\)/, '') : (k.chips[0] || 'my look');
+  const L = [v >= 4 ? '“' + v + ' visits in, and ' + fav + ' still feels like day one.”' : '“Came in for ' + fav + '. Left feeling brand new.”', '“' + fav + ' done right — already booking my next one.”', '“Walked in as myself. Walked out glowing.”', v >= 2 ? '“Visit number ' + v + ' and the glow keeps getting better.”' : '“My first visit — and definitely not my last.”', '“Best ' + fav + ' I’ve had. Truly.”'];
+  k.gi = ((k.gi == null ? -1 : k.gi) + 1) % L.length; k.review = L[k.gi].slice(0, 90); oRefreshModal(); cardDraw();
 }
 function cardInput(e) {
   const t = e.target; if (!O.card || (t.id !== 'cc-title' && t.id !== 'cc-quote')) return false;

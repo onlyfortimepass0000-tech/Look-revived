@@ -28,7 +28,7 @@ function cardModalHTML() {
     '<p class="muted">Add a before and an after photo from your gallery. The card is made for you — send it to ' + esc(first) + ' on WhatsApp.</p><canvas id="cc" class="cc" width="1080" height="1350"></canvas>' +
     '<div class="cc-pick"><label class="btn btn-ghost btn-sm">' + (k.before ? '✓ Before photo' : '＋ Before photo') + '<input id="cc-before" type="file" accept="image/*" hidden></label><label class="btn btn-ghost btn-sm">' + (k.after ? '✓ After photo' : '＋ After photo') + '<input id="cc-after" type="file" accept="image/*" hidden></label></div>' +
     '<label class="fld"><span>Title</span><input id="cc-title" maxlength="32" value="' + esc(k.title) + '"></label>' +
-    '<label class="fld"><span>One line from the customer <em>(optional)</em></span><input id="cc-quote" maxlength="90" value="' + esc(k.review) + '"></label>' +
+    '<label class="fld"><span>One line from the customer <em>(optional)</em></span><input id="cc-quote" maxlength="90" value="' + esc(k.review) + '"></label><button class="btn btn-ghost btn-sm" data-act="o-card-gen">✨ Write a review for me</button>' +
     '<div class="m-act"><button class="btn btn-ghost" data-act="o-close">Cancel</button><button class="btn btn-primary" data-act="o-card-make"' + (k.busy ? ' disabled' : '') + '>' + (k.busy ? 'Creating…' : 'Create card') + '</button></div></div></div>';
 }
 
@@ -74,6 +74,7 @@ const cardLoad = file => new Promise((res, rej) => { const u = URL.createObjectU
 
 /* ---------- events ---------- */
 async function cardAct(a, arg) {
+  if (a === 'o-card-gen') { if (O.card) cardGenReview(); return true; }
   if (a === 'o-card') { cardOpen(arg); return true; }
   if (a === 'o-card-edit') { if (O.card) { O.card.url = ''; renderOwner(); } return true; }
   if (a === 'o-card-copy') { try { await navigator.clipboard.writeText(O.card.url); toast('Link copied', 'good'); } catch (e) { toast(O.card.url, 'info', 6000); } return true; }
@@ -96,6 +97,12 @@ async function cardChange(e) {
   const f = t.files && t.files[0]; if (!f) return true;
   try { const im = await cardLoad(f); O.card[t.id === 'cc-before' ? 'before' : 'after'] = im; oRefreshModal(); } catch (err) { toast(err.message, 'bad'); }
   return true;
+}
+/* Writes a short achievement line from this customer's own history (visits, favourite service) — a fresh one each tap. */
+function cardGenReview() {
+  const k = O.card, c = oCustomers().find(x => x.phone === k.phone), v = c ? c.visits : 0, fav = c && c.favSvc && c.favSvc[0] ? String(c.favSvc[0]).replace(/\s*\(.*\)/, '') : (k.chips[0] || 'my look');
+  const L = [v >= 4 ? '“' + v + ' visits in, and ' + fav + ' still feels like day one.”' : '“Came in for ' + fav + '. Left feeling brand new.”', '“' + fav + ' done right — already booking my next one.”', '“Walked in as myself. Walked out glowing.”', v >= 2 ? '“Visit number ' + v + ' and the glow keeps getting better.”' : '“My first visit — and definitely not my last.”', '“Best ' + fav + ' I’ve had. Truly.”'];
+  k.gi = ((k.gi == null ? -1 : k.gi) + 1) % L.length; k.review = L[k.gi].slice(0, 90); oRefreshModal(); cardDraw();
 }
 function cardInput(e) {
   const t = e.target; if (!O.card || (t.id !== 'cc-title' && t.id !== 'cc-quote')) return false;
