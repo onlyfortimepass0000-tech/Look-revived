@@ -504,6 +504,11 @@ async function stylistOf(db, cfg, request, now) {
   return { st };
 }
 
+
+/* Stylists may mark a visit only from 1 hour before its start (until the auto-cancel 30 min after). Returns minutes until the window opens, or 0 when open. */
+const ATTEND_LEAD = 60;
+const attendWait = (b, now) => Math.max(0, ((Date.parse(b.day + 'T00:00:00Z') - Date.parse(now.date + 'T00:00:00Z')) / 60000 + b.start_min - now.min) - ATTEND_LEAD);
+
 /* A confirmed booking that the team has not marked (attended / not attended) 30 minutes after its start time is cancelled automatically (attended = 3 tells the owner why). */
 const AUTO_GRACE = 30; let lastSweep = 0;
 async function autoCancelStale(db, now) {
@@ -591,8 +596,9 @@ async function handle(request) {
       return json({ bookings: rows.map(rowOut).filter(b => b.staff === me.id).map(slim), staff: [{ id: me.id, name: me.name }], salon: cfg.salon.name, now });
     }
     if (path === '/api/me/attend' && method === 'POST') {
-      const r = (await db.q('SELECT status, staff FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
+      const r = (await db.q('SELECT status, staff, day, start_min, attended FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
       if (!r || r.staff !== me.id) return fail('Booking not found.', 404);
+      const w = attendWait(r, now); if (w > 0 && !num(r.attended)) return fail('Marking opens 1 hour before the appointment.', 409);
       if (r.status !== 'confirmed') return fail('This visit is already finished — the owner handles that.', 409);
       const res = await setStatus(db, cfg, { id: String(body.id), status: 'confirmed', attended: [1, 2].includes(Number(body.attended)) ? Number(body.attended) : 0 });
       if (res.status !== 200) return res;
@@ -600,7 +606,8 @@ async function handle(request) {
     }
     return fail('Not found.', 404);
   }
-  if (path.startsWith('/api/team/')) {
+  if (path.startsWith('/api/team/')) return fail('The shared team page is switched off. Use your personal link.', 410);
+  if (false) {
     /* Team page: its own PIN, and it only ever sees names, services, times and who has arrived — never phone numbers, money or settings. */
     const bad = await pinGate(db, request, now, 'x-tpin', String(cfg.salon.teamPin || '1234'), 'tf:'); if (bad) return bad;
     await autoCancelStale(db, now);
