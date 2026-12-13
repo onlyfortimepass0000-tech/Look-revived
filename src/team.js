@@ -11,11 +11,14 @@ const tBook = (id, date) => tAll().filter(b => b.staff === id && b.date === date
 const tNoStylist = date => tAll().filter(b => !b.staff && b.date === date && b.status === 'confirmed').sort((a, b) => a.start - b.start);
 const tTake = d => { (d.bookings || []).forEach(b => { if (TVIS.includes(b.status)) T.live.set(b.id, b); else T.live.delete(b.id); if (b.updated > T.since) T.since = b.updated; }); if (d.staff) T.staff = d.staff; if (d.salon) T.salon = d.salon; };
 
+const T_LEAD = 60;
+function tWait(b) { const n = nowIST(); return Math.max(0, ((Date.parse(b.date + 'T00:00:00Z') - Date.parse(n.date + 'T00:00:00Z')) / 60000 + b.start - n.min) - T_LEAD); }
 function tRow(b, nextId, ro) {
   const conf = b.status === 'confirmed', at = b.attended || 0, here = conf && at === 1, nope = conf && at === 2, auto = b.status === 'cancelled' && at === 3, id = esc(b.id);
   let acts = '';
   if (!ro) {
-    if (conf && !at) acts = '<button class="btn btn-primary btn-sm" data-act="t-att" data-arg="' + id + '|1">' + ic('check', 14) + ' Attended</button><button class="btn btn-ghost btn-sm t-no" data-act="t-att" data-arg="' + id + '|2">✕ Not attended</button>';
+    if (conf && !at && tWait(b) > 0) acts = '<span class="chip warn">' + ic('clock', 13) + ' Window closed · opens ' + fmtTime(b.start - T_LEAD) + '</span>';
+    else if (conf && !at) acts = '<button class="btn btn-primary btn-sm" data-act="t-att" data-arg="' + id + '|1">' + ic('check', 14) + ' Attended</button><button class="btn btn-ghost btn-sm t-no" data-act="t-att" data-arg="' + id + '|2">✕ Not attended</button>';
     else if (here) acts = '<span class="chip good">Attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + id + '|0">Undo</button>';
     else if (nope) acts = '<span class="chip bad">Not attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + id + '|0">Undo</button>';
     else if (auto) acts = '<span class="chip bad">Auto-cancelled · not marked in time</span>';
@@ -53,7 +56,7 @@ function tBody() {
 function renderTeam() {
   applySeason();
   if (!T.authed) { tLogin(); return; }
-  $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1><span class="lg-mark">' + logoSVG() + '</span>' + (T.me ? esc((T.staff[0] || {}).name || 'Team') : 'Team') + '</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' + (T.me ? '' : '<button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button>') + '</div><div class="o-body">' + tBody() + '</div></div>';
+  $('#view').innerHTML = '<div class="shell o-shell t-shell"><div class="o-head"><div><span class="o-date">' + longDay(nowIST().date) + '</span><h1>' + (T.me ? 'My day' : 'Team') + '</h1><small><i id="net" class="net ' + (S.net === 'ok' ? 'ok' : 'down') + '"></i>' + esc(T.salon || (S.cfg ? S.cfg.salon.name : '')) + ' · ' + (S.net === 'ok' ? 'Live · syncing' : 'Reconnecting…') + '</small></div>' + (T.me ? '' : '<button class="btn btn-ghost btn-sm" data-act="t-logout">Sign out</button>') + '</div><div class="o-body">' + tBody() + '</div></div>';
 }
 function tLogin() {
   if (T.me) { $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>' + (T.checking ? 'Opening your page…' : 'Link not valid') + '</h1>' + (T.checking ? '' : '<p class="muted">' + esc(T.err || 'This link is no longer valid. Ask the owner for your new link.') + '</p>') + '</section></div>'; return; }
@@ -83,8 +86,9 @@ async function tPoll() {
   } catch (e) { if (e.status === 401 || e.status === 403) { T.authed = false; T.off = e.status === 403; T.err = e.status === 401 ? 'The Team PIN was changed — please sign in again.' : ''; lsDel('lr.tpin'); T.pin = ''; renderTeam(); } }
   T.busy = false;
 }
-function tStart() { clearInterval(tPollT); tPollT = setInterval(tPoll, 2000); }
+function tStart() { clearInterval(tPollT); let m = -1; tPollT = setInterval(() => { tPoll(); const n = nowIST().min; if (n !== m) { if (m >= 0 && T.authed && UI.view === 'team') renderTeam(); m = n; } }, 2000); }
 function tEnter() {
+  if (!T.me) { $('#view').innerHTML = '<div class="shell narrow"><section class="card login"><div class="lock-ic lg-login">' + logoSVG() + '</div><h1>Use your personal link</h1><p class="muted">Each stylist has their own private link. Ask the owner to send you yours.</p></section></div>'; return; }
   T.sel = ''; T.date = null; clearInterval(tPollT);
   if (T.me) { if (T.authed) { renderTeam(); tStart(); tPoll(); } else tSignIn(''); return; }
   if (T.authed) { renderTeam(); tStart(); tPoll(); }
