@@ -123,15 +123,15 @@ function stepBody() {
   if (C.step === 1) {
     const svcs = cSvcs(), have = new Set(svcs.map(s => s.cat)), cats = catList(S.cfg).map(c => c.id).filter(id => have.has(id));
     if (C.cat !== 'all' && !cats.includes(C.cat)) C.cat = 'all';
-    return '<div id="rw-host">' + rewardsHTML() + '</div>' + bundlesHTML() + passHTML() +
+    return '<div id="rw-host">' + rewardsHTML() + '</div>' + lastVisitHTML() +
       '<section class="card"><div class="card-h"><h2>Choose your services</h2></div><div class="seg" role="tablist">' + [['w', 'Women'], ['m', 'Men'], ['all', 'All']].map(a => '<button role="tab" aria-selected="' + (C.g === a[0]) + '" class="' + (C.g === a[0] ? 'on' : '') + '" data-act="g" data-arg="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' +
       '<label class="svc-q">' + ic('search', 16) + '<input id="f-q" type="search" placeholder="Search services…" value="' + esc(C.q) + '" autocomplete="off" aria-label="Search services"></label>' +
       '<div class="chips scroll">' + ['all'].concat(cats).map(c => '<button class="chip-b' + (C.cat === c ? ' on' : '') + '" data-act="cat" data-arg="' + esc(c) + '">' + (c === 'all' ? 'All' : esc(CATS[c] || c)) + '</button>').join('') + '</div>' +
-      '<div class="svc-list" id="svc-host">' + svcListHTML() + '</div></section>';
+      '<div class="svc-list" id="svc-host">' + svcListHTML() + '</div></section>' + bundlesHTML() + passHTML();
   }
   if (C.step === 2) {
     const slots = cSlots(C.date), t = cQuote(0), part = (a, b) => slots.filter(s => s.t >= a && s.t < b);
-    const grid = (title, arr) => arr.length ? '<div class="sl-h">' + title + '</div><div class="slots">' + arr.map(s => '<button class="slot' + (s.ok ? '' : ' full') + (C.time === s.t ? ' on' : '') + '" data-act="slot" data-arg="' + s.t + '" ' + (s.ok ? '' : 'data-free="' + s.freeAt + '"') + '>' + fmtTime(s.t) + '</button>').join('') + '</div>' : '';
+    const grid = (title, arr) => arr.length ? '<div class="sl-h">' + title + '</div><div class="slots">' + arr.map(s => '<button class="slot' + (s.ok ? '' : ' full') + (C.time === s.t ? ' on' : '') + '" data-act="slot" data-arg="' + s.t + '" ' + (s.ok ? '' : 'data-free="' + s.freeAt + '"') + '><span>' + fmtTime(s.t) + '</span>' + (s.ok ? '' : '<small class="bk-l">Booked</small>') + '</button>').join('') + '</div>' : '';
     const nextOpen = cDays().find(d => d > C.date && !cDayFull(d) && cSlots(d).length);
     return '<section class="card"><div class="card-h"><h2>Pick a day &amp; time</h2></div><div class="days scroll">' + cDays().map(d => '<button class="day' + (C.date === d ? ' on' : '') + (cDayFull(d) ? ' full' : '') + '" data-act="day" data-arg="' + d + '"><small>' + (d === nowIST().date ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><small>' + mName(d) + '</small></button>').join('') + '</div>' +
       '<p class="hint">' + ic('clock', 14) + ' Slots fit your ' + dur(t.mins) + ' of services.</p>' +
@@ -161,7 +161,7 @@ function lastVisitHTML() {
 function renderBook() {
   if (!S.cfg) { $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>'; return; }
   if (!C.date) C.date = nowIST().date;
-  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your <em>visit</em></h1>' + lastVisitHTML() + '<p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
+  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your <em>visit</em></h1><p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
 }
 function barHTML() {
   const q = cQuote(), v = cValid(C.step), last = C.step === 4;

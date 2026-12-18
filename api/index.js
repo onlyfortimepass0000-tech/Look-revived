@@ -276,7 +276,7 @@ async function setStatus(db, cfg, body) {
     const label = recollect && status === row.status ? 'Changed payment · ' + inrS(collected) + ' — ' + f : status !== row.status ? ({ confirmed: 'Confirmed ' + f, declined: 'Declined ' + f, done: 'Done · ' + inrS(collected) + ' — ' + f, noshow: 'No-show — ' + f, cancelled: 'Cancelled ' + f, new: 'Moved ' + f + ' back to requests' }[status] || 'Changed ' + f) : attended !== num(row.attended) ? (attended ? 'Marked ' + f + ' attended' : 'Marked ' + f + ' not attended') : 'Gave ' + f + ' to ' + (sn || 'nobody');
     await logUndo(db, 'booking', label, row.id, stampMs, undoData);
   }
-  await sheetPush(db, cfg, [rowOut(out[0])], { wasDone: row.status === 'done' });
+  if (!body.deferSheet) await sheetPush(db, cfg, [rowOut(out[0])], { wasDone: row.status === 'done' });
   return json({ ok: true, booking: rowOut(out[0]) });
 }
 
@@ -725,6 +725,10 @@ async function handle(request) {
       const m = await stTokens(db, cfg, true);
       if (method === 'POST' && cfg.staff.some(s => s.id === String(body.id || ''))) { m[String(body.id)] = newToken(); await db.q("INSERT INTO kv (k, v) VALUES ('stoken', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(m)]); }
       return json({ links: cfg.staff.map(s => ({ id: s.id, name: s.name, token: m[s.id] })) });
+    }
+    if (path === '/api/owner/sheet-sync' && method === 'POST') {
+      const r = (await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [String(body.id || '')]))[0]; if (!r) return fail('Booking not found.', 404);
+      const res = await sheetPush(db, cfg, [rowOut(r)], { wasDone: !!body.wasDone }); return json({ ok: !res.err, error: res.err || null });
     }
     if (path === '/api/owner/inv') return method === 'POST' ? invOp(db, body) : json(await invState(db));
     if (path === '/api/owner/state') {
