@@ -153,10 +153,15 @@ function stepBody() {
     '<div id="pin-host">' + pinBlockHTML() + '</div><div id="sum">' + sumHTML() + '</div>' + passUpsell() + (C.err ? '<div class="alert bad" role="alert">' + esc(C.err) + '</div>' : '') +
     '<p class="fine">No payment is taken in the app — you pay at the salon after your service.</p></section>';
 }
+/* "Last time you had…" — the customer's most recent finished visit, from their own bookings */
+function lastVisitHTML() {
+  const d = C.my.filter(b => b.status === 'done').sort((a, b) => (a.date + b.start) < (b.date + a.start) ? 1 : -1)[0]; if (!d) return '';
+  return '<div class="last-visit">' + ic('check', 16) + '<div><b>Last time with us · ' + esc(longDay(d.date)) + '</b><small>' + esc(itemsText(d)) + '</small></div></div>';
+}
 function renderBook() {
   if (!S.cfg) { $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>'; return; }
   if (!C.date) C.date = nowIST().date;
-  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your <em>visit</em></h1><p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
+  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your <em>visit</em></h1>' + lastVisitHTML() + '<p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
 }
 function barHTML() {
   const q = cQuote(), v = cValid(C.step), last = C.step === 4;
@@ -200,7 +205,7 @@ function renderMy() {
   const mine = C.my.slice().sort((a, b) => (a.date + String(1000 + a.start)) < (b.date + String(1000 + b.start)) ? -1 : 1);
   const up = mine.filter(b => !isPast(b)), past = mine.filter(isPast).reverse(), jb = C.just && C.my.find(b => b.id === C.just);
   $('#view').innerHTML = '<div class="shell c-shell"><section class="hero"><h1>My <em>bookings</em></h1><p>' + (jb ? 'Thanks, ' + esc(jb.name.split(' ')[0]) + '! Here is your request.' : 'Your upcoming and past visits.') + '</p></section>' +
-    '<div id="wal-host">' + walletCardHTML() + '</div>' +
+    '<div id="wal-host">' + walletCardHTML() + '</div>' + lastVisitHTML() +
     (jb && !isPast(jb) ? '<div class="sent">' + ic('check', 18) + '<div><b>Request sent to ' + esc(S.cfg.salon.name) + '</b><small>You’ll see it turn “Confirmed” here as soon as the salon accepts.</small></div></div>' : '') +
     (!mine.length ? '<div class="empty"><div class="empty-ic">' + ic('cal', 28) + '</div><b>No bookings yet</b><p>Your appointments will appear here.</p><button class="btn btn-primary" data-act="go-book">Book an appointment</button></div>' :
       '<h3 class="sec-t">Upcoming <em>' + up.length + '</em></h3>' + (up.length ? up.map(b => myCard(b, b.id === C.just)).join('') : '<p class="muted pad">Nothing upcoming. <a href="#/book">Book a visit</a></p>') +

@@ -50,7 +50,7 @@ function renderView() {
     renderOwner(); oUpdatePending();
   } else if (UI.view === 'wallet') { document.title = 'Wallet · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderWallet(); if (validPhone(C.phone)) loadWallet(C.phone).then(() => { if (UI.view === 'wallet') { renderWallet(); renderHeader(); } }); }
   else if (UI.view === 'my') { document.title = 'My bookings · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); C.my.length ? renderMy() : (S.mine.length ? ($('#view').innerHTML = '<div class="shell c-shell"><div class="skeleton"></div></div>') : renderMy()); cLoadMy(); }
-  else { document.title = 'Book · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderBook(); cLoadBusy(false).then(() => { if (UI.view === 'book' && !document.activeElement.matches('input')) renderBook(); }); }
+  else { document.title = 'Book · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderBook(); if (!C.my.length && S.mine.length) cLoadMy(true).then(() => { if (UI.view === 'book' && C.step === 1 && C.my.length && !document.activeElement.matches('input')) renderBook(); }); cLoadBusy(false).then(() => { if (UI.view === 'book' && !document.activeElement.matches('input')) renderBook(); }); }
 }
 async function autoLogin() {
   try {

@@ -29,7 +29,7 @@ function parse(v, d) { if (v && typeof v === 'object') return v; try { return JS
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '9';
+const SCHEMA_V = '10';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -67,6 +67,8 @@ function ensure(db) {
       ['CREATE TABLE IF NOT EXISTS passes_archive (phone TEXT, valid_to TEXT, archived BIGINT)'],
       ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS attended INT DEFAULT 0'],
       ['CREATE TABLE IF NOT EXISTS undo_log (id TEXT PRIMARY KEY, created BIGINT, label TEXT, kind TEXT, ref TEXT, stamp BIGINT, data TEXT, undone INT DEFAULT 0)'],
+      ['CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, staff TEXT, day TEXT, start_min INT, end_min INT, created BIGINT)'],
+      ['CREATE INDEX IF NOT EXISTS blk_day ON blocks(day)'],
       ["INSERT INTO kv (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_V]]
     ]);
     await seedMenu(db);
@@ -189,8 +191,8 @@ async function createBooking(db, cfg, body, byOwner) {
      at the same moment, exactly as many bookings are saved as there are stylists free; everyone else gets "slot just taken". */
   const INSERT = "INSERT INTO bookings (id,name,phone,items,staff,pref,day,start_min,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,created,updated) " +
     "SELECT $1::text,$2::text,$3::text,$4::jsonb,$5::text,$6::text,$7::text,$8::int,$9::int,$10::int,$11::int,$12::int,$13::int,$14::int,$15::int,$16::text,$17::text,$18::jsonb,0,$19::bigint,$19::bigint " +
-    "WHERE (SELECT COUNT(*) FROM bookings WHERE day = $7::text AND status IN ('new','confirmed') AND start_min < $20::int AND start_min + dur > $8::int) < $21::int " +
-    "AND ($22::text IS NULL OR NOT EXISTS (SELECT 1 FROM bookings WHERE day = $7::text AND status IN ('new','confirmed') AND start_min < $20::int AND start_min + dur > $8::int AND COALESCE(staff, pref) = $22::text)) RETURNING id";
+    "WHERE ((SELECT COUNT(*) FROM bookings WHERE day = $7::text AND status IN ('new','confirmed') AND start_min < $20::int AND start_min + dur > $8::int) + (SELECT COUNT(*) FROM blocks WHERE day = $7::text AND start_min < $20::int AND end_min > $8::int)) < $21::int " +
+    "AND ($22::text IS NULL OR (NOT EXISTS (SELECT 1 FROM bookings WHERE day = $7::text AND status IN ('new','confirmed') AND start_min < $20::int AND start_min + dur > $8::int AND COALESCE(staff, pref) = $22::text) AND NOT EXISTS (SELECT 1 FROM blocks WHERE day = $7::text AND start_min < $20::int AND end_min > $8::int AND staff = $22::text))) RETURNING id";
   for (let i = 0; i < 5; i++) {
     const id = newId();
     let res;
@@ -566,6 +568,7 @@ async function handle(request) {
     const from = validDate(q('from')) ? q('from') : now.date;
     const rows = await db.q("SELECT day, start_min, dur, staff, pref FROM bookings WHERE day >= $1 AND day <= $2 AND status IN ('new','confirmed')", [from, addDays(from, 9)]);
     const days = {}; rows.forEach(r => { (days[r.day] = days[r.day] || []).push({ s: num(r.start_min), e: num(r.start_min) + num(r.dur), p: r.staff || r.pref || null }); });
+    (await db.q('SELECT day, start_min, end_min, staff FROM blocks WHERE day >= $1 AND day <= $2', [from, addDays(from, 9)])).forEach(r => { (days[r.day] = days[r.day] || []).push({ s: num(r.start_min), e: num(r.end_min), p: r.staff }); });
     return json({ days, now }, 200, 'public, s-maxage=3, stale-while-revalidate=6');
   }
   if (path === '/api/book' && method === 'POST') return createBooking(db, cfg, body, false);
@@ -589,11 +592,43 @@ async function handle(request) {
     /* A stylist's own private page: only that stylist's bookings (today and future), names/services/times only. */
     const g = await stylistOf(db, cfg, request, now); if (g.err) return g.err;
     const me = g.st; await autoCancelStale(db, now);
-    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, status: b.status, attended: num(b.attended), updated: b.updated });
+    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, dur: b.dur, status: b.status, attended: num(b.attended), updated: b.updated });
     if (path === '/api/me/state') {
       const since = Math.max(0, Number(q('since')) || 0);
       const rows = await db.q("SELECT " + BK + " FROM bookings WHERE updated > $1 AND status <> 'new' ORDER BY updated ASC LIMIT 3000", [since]);
-      return json({ bookings: rows.map(rowOut).filter(b => b.staff === me.id).map(slim), staff: [{ id: me.id, name: me.name }], salon: cfg.salon.name, now });
+      const blocks = (await db.q('SELECT day AS date, start_min AS start, end_min AS "end" FROM blocks WHERE staff = $1 AND day >= $2 ORDER BY day, start_min', [me.id, addDays(now.date, -1)])).map(r => ({ date: r.date, start: num(r.start), end: num(r.end) }));
+      const mo = now.date.slice(0, 7), dn = await db.q("SELECT day, collected, disp FROM bookings WHERE staff = $1 AND status = 'done' AND day >= $2 AND day <= $3", [me.id, mo + '-01', mo + '-31']);
+      const sum = l => ({ rev: l.reduce((a, r) => a + num(r.collected), 0), net: l.reduce((a, r) => a + Math.max(0, num(r.collected) - num(r.disp)), 0), n: l.length }), mm = sum(dn), td = sum(dn.filter(r => r.day === now.date));
+      const money = { month: mm, today: td, target: num(me.target), pct: num(me.commission), share: Math.round(mm.net * num(me.commission) / 100) };
+      return json({ bookings: rows.map(rowOut).filter(b => b.staff === me.id).map(slim), staff: [{ id: me.id, name: me.name }], salon: cfg.salon.name, now, blocks, money, hours: { open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step } });
+    }
+    if (path === '/api/me/block' && method === 'POST') {
+      /* The stylist keeps a stretch of their own time (session running long, break…): customers can no longer book this stylist then. */
+      const date = String(body.date || ''), { open, close } = cfg.salon, st0 = Number(body.start), len = Math.min(480, Math.max(30, Math.round(Number(body.len || 30) / 30) * 30));
+      if (!validDate(date) || date < now.date || date > addDays(now.date, 30) || !Number.isInteger(st0) || st0 < open || st0 % 30 || st0 + len > close) return fail('That time is outside salon hours.');
+      const clash = await db.q("SELECT 1 AS x FROM bookings WHERE day = $1 AND status IN ('new','confirmed') AND COALESCE(staff, pref) = $2 AND start_min < $3 AND start_min + dur > $4 LIMIT 1", [date, me.id, st0 + len, st0]);
+      if (clash.length) return fail('You already have a customer in that time.', 409);
+      const stmts = []; for (let t = st0; t < st0 + len; t += 30) stmts.push(['INSERT INTO blocks (id, staff, day, start_min, end_min, created) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING', [me.id + ':' + date + ':' + t, me.id, date, t, t + 30, now.ms]]);
+      await tx(db, stmts); return json({ ok: true });
+    }
+    if (path === '/api/me/release' && method === 'POST') {
+      const date = String(body.date || ''), st0 = Number(body.start), len = Math.min(480, Math.max(30, Math.round(Number(body.len || 30) / 30) * 30));
+      if (!validDate(date) || !Number.isInteger(st0)) return fail('Bad request.');
+      const stmts = []; for (let t = st0; t < st0 + len; t += 30) stmts.push(['DELETE FROM blocks WHERE id = $1 AND staff = $2', [me.id + ':' + date + ':' + t, me.id]]);
+      await tx(db, stmts); return json({ ok: true });
+    }
+    if (path === '/api/me/walkin' && method === 'POST') {
+      const res = await createBooking(db, cfg, { name: body.name, phone: body.phone, items: body.items, date: body.date, start: body.start, staff: me.id, note: 'Added by ' + me.name }, true);
+      if (res.status !== 200) return res;
+      const d = await res.json(); return json({ ok: true, booking: slim(d.booking) });
+    }
+    if (path === '/api/me/history') {
+      /* a customer's earlier visits (by phone), shown only for a customer who is booked with this stylist */
+      const r = (await db.q('SELECT phone, name FROM bookings WHERE id = $1 AND staff = $2', [String(q('id') || ''), me.id]))[0];
+      if (!r) return fail('Booking not found.', 404);
+      const rows = await db.q("SELECT day AS date, items, staff, note, drinks FROM bookings WHERE phone = $1 AND status = 'done' ORDER BY day DESC, start_min DESC LIMIT 6", [r.phone]);
+      const nm = id => (cfg.staff.find(x => x.id === id) || {}).name || '';
+      return json({ name: r.name, visits: rows.map(x => ({ date: x.date, items: parse(x.items, []).map(i => i.name), stylist: nm(x.staff), note: x.note || '' })) });
     }
     if (path === '/api/me/attend' && method === 'POST') {
       const r = (await db.q('SELECT status, staff, day, start_min, attended FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
@@ -611,7 +646,7 @@ async function handle(request) {
     /* Team page: its own PIN, and it only ever sees names, services, times and who has arrived — never phone numbers, money or settings. */
     const bad = await pinGate(db, request, now, 'x-tpin', String(cfg.salon.teamPin || '1234'), 'tf:'); if (bad) return bad;
     await autoCancelStale(db, now);
-    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, status: b.status, attended: num(b.attended), updated: b.updated });
+    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, dur: b.dur, status: b.status, attended: num(b.attended), updated: b.updated });
     if (path === '/api/team/state') {
       const since = Math.max(0, Number(q('since')) || 0);
       const rows = await db.q("SELECT " + BK + " FROM bookings WHERE updated > $1 AND status <> 'new' ORDER BY updated ASC LIMIT 3000", [since]);
