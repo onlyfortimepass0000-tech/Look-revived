@@ -55,10 +55,10 @@ function rewardsHTML() {
   return '<div class="rw"><div class="rw-ic">' + ic('coin', 26) + '</div><div class="rw-t"><b>Earn ' + r.earnPer100 + ' coins on every ₹100</b>' +
     '<small>' + (ok ? (w.coins > 0 ? 'You have <b>' + w.coins + ' coins</b> = ₹' + w.coins * r.coinValue + ' off — coins can be redeemed at the shop counter.' : 'Your coins will show here after your first visit.') + (w.due > 0 ? ' <b class="bad-t">Balance due ₹' + w.due + '</b> from a past visit.' : '') : '1 coin = ₹' + r.coinValue + ' off · coins can be redeemed at the shop counter · your coins are private to your mobile number, protected by a wallet PIN.') + '</small></div></div>';
 }
-function bundlesHTML() {
+function bundlesHTML(inTab) {
   const bs = S.cfg.bundles || []; if (!bs.length) return '';
   const byId = {}; S.cfg.services.forEach(s => { byId[s.id] = s; });
-  return '<div id="bundles-sec" class="sec-lbl big">' + ic('gift', 18) + ' Bundle &amp; save <small>Tap to add both — price drops automatically</small></div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
+  return (inTab ? '<p class="hint">' + ic('gift', 14) + ' Tap to add both — the price drops automatically.</p>' : '<div id="bundles-sec" class="sec-lbl big">' + ic('gift', 18) + ' Bundle &amp; save <small>Tap to add both — price drops automatically</small></div>') + '<div class="bundles' + (inTab ? ' bundles-v' : ' scroll') + '">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
     const sum = b.items.reduce((a, i) => a + byId[i].price, 0), on = b.items.every(i => C.sel.has(i)), save = sum - b.price;
     return '<div class="bundle' + (on ? ' on' : '') + '"><span class="save">Save ' + inr(save) + '</span><b>' + esc(b.name) + '</b><small>' + b.items.map(i => esc(byId[i].name)).join(' + ') + '</small>' +
       '<div class="bp"><s>' + inr(sum) + '</s> <strong>' + inr(b.price) + '</strong></div><button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="bundle" data-arg="' + esc(b.id) + '">' + (on ? ic('check', 14) + ' Added' : 'Add bundle') + '</button></div>';
@@ -124,10 +124,10 @@ function stepBody() {
     const svcs = cSvcs(), have = new Set(svcs.map(s => s.cat)), cats = catList(S.cfg).map(c => c.id).filter(id => have.has(id));
     if (C.cat !== 'all' && !cats.includes(C.cat)) C.cat = 'all';
     return '<div id="rw-host">' + rewardsHTML() + '</div>' + lastVisitHTML() +
-      '<section class="card"><div class="card-h"><h2>Choose your services</h2></div><div class="seg" role="tablist">' + [['w', 'Women'], ['m', 'Men'], ['all', 'All']].map(a => '<button role="tab" aria-selected="' + (C.g === a[0]) + '" class="' + (C.g === a[0] ? 'on' : '') + '" data-act="g" data-arg="' + a[0] + '">' + a[1] + '</button>').join('') + ((S.cfg.bundles || []).length ? '<button class="hl-b" data-act="to-bundles">' + ic('gift', 14) + ' Bundles</button>' : '') + '</div>' +
-      '<label class="svc-q">' + ic('search', 16) + '<input id="f-q" type="search" placeholder="Search services…" value="' + esc(C.q) + '" autocomplete="off" aria-label="Search services"></label>' +
+      '<section class="card"><div class="card-h"><h2>Choose your services</h2></div><div class="seg" role="tablist">' + [['w', 'Women'], ['m', 'Men'], ['all', 'All']].map(a => '<button role="tab" aria-selected="' + (!C.bv && C.g === a[0]) + '" class="' + (!C.bv && C.g === a[0] ? 'on' : '') + '" data-act="g" data-arg="' + a[0] + '">' + a[1] + '</button>').join('') + ((S.cfg.bundles || []).length ? '<button role="tab" aria-selected="' + !!C.bv + '" class="hl-b' + (C.bv ? ' on' : '') + '" data-act="to-bundles">' + ic('gift', 14) + ' Bundles</button>' : '') + '</div>' +
+      (C.bv ? bundlesHTML(true) : '<label class="svc-q">' + ic('search', 16) + '<input id="f-q" type="search" placeholder="Search services…" value="' + esc(C.q) + '" autocomplete="off" aria-label="Search services"></label>' +
       '<div class="chips scroll">' + ['all'].concat(cats).map(c => '<button class="chip-b' + (C.cat === c ? ' on' : '') + '" data-act="cat" data-arg="' + esc(c) + '">' + (c === 'all' ? 'All' : esc(CATS[c] || c)) + '</button>').join('') + '</div>' +
-      '<div class="svc-list" id="svc-host">' + svcListHTML() + '</div></section>' + bundlesHTML() + passHTML();
+      '<div class="svc-list" id="svc-host">' + svcListHTML() + '</div>') + '</section>' + passHTML();
   }
   if (C.step === 2) {
     const slots = cSlots(C.date), t = cQuote(0), part = (a, b) => slots.filter(s => s.t >= a && s.t < b);
@@ -248,11 +248,11 @@ async function cSubmit() {
 function customerClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return false;
   const a = el.getAttribute('data-act'), arg = el.getAttribute('data-arg');
-  if (a === 'g') { C.g = arg; lsSet('lr.g', arg); C.cat = 'all'; renderBook(); return true; }
+  if (a === 'g') { C.bv = false; C.g = arg; lsSet('lr.g', arg); C.cat = 'all'; renderBook(); return true; }
   if (a === 'cat') { C.cat = arg; renderBook(); return true; }
   if (a === 'svc') return false;
   if (a === 'bundle') { const b = S.cfg.bundles.find(x => x.id === arg); if (b) { const on = b.items.every(i => C.sel.has(i)); b.items.forEach(i => on ? C.sel.delete(i) : C.sel.add(i)); C.time = null; C.coins = 0; renderBook(); } return true; }
-  if (a === 'to-bundles') { const e = $('#bundles-sec'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true; }
+  if (a === 'to-bundles') { C.bv = !C.bv; renderBook(); return true; }
   if (a === 'pass') { C.buyPass = !C.buyPass; renderBook(); return true; }
   if (a === 'day') { C.date = arg; C.time = null; renderBook(); return true; }
   if (a === 'slot') {
