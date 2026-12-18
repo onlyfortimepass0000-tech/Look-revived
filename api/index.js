@@ -29,7 +29,7 @@ function parse(v, d) { if (v && typeof v === 'object') return v; try { return JS
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '10';
+const SCHEMA_V = '11';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -69,9 +69,14 @@ function ensure(db) {
       ['CREATE TABLE IF NOT EXISTS undo_log (id TEXT PRIMARY KEY, created BIGINT, label TEXT, kind TEXT, ref TEXT, stamp BIGINT, data TEXT, undone INT DEFAULT 0)'],
       ['CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, staff TEXT, day TEXT, start_min INT, end_min INT, created BIGINT)'],
       ['CREATE INDEX IF NOT EXISTS blk_day ON blocks(day)'],
+      ['CREATE TABLE IF NOT EXISTS dists (id TEXT PRIMARY KEY, name TEXT, brands TEXT, opening INT DEFAULT 0, created BIGINT)'],
+      ['CREATE TABLE IF NOT EXISTS inv_items (id TEXT PRIMARY KEY, name TEXT, brand TEXT, unit TEXT, stock DOUBLE PRECISION DEFAULT 0, min DOUBLE PRECISION DEFAULT 0, dist TEXT, created BIGINT)'],
+      ['CREATE TABLE IF NOT EXISTS inv_bills (id TEXT PRIMARY KEY, dist TEXT, inv_no TEXT, day TEXT, amount INT DEFAULT 0, lines TEXT, note TEXT, created BIGINT)'],
+      ['CREATE TABLE IF NOT EXISTS inv_pay (id TEXT PRIMARY KEY, dist TEXT, day TEXT, amount INT DEFAULT 0, bill_id TEXT, note TEXT, created BIGINT)'],
       ["INSERT INTO kv (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_V]]
     ]);
     await seedMenu(db);
+    await seedInv(db);
   })().catch(e => { readyP = null; throw e; });
   return readyP;
 }
@@ -511,6 +516,58 @@ async function stylistOf(db, cfg, request, now) {
 const ATTEND_LEAD = 60;
 const attendWait = (b, now) => Math.max(0, ((Date.parse(b.day + 'T00:00:00Z') - Date.parse(now.date + 'T00:00:00Z')) / 60000 + b.start_min - now.min) - ATTEND_LEAD);
 
+
+/* The salon's distributors (brand -> who supplies it). Seeded once; the owner can edit them. */
+async function seedInv(db) {
+  if ((await db.q("SELECT 1 AS x FROM kv WHERE k = 'inv_seed'")).length) return;
+  const D = [['Swastik Agencies', "L'Oréal"], ['Calista Beauty Products', "L'Oréal, O3"], ['Mhathre Agencies', 'Schwarzkopf'], ['Shivam Inc', 'Vedic Line'], ['IGM Enterprises', 'Raaga'], ['Beauty Bazaar', 'Beauty Products']];
+  await tx(db, D.map((d, i) => ['INSERT INTO dists (id, name, brands, opening, created) VALUES ($1,$2,$3,0,$4) ON CONFLICT (id) DO NOTHING', ['d' + (i + 1), d[0], d[1], Date.now()]]).concat([["INSERT INTO kv (k, v) VALUES ('inv_seed', '1') ON CONFLICT (k) DO NOTHING"]]));
+}
+async function invState(db) {
+  const [dists, items, bills, pays] = await Promise.all([db.q('SELECT id, name, brands, opening FROM dists ORDER BY name'), db.q('SELECT id, name, brand, unit, stock, min, dist FROM inv_items ORDER BY brand, name'), db.q('SELECT id, dist, inv_no, day, amount, lines, note FROM inv_bills ORDER BY day DESC, created DESC LIMIT 2000'), db.q('SELECT id, dist, day, amount, bill_id, note FROM inv_pay ORDER BY day DESC, created DESC LIMIT 4000')]);
+  return { dists: dists.map(d => ({ id: d.id, name: d.name, brands: d.brands || '', opening: num(d.opening) })), items: items.map(i => ({ id: i.id, name: i.name, brand: i.brand || '', unit: i.unit || 'pcs', stock: Number(i.stock) || 0, min: Number(i.min) || 0, dist: i.dist || '' })),
+    bills: bills.map(b => ({ id: b.id, dist: b.dist, no: b.inv_no || '', day: b.day, amount: num(b.amount), lines: parse(b.lines, []), note: b.note || '' })), pays: pays.map(p => ({ id: p.id, dist: p.dist, day: p.day, amount: num(p.amount), bill: p.bill_id || '', note: p.note || '' })) };
+}
+async function invOp(db, body) {
+  const op = String(body.op || ''), now = Date.now(), nid = p => p + hex(crypto.getRandomValues(new Uint8Array(5))), amt = v => Math.min(100000000, Math.max(0, Math.round(Number(v) || 0))), qty = v => Math.min(1000000, Math.max(0, Math.round((Number(v) || 0) * 100) / 100)), txt = (v, n) => cleanText(v, n || 60);
+  const dayOk = v => validDate(String(v || '')) ? String(v) : null;
+  if (op === 'item.save') {
+    const id = String(body.id || '') || nid('i'), name = txt(body.name, 60); if (name.length < 2) return fail('Give the item a name.');
+    await db.q("INSERT INTO inv_items (id, name, brand, unit, stock, min, dist, created) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, brand = EXCLUDED.brand, unit = EXCLUDED.unit, stock = EXCLUDED.stock, min = EXCLUDED.min, dist = EXCLUDED.dist", [id, name, txt(body.brand, 40), txt(body.unit, 12) || 'pcs', qty(body.stock), qty(body.min), txt(body.dist, 20), now]);
+  } else if (op === 'item.del') await db.q('DELETE FROM inv_items WHERE id = $1', [String(body.id || '')]);
+  else if (op === 'item.adj') await db.q('UPDATE inv_items SET stock = GREATEST(0, stock + $2) WHERE id = $1', [String(body.id || ''), Math.max(-100000, Math.min(100000, Number(body.delta) || 0))]);
+  else if (op === 'dist.save') {
+    const id = String(body.id || '') || nid('d'), name = txt(body.name, 60); if (name.length < 2) return fail('Give the distributor a name.');
+    await db.q("INSERT INTO dists (id, name, brands, opening, created) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, brands = EXCLUDED.brands, opening = EXCLUDED.opening", [id, name, txt(body.brands, 80), Math.round(Number(body.opening) || 0), now]);
+  } else if (op === 'dist.del') {
+    const id = String(body.id || ''), n = await db.q('SELECT (SELECT COUNT(*) FROM inv_bills WHERE dist = $1) + (SELECT COUNT(*) FROM inv_pay WHERE dist = $1) AS n', [id]);
+    if (num(n[0] && n[0].n)) return fail('This distributor has bills or payments, so it can’t be deleted.', 409);
+    await db.q('DELETE FROM dists WHERE id = $1', [id]);
+  } else if (op === 'bill.add') {
+    const dist = String(body.dist || ''), day = dayOk(body.day), amount = amt(body.amount); if (!(await db.q('SELECT 1 AS x FROM dists WHERE id = $1', [dist])).length) return fail('Choose a distributor.');
+    if (!day) return fail('Pick the invoice date.'); if (!amount) return fail('Enter the invoice amount.');
+    const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 60).map(l => ({ item: String(l.item || ''), qty: qty(l.qty) })).filter(l => l.item && l.qty > 0), id = nid('b');
+    const st = [['INSERT INTO inv_bills (id, dist, inv_no, day, amount, lines, note, created) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [id, dist, txt(body.no, 30), day, amount, JSON.stringify(lines), txt(body.note, 80), now]]];
+    lines.forEach(l => st.push(['UPDATE inv_items SET stock = stock + $2 WHERE id = $1', [l.item, l.qty]]));
+    if (body.paid) st.push(['INSERT INTO inv_pay (id, dist, day, amount, bill_id, note, created) VALUES ($1,$2,$3,$4,$5,$6,$7)', [nid('p'), dist, dayOk(body.paidOn) || day, amount, id, 'Invoice ' + txt(body.no, 30), now]]);
+    await tx(db, st);
+  } else if (op === 'bill.del') {
+    const id = String(body.id || ''), b = (await db.q('SELECT lines FROM inv_bills WHERE id = $1', [id]))[0]; if (!b) return fail('Bill not found.', 404);
+    const st = parse(b.lines, []).map(l => ['UPDATE inv_items SET stock = GREATEST(0, stock - $2) WHERE id = $1', [l.item, Number(l.qty) || 0]]);
+    st.push(['DELETE FROM inv_pay WHERE bill_id = $1', [id]], ['DELETE FROM inv_bills WHERE id = $1', [id]]); await tx(db, st);
+  } else if (op === 'bill.pay') {
+    const id = String(body.id || ''), b = (await db.q('SELECT dist, inv_no, amount FROM inv_bills WHERE id = $1', [id]))[0]; if (!b) return fail('Bill not found.', 404);
+    if ((await db.q('SELECT 1 AS x FROM inv_pay WHERE bill_id = $1', [id])).length) return fail('Already marked paid.', 409);
+    await db.q('INSERT INTO inv_pay (id, dist, day, amount, bill_id, note, created) VALUES ($1,$2,$3,$4,$5,$6,$7)', [nid('p'), b.dist, dayOk(body.day) || istNow().date, num(b.amount), id, 'Invoice ' + (b.inv_no || ''), now]);
+  } else if (op === 'bill.unpay') await db.q('DELETE FROM inv_pay WHERE bill_id = $1', [String(body.id || '')]);
+  else if (op === 'pay.add') {
+    const dist = String(body.dist || ''), day = dayOk(body.day), amount = amt(body.amount); if (!(await db.q('SELECT 1 AS x FROM dists WHERE id = $1', [dist])).length) return fail('Choose a distributor.'); if (!day || !amount) return fail('Enter the date and amount paid.');
+    await db.q('INSERT INTO inv_pay (id, dist, day, amount, bill_id, note, created) VALUES ($1,$2,$3,$4,$5,$6,$7)', [nid('p'), dist, day, amount, '', txt(body.note, 80) || 'Payment on account', now]);
+  } else if (op === 'pay.del') await db.q("DELETE FROM inv_pay WHERE id = $1 AND COALESCE(bill_id, '') = ''", [String(body.id || '')]);
+  else return fail('Unknown action.');
+  return json(await invState(db));
+}
+
 /* A confirmed booking that the team has not marked (attended / not attended) 30 minutes after its start time is cancelled automatically (attended = 3 tells the owner why). */
 const AUTO_GRACE = 30; let lastSweep = 0;
 async function autoCancelStale(db, now) {
@@ -669,6 +726,7 @@ async function handle(request) {
       if (method === 'POST' && cfg.staff.some(s => s.id === String(body.id || ''))) { m[String(body.id)] = newToken(); await db.q("INSERT INTO kv (k, v) VALUES ('stoken', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(m)]); }
       return json({ links: cfg.staff.map(s => ({ id: s.id, name: s.name, token: m[s.id] })) });
     }
+    if (path === '/api/owner/inv') return method === 'POST' ? invOp(db, body) : json(await invState(db));
     if (path === '/api/owner/state') {
       await autoCancelStale(db, now);
       const since = Math.max(0, Number(q('since')) || 0);

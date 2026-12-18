@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const order = ['defaults.js', 'pricing.js', 'core.js', 'customer.js', 'owner.js', 'team.js', 'menu.js', 'card.js', 'sample.js', 'app.js'];
+const order = ['defaults.js', 'pricing.js', 'core.js', 'customer.js', 'owner.js', 'stock.js', 'team.js', 'menu.js', 'card.js', 'sample.js', 'app.js'];
 const js = order.map(f => read('src/' + f)).join('\n').replace('__LEDGER_GS__', () => JSON.stringify(read('src/ledger.gs')));
 
 // Safety guard: nothing in this project may start or request a payment.
