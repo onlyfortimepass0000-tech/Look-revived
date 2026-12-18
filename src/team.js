@@ -44,7 +44,7 @@ function tMoneyHTML() {
 /* my own time for a day: tap a free half hour to keep it (session running long, a break); tap a kept one to release it */
 function tOcc(date) {
   const me = T.staff[0] ? T.staff[0].id : '', occ = new Map();
-  tAll().filter(b => b.staff === me && b.date === date && (b.status === 'confirmed' || b.status === 'done')).forEach(b => { for (let x = b.start; x < b.start + (b.dur || 30); x += 30) occ.set(Math.floor(x / 30) * 30, 'bk'); });
+  tAll().filter(b => b.staff === me && b.date === date && (b.status === 'confirmed' || b.status === 'done')).forEach(b => { for (let x = b.start; x < b.start + (b.dur || 30); x += 30) { occ.set(Math.floor(x / 30) * 30, 'bk'); T.occName = T.occName || {}; T.occName[date + ':' + Math.floor(x / 30) * 30] = (b.name || '').split(' ')[0]; } });
   T.blocks.filter(x => x.date === date).forEach(x => { for (let y = x.start; y < x.end; y += 30) occ.set(y, 'blk'); });
   return occ;
 }
@@ -52,7 +52,7 @@ function tTimeHTML(date) {
   const H = T.hours || { open: 630, close: 1230 }, n = nowIST(), occ = tOcc(date); let h = '';
   for (let x = H.open; x < H.close; x += 30) {
     const st = occ.get(x), past = date < n.date || (date === n.date && x + 30 <= n.min);
-    h += '<button class="t-slot ' + (st || 'free') + '"' + (st === 'bk' || past ? ' disabled' : ' data-act="' + (st === 'blk' ? 't-rel' : 't-blk') + '" data-arg="' + date + '|' + x + '"') + '>' + fmtTime(x).replace(' ', '') + '<small>' + (st === 'bk' ? 'Customer' : st === 'blk' ? 'Kept · release' : '') + '</small></button>';
+    h += '<button class="t-slot ' + (st || 'free') + '"' + (st === 'bk' || past ? ' disabled' : ' data-act="' + (st === 'blk' ? 't-rel' : 't-blk') + '" data-arg="' + date + '|' + x + '"') + '>' + fmtTime(x).replace(' ', '') + '<small>' + (st === 'bk' ? esc((T.occName || {})[date + ':' + x] || 'Customer') : st === 'blk' ? 'Kept · release' : '') + '</small></button>';
   }
   return '<section class="t-time"><div class="t-time-h"><h3 class="sec-h">My time</h3><button class="btn btn-ghost btn-sm" data-act="t-walk">' + ic('plus', 14) + ' Walk-in</button></div><p class="fine left">Tap a free time to keep it for yourself — customers can’t book you then. Tap a kept time to release it.</p><div class="t-slots">' + h + '</div></section>' + tWalkHTML(date);
 }
