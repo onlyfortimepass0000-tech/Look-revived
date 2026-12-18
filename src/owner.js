@@ -333,8 +333,8 @@ function settingsHTML() {
     '</div><div class="center pad"><button class="linkb" data-act="o-logout">Sign out</button></div>';
 }
 function moreHTML() {
-  const seg = '<div class="more-seg" role="tablist">' + [['insights', 'Insights'], ['settings', 'Settings']].map(x => '<button class="' + (O.more === x[0] ? 'on' : '') + '" data-act="o-more" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
-  return seg + (O.more === 'settings' ? settingsHTML() : insightsHTML());
+  const seg = '<div class="more-seg" role="tablist">' + [['insights', 'Insights'], ['stock', 'Stock'], ['settings', 'Settings']].map(x => '<button class="' + (O.more === x[0] ? 'on' : '') + '" data-act="o-more" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+  return seg + (O.more === 'settings' ? settingsHTML() : O.more === 'stock' ? stockHTML() : insightsHTML());
 }
 const GS_LEDGER = __LEDGER_GS__;
 const GS_SCRIPT = `function pick_(d) {
@@ -450,13 +450,14 @@ function stLinksHTML() {
   return '<div class="st-links"><h4>Private links</h4>' + L.map(x => '<div class="st-link"><b>' + esc(x.name) + '</b><div><button class="btn btn-ghost btn-sm" data-act="o-link-copy" data-arg="' + esc(x.id) + '">Copy link</button><button class="btn btn-ghost btn-sm" data-act="o-link-new" data-arg="' + esc(x.id) + '">New link</button></div></div>').join('') + '<p class="fine left">Send each stylist their own link. It shows only that stylist’s customers (today and upcoming). “New link” instantly stops the old one. New stylists get a link after you Save, then tap here again.</p></div>';
 }
 async function ownerAct(a, arg, el) {
+  if (a.startsWith('k-') && await stockAct(a, arg)) return true;
   if (a.startsWith('o-') && (await menuAct(a, arg) || await cardAct(a, arg))) return true;
   if (a === 'o-login') { oLogin(); return true; }
   if (a === 'o-sample-login' || a === 'o-sample-on') { startSample(); return true; }
   if (a === 'o-sample-off') { O.sample = false; O.sdata = null; O.draft = null; if (!O.authed) renderLogin(); else { oPoll(); renderOwner(); } return true; }
   if (a === 'o-tab') { O.tab = arg; history.replaceState(null, '', '#/owner/' + arg); renderOwner(); window.scrollTo(0, 0); return true; }
   if (a === 'o-day') { O.calDate = arg; renderOwner(); return true; }
-  if (a === 'o-more') { O.more = arg; renderOwner(); window.scrollTo(0, 0); return true; }
+  if (a === 'o-more') { O.more = arg; if (arg === 'stock') stockLoad(); renderOwner(); window.scrollTo(0, 0); return true; }
   if (a === 'o-undo') {
     try {
       const r = await api('/api/owner/undo', { pin: O.pin, body: { id: arg } });
@@ -573,12 +574,13 @@ async function ownerAct(a, arg, el) {
 }
 function ownerClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return false;
-  const a = el.getAttribute('data-act'); if (!a.startsWith('o-')) return false;
+  const a = el.getAttribute('data-act'); if (!a.startsWith('o-') && !a.startsWith('k-')) return false;
   if (el.classList.contains('modal-bg') && e.target.closest('[data-stop]')) return true;     // click inside the dialog
   if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff', 'o-cx-sort', 'o-gs-tab'].includes(a)) return false;   // handled on change
   ownerAct(a, el.getAttribute('data-arg'), el); return true;
 }
 function ownerChange(e) {
+  if (stockChange(e)) return;
   if (menuChange(e)) return;
   if (e.target && (e.target.id === 'cc-before' || e.target.id === 'cc-after')) { cardChange(e); return; }
   const t = e.target, a = t.getAttribute && t.getAttribute('data-act');
