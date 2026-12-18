@@ -970,3 +970,6 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .st-pick{margin:12px 0 4px}
 
 .t-ext{flex-basis:100%;display:flex;align-items:center;gap:8px;margin-top:6px}.t-ext small{flex:1;color:var(--ink-3);font-weight:600}
+
+.hl-b.on{outline:2px solid #2A1B18;outline-offset:1px}
+.bundles-v{display:grid!important;grid-template-columns:1fr;gap:12px;overflow:visible!important}.bundles-v .bundle{min-width:0;width:100%}
