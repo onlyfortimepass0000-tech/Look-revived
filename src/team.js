@@ -25,7 +25,7 @@ function tRow(b, nextId, ro) {
     else acts = chip(b.status);
   }
   return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (nope ? ' nope' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + '</span></div>' +
-    (acts ? '<div class="t-bk-a">' + acts + '</div>' : '') + (T.me && !ro ? tHistHTML(b) : '') + '</article>';
+    (acts ? '<div class="t-bk-a">' + acts + '</div>' : '') + (T.me && !ro && conf ? '<div class="t-ext"><small>' + fmtTime(b.start) + ' – ' + fmtTime(b.start + (b.dur || 30)) + '</small><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|-1" aria-label="Release 30 minutes">− 30 min</button><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|1">+ 30 min</button></div>' : '') + (T.me && !ro ? tHistHTML(b) : '') + '</article>';
 }
 function tHistHTML(b) {
   const h = T.hist[b.id];
@@ -165,6 +165,11 @@ async function teamClick(e) {
     try { const d = await api('/api/me/walkin', { st: T.me, body: { name: w.name.trim(), phone: w.phone.replace(/\D/g, ''), items: Array.from(w.sel), date: w.date, start: Number(w.time) } }); tTake({ bookings: [d.booking] }); T.walk = null; toast('Walk-in added', 'good'); }
     catch (er) { w.busy = false; w.err = er.message === 'slot_full' ? 'That time was just taken. Pick another.' : er.message; }
     T.since = 0; await tLoad('', false).catch(() => 0); renderTeam(); return;
+  }
+  if (a === 't-ext') {
+    const p = arg.split('|');
+    try { const d = await api('/api/me/extend', { st: T.me, body: { id: p[0], delta: Number(p[1]) } }); tTake({ bookings: [d.booking] }); toast(Number(p[1]) > 0 ? 'Extended — customers see the time as booked' : 'Released 30 min — it is bookable again', 'good'); } catch (er) { toast(er.message, 'bad', 4500); }
+    renderTeam(); return;
   }
   if (a === 't-att') {
     const p = arg.split('|'), v = Number(p[1]) || 0;
