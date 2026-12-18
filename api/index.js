@@ -659,6 +659,23 @@ async function handle(request) {
       const money = { month: mm, today: td, target: num(me.target), pct: num(me.commission), share: Math.round(mm.net * num(me.commission) / 100) };
       return json({ bookings: rows.map(rowOut).filter(b => b.staff === me.id).map(slim), staff: [{ id: me.id, name: me.name }], salon: cfg.salon.name, now, blocks, money, hours: { open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step } });
     }
+    if (path === '/api/me/extend' && method === 'POST') {
+      /* Session running long (or finished early): lengthen / shorten this visit by 30 min. The customer calendar follows at once. */
+      const r = (await db.q('SELECT id, status, staff, day, start_min, dur FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
+      if (!r || r.staff !== me.id) return fail('Booking not found.', 404);
+      if (r.status !== 'confirmed') return fail('Only a confirmed visit can be changed.', 409);
+      const step = Number(body.delta) < 0 ? -30 : 30, nd = num(r.dur) + step;
+      if (nd < 30 || nd > 480) return fail(step > 0 ? 'That is the longest a visit can be.' : 'A visit is at least 30 minutes.', 409);
+      const end = num(r.start_min) + nd;
+      if (step > 0) {
+        if (end > cfg.salon.close) return fail('That goes past closing time.', 409);
+        const c1 = await db.q("SELECT 1 AS x FROM bookings WHERE day = $1 AND id <> $2 AND status IN ('new','confirmed') AND COALESCE(staff, pref) = $3 AND start_min < $4 AND start_min + dur > $5 LIMIT 1", [r.day, r.id, me.id, end, num(r.start_min) + num(r.dur)]);
+        const c2 = await db.q('SELECT 1 AS x FROM blocks WHERE day = $1 AND staff = $2 AND start_min < $3 AND end_min > $4 LIMIT 1', [r.day, me.id, end, num(r.start_min) + num(r.dur)]);
+        if (c1.length || c2.length) return fail('You have another customer or kept time right after — release it first.', 409);
+      }
+      await db.q('UPDATE bookings SET dur = $2, updated = $3 WHERE id = $1', [r.id, nd, now.ms]);
+      const row = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [r.id]); return json({ ok: true, booking: slim(rowOut(row[0])) });
+    }
     if (path === '/api/me/block' && method === 'POST') {
       /* The stylist keeps a stretch of their own time (session running long, break…): customers can no longer book this stylist then. */
       const date = String(body.date || ''), { open, close } = cfg.salon, st0 = Number(body.start), len = Math.min(480, Math.max(30, Math.round(Number(body.len || 30) / 30) * 30));

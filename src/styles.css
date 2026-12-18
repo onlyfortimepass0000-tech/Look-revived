@@ -968,3 +968,5 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .slot .bk-l.few{color:var(--good,#1e7a45);text-transform:none;letter-spacing:0;font-weight:600}
 .hl-b{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:8px 14px;border-radius:999px;border:0;background:linear-gradient(135deg,#F6DC9C,#D3A455);color:#2A1B18;font:800 13px var(--sans);cursor:pointer;box-shadow:0 6px 16px -8px rgba(201,154,78,.9)}
 .st-pick{margin:12px 0 4px}
+
+.t-ext{flex-basis:100%;display:flex;align-items:center;gap:8px;margin-top:6px}.t-ext small{flex:1;color:var(--ink-3);font-weight:600}
