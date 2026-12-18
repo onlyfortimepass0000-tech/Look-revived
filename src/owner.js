@@ -440,8 +440,15 @@ function oRefreshModal() { const host = $('#modal-host'); if (host) { host.inner
 /* ---------- actions ---------- */
 async function oStatus(id, status, extra) {
   if (O.sample) { const b = O.sdata.map.get(id); if (!b) return null; Object.assign(b, { status, updated: Date.now() }, extra || {}); if (status === 'done' && b.collected == null) b.collected = b.total; if (status === 'done' && b.disp == null) b.disp = bookingDisp(O.sdata.cfg, b.items); if (status === 'confirmed' && !b.staff) b.staff = (extra && extra.staff) || b.pref || null; return b; }
-  const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status }, extra || {}) });
-  O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; return d.booking;
+  /* Optimistic: the screen changes at once, the server catches up (and the Google Sheet is written in a separate background call). */
+  const prev = O.live.get(id), wasDone = !!prev && prev.status === 'done';
+  if (prev) { const p = Object.assign({}, prev, { status }, extra && extra.collected != null ? { collected: extra.collected, disp: extra.disp, method: extra.method } : {}, extra && extra.staff ? { staff: extra.staff } : {}); O.live.set(id, p); if (typeof oUpdatePending === 'function') oUpdatePending(); renderOwner(); }
+  try {
+    const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status, deferSheet: true }, extra || {}) });
+    O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated;
+    api('/api/owner/sheet-sync', { pin: O.pin, body: { id, wasDone } }).then(r => { if (r && r.ok === false) toast('Saved here, but the Google Sheet could not be updated.', 'bad', 6000); }).catch(() => { /* the owner screen shows the sheet banner */ });
+    return d.booking;
+  } catch (e) { if (prev) { O.live.set(id, prev); renderOwner(); } throw e; }
 }
 /* Private per-stylist links: each stylist opens only their own customers; the long random code in the link is checked on the server. */
 function stLinksHTML() {
@@ -488,8 +495,9 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-done') {
     const g = id => Math.round(+(($('#' + id) || {}).value) || 0), amt = g('m-amt'), dsp = Math.min(amt, g('m-disp')), bk = O.sample ? O.sdata.map.get(arg) : O.live.get(arg);
     const cv = (oCfg().rewards || {}).coinValue || 1, coins = g('m-coins'), paid = ($('#m-paid') || {}).value === '' ? 0 : g('m-paid'), old = g('m-old'), due = Math.max(0, amt - coins * cv - paid), note = (($('#m-note') || {}).value || '').trim();
+    const mth = O.modal.method; O.modal = null;
     try {
-      await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: O.modal.method, paid, due, coinpay: 0 } : { collected: amt, disp: dsp, method: O.modal.method, paid, coins, note });
+      await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: mth, paid, due, coinpay: 0 } : { collected: amt, disp: dsp, method: mth, paid, coins, note });
       const oldDue = (O.wal[bk && bk.phone] || {}).due || 0;
       if (!O.sample && old > 0 && oldDue > 0) await api('/api/owner/dues', { pin: O.pin, body: { phone: bk.phone, delta: -Math.min(old, oldDue), note: 'Paid at visit' } });
       O.modal = null; oWallets(true);

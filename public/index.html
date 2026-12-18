@@ -972,6 +972,12 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .k-lr{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}.k-lr.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700}.k-chk{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}.k-form select,.k-form input{width:100%}
 .more-seg{display:grid!important;grid-template-columns:repeat(3,1fr)}
 
+/* compact coin box + booked label */
+#rw-host .rw{padding:9px 14px;border-radius:16px;gap:10px;box-shadow:none}#rw-host .rw-ic{width:34px;height:34px;border-radius:11px}#rw-host .rw-ic svg{width:20px;height:20px}
+#rw-host .rw-t b{font:600 15px/1.2 var(--serif)}#rw-host .rw-t small{font-size:11.5px;line-height:1.35;margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}.slot .bk-l{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;display:block;opacity:.85}.slot.full span{text-decoration:line-through}
+.slot.full{text-decoration:none!important}
+
 </style>
 </head>
 <body>
@@ -1500,15 +1506,15 @@ function stepBody() {
   if (C.step === 1) {
     const svcs = cSvcs(), have = new Set(svcs.map(s => s.cat)), cats = catList(S.cfg).map(c => c.id).filter(id => have.has(id));
     if (C.cat !== 'all' && !cats.includes(C.cat)) C.cat = 'all';
-    return '<div id="rw-host">' + rewardsHTML() + '</div>' + bundlesHTML() + passHTML() +
+    return '<div id="rw-host">' + rewardsHTML() + '</div>' + lastVisitHTML() +
       '<section class="card"><div class="card-h"><h2>Choose your services</h2></div><div class="seg" role="tablist">' + [['w', 'Women'], ['m', 'Men'], ['all', 'All']].map(a => '<button role="tab" aria-selected="' + (C.g === a[0]) + '" class="' + (C.g === a[0] ? 'on' : '') + '" data-act="g" data-arg="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' +
       '<label class="svc-q">' + ic('search', 16) + '<input id="f-q" type="search" placeholder="Search services…" value="' + esc(C.q) + '" autocomplete="off" aria-label="Search services"></label>' +
       '<div class="chips scroll">' + ['all'].concat(cats).map(c => '<button class="chip-b' + (C.cat === c ? ' on' : '') + '" data-act="cat" data-arg="' + esc(c) + '">' + (c === 'all' ? 'All' : esc(CATS[c] || c)) + '</button>').join('') + '</div>' +
-      '<div class="svc-list" id="svc-host">' + svcListHTML() + '</div></section>';
+      '<div class="svc-list" id="svc-host">' + svcListHTML() + '</div></section>' + bundlesHTML() + passHTML();
   }
   if (C.step === 2) {
     const slots = cSlots(C.date), t = cQuote(0), part = (a, b) => slots.filter(s => s.t >= a && s.t < b);
-    const grid = (title, arr) => arr.length ? '<div class="sl-h">' + title + '</div><div class="slots">' + arr.map(s => '<button class="slot' + (s.ok ? '' : ' full') + (C.time === s.t ? ' on' : '') + '" data-act="slot" data-arg="' + s.t + '" ' + (s.ok ? '' : 'data-free="' + s.freeAt + '"') + '>' + fmtTime(s.t) + '</button>').join('') + '</div>' : '';
+    const grid = (title, arr) => arr.length ? '<div class="sl-h">' + title + '</div><div class="slots">' + arr.map(s => '<button class="slot' + (s.ok ? '' : ' full') + (C.time === s.t ? ' on' : '') + '" data-act="slot" data-arg="' + s.t + '" ' + (s.ok ? '' : 'data-free="' + s.freeAt + '"') + '><span>' + fmtTime(s.t) + '</span>' + (s.ok ? '' : '<small class="bk-l">Booked</small>') + '</button>').join('') + '</div>' : '';
     const nextOpen = cDays().find(d => d > C.date && !cDayFull(d) && cSlots(d).length);
     return '<section class="card"><div class="card-h"><h2>Pick a day &amp; time</h2></div><div class="days scroll">' + cDays().map(d => '<button class="day' + (C.date === d ? ' on' : '') + (cDayFull(d) ? ' full' : '') + '" data-act="day" data-arg="' + d + '"><small>' + (d === nowIST().date ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><small>' + mName(d) + '</small></button>').join('') + '</div>' +
       '<p class="hint">' + ic('clock', 14) + ' Slots fit your ' + dur(t.mins) + ' of services.</p>' +
@@ -1538,7 +1544,7 @@ function lastVisitHTML() {
 function renderBook() {
   if (!S.cfg) { $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>'; return; }
   if (!C.date) C.date = nowIST().date;
-  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your <em>visit</em></h1>' + lastVisitHTML() + '<p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
+  $('#view').innerHTML = '<div class="shell c-shell">' + (C.step === 1 ? '<section class="hero book-hero"><small class="eyebrow">' + esc(S.cfg.salon.name) + '</small><h1>Book your <em>visit</em></h1><p>Pick services, choose a time — confirmed by the salon in minutes.</p>' + openChip() + '</section>' : '') + stepperHTML() + '<div class="step-b">' + stepBody() + '</div></div>' + barHTML();
 }
 function barHTML() {
   const q = cQuote(), v = cValid(C.step), last = C.step === 4;
@@ -2142,8 +2148,15 @@ function oRefreshModal() { const host = $('#modal-host'); if (host) { host.inner
 /* ---------- actions ---------- */
 async function oStatus(id, status, extra) {
   if (O.sample) { const b = O.sdata.map.get(id); if (!b) return null; Object.assign(b, { status, updated: Date.now() }, extra || {}); if (status === 'done' && b.collected == null) b.collected = b.total; if (status === 'done' && b.disp == null) b.disp = bookingDisp(O.sdata.cfg, b.items); if (status === 'confirmed' && !b.staff) b.staff = (extra && extra.staff) || b.pref || null; return b; }
-  const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status }, extra || {}) });
-  O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; return d.booking;
+  /* Optimistic: the screen changes at once, the server catches up (and the Google Sheet is written in a separate background call). */
+  const prev = O.live.get(id), wasDone = !!prev && prev.status === 'done';
+  if (prev) { const p = Object.assign({}, prev, { status }, extra && extra.collected != null ? { collected: extra.collected, disp: extra.disp, method: extra.method } : {}, extra && extra.staff ? { staff: extra.staff } : {}); O.live.set(id, p); if (typeof oUpdatePending === 'function') oUpdatePending(); renderOwner(); }
+  try {
+    const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status, deferSheet: true }, extra || {}) });
+    O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated;
+    api('/api/owner/sheet-sync', { pin: O.pin, body: { id, wasDone } }).then(r => { if (r && r.ok === false) toast('Saved here, but the Google Sheet could not be updated.', 'bad', 6000); }).catch(() => { /* the owner screen shows the sheet banner */ });
+    return d.booking;
+  } catch (e) { if (prev) { O.live.set(id, prev); renderOwner(); } throw e; }
 }
 /* Private per-stylist links: each stylist opens only their own customers; the long random code in the link is checked on the server. */
 function stLinksHTML() {
@@ -2190,8 +2203,9 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-done') {
     const g = id => Math.round(+(($('#' + id) || {}).value) || 0), amt = g('m-amt'), dsp = Math.min(amt, g('m-disp')), bk = O.sample ? O.sdata.map.get(arg) : O.live.get(arg);
     const cv = (oCfg().rewards || {}).coinValue || 1, coins = g('m-coins'), paid = ($('#m-paid') || {}).value === '' ? 0 : g('m-paid'), old = g('m-old'), due = Math.max(0, amt - coins * cv - paid), note = (($('#m-note') || {}).value || '').trim();
+    const mth = O.modal.method; O.modal = null;
     try {
-      await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: O.modal.method, paid, due, coinpay: 0 } : { collected: amt, disp: dsp, method: O.modal.method, paid, coins, note });
+      await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: mth, paid, due, coinpay: 0 } : { collected: amt, disp: dsp, method: mth, paid, coins, note });
       const oldDue = (O.wal[bk && bk.phone] || {}).due || 0;
       if (!O.sample && old > 0 && oldDue > 0) await api('/api/owner/dues', { pin: O.pin, body: { phone: bk.phone, delta: -Math.min(old, oldDue), note: 'Paid at visit' } });
       O.modal = null; oWallets(true);
@@ -2502,10 +2516,9 @@ function kBillForm() {
 }
 function kLedgerHTML() {
   const L = kLedger(K.month), T0 = L.reduce((a, r) => ({ bf: a.bf + r.bf, purch: a.purch + r.purch, paid: a.paid + r.paid, cf: a.cf + r.cf }), { bf: 0, purch: 0, paid: 0, cf: 0 });
-  let h = kMonthBar() + '<div class="k-sum"><div><small>Brought forward</small><b>' + kMoney(T0.bf) + '</b></div><div><small>Purchases</small><b>' + kMoney(T0.purch) + '</b></div><div><small>Paid</small><b>' + kMoney(T0.paid) + '</b></div><div><small>Carry forward</small><b class="' + (T0.cf > 0 ? 'bad' : '') + '">' + kMoney(T0.cf) + '</b></div></div>';
+  let h = kMonthBar() + (K.form === 'pay' ? kPayForm() : '<div class="center pad k-top"><button class="btn btn-primary" data-act="k-pay-new">' + ic('plus', 14) + ' Record a payment</button></div>') + '<div class="k-sum"><div><small>Brought forward</small><b>' + kMoney(T0.bf) + '</b></div><div><small>Purchases</small><b>' + kMoney(T0.purch) + '</b></div><div><small>Paid</small><b>' + kMoney(T0.paid) + '</b></div><div><small>Carry forward</small><b class="' + (T0.cf > 0 ? 'bad' : '') + '">' + kMoney(T0.cf) + '</b></div></div>';
   h += L.map(r => '<article class="card k-led"><div class="k-bt"><div><b>' + esc(r.name) + '</b><small>' + esc(r.brands) + '</small></div><div class="k-ba"><b class="' + (r.cf > 0 ? 'bad' : '') + '">' + kMoney(r.cf) + '</b><small>owed at month end</small></div></div><div class="k-lr"><span>Brought forward</span><b>' + kMoney(r.bf) + '</b></div><div class="k-lr"><span>+ Purchases</span><b>' + kMoney(r.purch) + '</b></div><div class="k-lr"><span>− Paid</span><b>' + kMoney(r.paid) + '</b></div><div class="k-lr tot"><span>Carried forward</span><b>' + kMoney(r.cf) + '</b></div>' +
     '<div class="k-bb"><button class="linkb" data-act="k-dist-edit" data-arg="' + esc(r.id) + '">Edit distributor</button></div></article>').join('');
-  if (K.form === 'pay') h += kPayForm(); else h += '<div class="center pad"><button class="btn btn-primary" data-act="k-pay-new">' + ic('plus', 14) + ' Record a payment</button></div>';
   if ((K.form || '').startsWith('dist')) h += kDistForm();
   const pays = K.d.pays.filter(p => p.day >= K.month + '-01' && p.day <= K.month + '-31' && !p.bill);
   if (pays.length) h += '<h3 class="sec-h">Payments on account</h3>' + pays.map(p => '<div class="k-lr"><span>' + esc(kDist(p.dist).name) + ' · ' + esc(longDay(p.day)) + '</span><b>' + inr(p.amount) + ' <button class="linkb bad" data-act="k-pay-del" data-arg="' + esc(p.id) + '">Delete</button></b></div>').join('');
