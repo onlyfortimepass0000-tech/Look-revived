@@ -978,6 +978,10 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}.slot .bk-l{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;display:block;opacity:.85}.slot.full span{text-decoration:line-through}
 .slot.full{text-decoration:none!important}
 
+.slot .bk-l.few{color:var(--good,#1e7a45);text-transform:none;letter-spacing:0;font-weight:600}
+.hl-b{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:8px 14px;border-radius:999px;border:0;background:linear-gradient(135deg,#F6DC9C,#D3A455);color:#2A1B18;font:800 13px var(--sans);cursor:pointer;box-shadow:0 6px 16px -8px rgba(201,154,78,.9)}
+.st-pick{margin:12px 0 4px}
+
 </style>
 </head>
 <body>
@@ -1415,7 +1419,7 @@ function cSlots(date) {
     const over = busy.filter(b => b.s < t + need && b.e > t);
     let ok = over.length < cap;
     if (ok && C.pref && over.some(b => b.p === C.pref)) ok = false;
-    out.push({ t, ok, freeAt: ok ? null : Math.min.apply(null, over.map(b => b.e)) });
+    out.push({ t, ok, n: Math.max(0, cap - over.length), cap, freeAt: ok ? null : Math.min.apply(null, over.map(b => b.e)) });
   }
   return out;
 }
@@ -1441,7 +1445,7 @@ function rewardsHTML() {
 function bundlesHTML() {
   const bs = S.cfg.bundles || []; if (!bs.length) return '';
   const byId = {}; S.cfg.services.forEach(s => { byId[s.id] = s; });
-  return '<div class="sec-lbl big">' + ic('gift', 18) + ' Bundle &amp; save <small>Tap to add both — price drops automatically</small></div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
+  return '<div id="bundles-sec" class="sec-lbl big">' + ic('gift', 18) + ' Bundle &amp; save <small>Tap to add both — price drops automatically</small></div><div class="bundles scroll">' + bs.filter(b => b.items.every(i => byId[i])).map(b => {
     const sum = b.items.reduce((a, i) => a + byId[i].price, 0), on = b.items.every(i => C.sel.has(i)), save = sum - b.price;
     return '<div class="bundle' + (on ? ' on' : '') + '"><span class="save">Save ' + inr(save) + '</span><b>' + esc(b.name) + '</b><small>' + b.items.map(i => esc(byId[i].name)).join(' + ') + '</small>' +
       '<div class="bp"><s>' + inr(sum) + '</s> <strong>' + inr(b.price) + '</strong></div><button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm" data-act="bundle" data-arg="' + esc(b.id) + '">' + (on ? ic('check', 14) + ' Added' : 'Add bundle') + '</button></div>';
@@ -1507,18 +1511,18 @@ function stepBody() {
     const svcs = cSvcs(), have = new Set(svcs.map(s => s.cat)), cats = catList(S.cfg).map(c => c.id).filter(id => have.has(id));
     if (C.cat !== 'all' && !cats.includes(C.cat)) C.cat = 'all';
     return '<div id="rw-host">' + rewardsHTML() + '</div>' + lastVisitHTML() +
-      '<section class="card"><div class="card-h"><h2>Choose your services</h2></div><div class="seg" role="tablist">' + [['w', 'Women'], ['m', 'Men'], ['all', 'All']].map(a => '<button role="tab" aria-selected="' + (C.g === a[0]) + '" class="' + (C.g === a[0] ? 'on' : '') + '" data-act="g" data-arg="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' +
+      '<section class="card"><div class="card-h"><h2>Choose your services</h2></div><div class="seg" role="tablist">' + [['w', 'Women'], ['m', 'Men'], ['all', 'All']].map(a => '<button role="tab" aria-selected="' + (C.g === a[0]) + '" class="' + (C.g === a[0] ? 'on' : '') + '" data-act="g" data-arg="' + a[0] + '">' + a[1] + '</button>').join('') + ((S.cfg.bundles || []).length ? '<button class="hl-b" data-act="to-bundles">' + ic('gift', 14) + ' Bundles</button>' : '') + '</div>' +
       '<label class="svc-q">' + ic('search', 16) + '<input id="f-q" type="search" placeholder="Search services…" value="' + esc(C.q) + '" autocomplete="off" aria-label="Search services"></label>' +
       '<div class="chips scroll">' + ['all'].concat(cats).map(c => '<button class="chip-b' + (C.cat === c ? ' on' : '') + '" data-act="cat" data-arg="' + esc(c) + '">' + (c === 'all' ? 'All' : esc(CATS[c] || c)) + '</button>').join('') + '</div>' +
       '<div class="svc-list" id="svc-host">' + svcListHTML() + '</div></section>' + bundlesHTML() + passHTML();
   }
   if (C.step === 2) {
     const slots = cSlots(C.date), t = cQuote(0), part = (a, b) => slots.filter(s => s.t >= a && s.t < b);
-    const grid = (title, arr) => arr.length ? '<div class="sl-h">' + title + '</div><div class="slots">' + arr.map(s => '<button class="slot' + (s.ok ? '' : ' full') + (C.time === s.t ? ' on' : '') + '" data-act="slot" data-arg="' + s.t + '" ' + (s.ok ? '' : 'data-free="' + s.freeAt + '"') + '><span>' + fmtTime(s.t) + '</span>' + (s.ok ? '' : '<small class="bk-l">Booked</small>') + '</button>').join('') + '</div>' : '';
+    const grid = (title, arr) => arr.length ? '<div class="sl-h">' + title + '</div><div class="slots">' + arr.map(s => '<button class="slot' + (s.ok ? '' : ' full') + (C.time === s.t ? ' on' : '') + '" data-act="slot" data-arg="' + s.t + '" ' + (s.ok ? '' : 'data-free="' + s.freeAt + '"') + '><span>' + fmtTime(s.t) + '</span>' + (s.ok ? (!C.pref && s.n < s.cap ? '<small class="bk-l few">' + s.n + ' of ' + s.cap + ' free</small>' : '') : '<small class="bk-l">Booked</small>') + '</button>').join('') + '</div>' : '';
     const nextOpen = cDays().find(d => d > C.date && !cDayFull(d) && cSlots(d).length);
     return '<section class="card"><div class="card-h"><h2>Pick a day &amp; time</h2></div><div class="days scroll">' + cDays().map(d => '<button class="day' + (C.date === d ? ' on' : '') + (cDayFull(d) ? ' full' : '') + '" data-act="day" data-arg="' + d + '"><small>' + (d === nowIST().date ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><small>' + mName(d) + '</small></button>').join('') + '</div>' +
-      '<p class="hint">' + ic('clock', 14) + ' Slots fit your ' + dur(t.mins) + ' of services.</p>' +
-      (slots.length ? grid('Morning', part(0, 720)) + grid('Afternoon', part(720, 960)) + grid('Evening', part(960, 1440)) + (slots.some(s => !s.ok) ? '<p class="hint dim">Crossed-out slots are full — tap one to see when a chair frees up.</p>' : '') :
+      '<div class="fld first st-pick"><span>Stylist</span><div class="chips scroll">' + [['', 'Any stylist']].concat(S.cfg.staff.map(s => [s.id, s.name])).map(s => '<button class="chip-b' + (C.pref === s[0] ? ' on' : '') + '" data-act="pref" data-arg="' + esc(s[0]) + '">' + esc(s[1]) + '</button>').join('') + '</div></div>' + '<p class="hint">' + ic('clock', 14) + ' Slots fit your ' + dur(t.mins) + ' of services.</p>' +
+      (slots.length ? grid('Morning', part(0, 720)) + grid('Afternoon', part(720, 960)) + grid('Evening', part(960, 1440)) + (slots.some(s => !s.ok) ? '<p class="hint dim">Slots marked Booked are taken' + (C.pref ? ' for this stylist' : '') + ' — tap one to see when it frees up.</p>' : '') :
         '<div class="empty-s"><b>No more slots ' + (C.date === nowIST().date ? 'today' : 'this day') + '</b>' + (nextOpen ? '<button class="btn btn-ghost" data-act="day" data-arg="' + nextOpen + '">Try ' + relDay(nextOpen) + '</button>' : '') + '</div>') +
       (slots.length && !slots.some(s => s.ok) ? '<div class="empty-s"><b>Fully booked</b>' + (nextOpen ? '<button class="btn btn-ghost" data-act="day" data-arg="' + nextOpen + '">Next day with space: ' + relDay(nextOpen) + '</button>' : '') + '</div>' : '') + '</section>';
   }
@@ -1635,6 +1639,7 @@ function customerClick(e) {
   if (a === 'cat') { C.cat = arg; renderBook(); return true; }
   if (a === 'svc') return false;
   if (a === 'bundle') { const b = S.cfg.bundles.find(x => x.id === arg); if (b) { const on = b.items.every(i => C.sel.has(i)); b.items.forEach(i => on ? C.sel.delete(i) : C.sel.add(i)); C.time = null; C.coins = 0; renderBook(); } return true; }
+  if (a === 'to-bundles') { const e = $('#bundles-sec'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true; }
   if (a === 'pass') { C.buyPass = !C.buyPass; renderBook(); return true; }
   if (a === 'day') { C.date = arg; C.time = null; renderBook(); return true; }
   if (a === 'slot') {
@@ -1705,6 +1710,17 @@ function renderWallet() {
     (known ? '<div class="center"><button class="linkb" data-act="w-lock">' + ic('lock', 14) + ' Lock wallet on this phone</button></div>' : '') +
     '<div class="center pad"><a class="btn btn-primary btn-lg" href="#/book">' + ic('plus', 18) + ' Book &amp; earn coins</a></div></div>';
 }
+
+/* keep the time slots live: other phones' bookings and the stylists' kept times show up within seconds */
+(function () {
+  let busy = false;
+  const tick = async () => {
+    if (busy || document.hidden || UI.view !== 'book' || C.step !== 2) return; busy = true;
+    try { const before = JSON.stringify(C.busy); await cLoadBusy(true); if (JSON.stringify(C.busy) !== before && UI.view === 'book' && C.step === 2 && !document.activeElement.matches('input')) { const y = window.scrollY; renderBook(); window.scrollTo(0, y); if (C.time != null && !cSlotOk()) { C.time = null; toast('That time was just taken — please pick another.', 'info', 4000); renderBook(); window.scrollTo(0, y); } } } catch (e) { /* retry next tick */ }
+    busy = false;
+  };
+  setInterval(tick, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+})();
 
 /* =====================================================================
    OWNER · Today · Calendar · Insights · Settings

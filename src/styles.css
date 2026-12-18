@@ -964,3 +964,7 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 #rw-host .rw-t b{font:600 15px/1.2 var(--serif)}#rw-host .rw-t small{font-size:11.5px;line-height:1.35;margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}.slot .bk-l{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;display:block;opacity:.85}.slot.full span{text-decoration:line-through}
 .slot.full{text-decoration:none!important}
+
+.slot .bk-l.few{color:var(--good,#1e7a45);text-transform:none;letter-spacing:0;font-weight:600}
+.hl-b{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:8px 14px;border-radius:999px;border:0;background:linear-gradient(135deg,#F6DC9C,#D3A455);color:#2A1B18;font:800 13px var(--sans);cursor:pointer;box-shadow:0 6px 16px -8px rgba(201,154,78,.9)}
+.st-pick{margin:12px 0 4px}
