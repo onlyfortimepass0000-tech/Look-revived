@@ -18,5 +18,8 @@
       "source": "/api/:path*",
       "destination": "/api/index?route=:path*"
     }
+  ],
+  "regions": [
+    "sin1"
   ]
 }

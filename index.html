@@ -2175,7 +2175,7 @@ async function oSheetSync(loud) {
     for (let i = 0; i < 12; i++) {
       const r = await api('/api/owner/sheet-resync', { pin: O.pin, body: {} });
       if (r.skipped) break;
-      if (r.error) { O.sheetErr = r.error; if (loud) toast('Saved here, but the Google Sheet said: ' + r.error, 'bad', 7000); if (isOwn() && !O.modal) { const u = $('#undo-slot'); if (u) u.innerHTML = undoSlot(); } break; }
+      if (r.error) { O.sheetErr = r.error; if (loud && r.fresh) toast('Saved here, but the Google Sheet said: ' + r.error, 'bad', 7000); if (isOwn() && !O.modal) { const u = $('#undo-slot'); if (u) u.innerHTML = undoSlot(); } break; }
       if (r.sent && O.sheetErr) { O.sheetErr = null; if (isOwn() && !O.modal) { const u = $('#undo-slot'); if (u) u.innerHTML = undoSlot(); } }
       if (!r.pending) break;
     }

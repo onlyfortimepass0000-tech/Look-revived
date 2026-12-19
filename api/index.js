@@ -463,14 +463,14 @@ async function sheetResync(db, cfg, now, max) {
   if (!sh || !sh.on || !sheetOk(sh.url || '') || !(sheetLedger(sh) || sheetMapped(sh))) return { skipped: true, pending: 0 };
   const m = await syncMap(db), rows = (await db.q('SELECT ' + BK + ' FROM bookings WHERE day >= $1 AND day <= $2 ORDER BY day, start_min', [addDays(now.date, -45), addDays(now.date, 1)])).map(rowOut);
   const todo = rows.filter(b => (b.status === 'done' && m[b.id] !== b.updated) || (b.status !== 'done' && m[b.id] != null));
-  let sent = 0, err = null;
+  let sent = 0, err = null, errCurrent = false;
   for (const b of todo.slice(0, max || 6)) {   // (rows the sheet refused stay pending and are retried every minute)
     const r = await sheetPush(db, cfg, [b], { wasDone: b.status !== 'done' });
     if (r.skipped) { const mm = await syncMap(db); delete mm[b.id]; await syncSave(db, mm); continue; }
-    if (!r.ok) { err = r.err || 'The sheet did not accept it.'; if (/reach/i.test(err)) break; continue; }   // a row the sheet refuses must not block the others
+    if (!r.ok) { err = r.err || 'The sheet did not accept it.'; if (b.date >= now.date) errCurrent = true; if (/reach/i.test(err)) break; continue; }   // a row the sheet refuses must not block the others
     sent++;
   }
-  return { sent, pending: Math.max(0, todo.length - sent), error: err };
+  return { sent, pending: Math.max(0, todo.length - sent), error: err, fresh: errCurrent };
 }
 async function sheetPost(db, sh, payload, n) {
   const out = { at: Date.now(), ok: false, n };
