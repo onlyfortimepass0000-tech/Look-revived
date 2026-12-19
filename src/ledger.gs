@@ -106,9 +106,23 @@ function lrPlan(state, d) {
 }
 
 /* ---------- Sheets glue ---------- */
+
+function lrAddTab_(ss, names, iso) {
+  var mi = -1; names.forEach(function (n, i) { if (String(n).replace(/\s+/g, '').toUpperCase() === 'MASTER') mi = i; });
+  if (mi < 0) return null;
+  var name = lrTabName(iso), copy = ss.getSheets()[mi].copyTo(ss).setName(name);
+  var key = function (n) { var m = /^(\d{1,2})\/(\d{1,2})/.exec(n); return m ? (+m[2]) * 100 + (+m[1]) : -1; }, want = key(name), pos = 1;
+  ss.getSheets().forEach(function (s, i) { var k = key(s.getName()); if (s.getName() !== name && k >= 0 && k < want) pos = i + 2; });
+  try { ss.setActiveSheet(copy); ss.moveActiveSheet(Math.max(2, pos)); } catch (e) { /* the order is cosmetic */ }
+  return name;
+}
 function lrRun_(ss, d) {
-  var tab = lrFindTab(ss.getSheets().map(function (s) { return s.getName(); }), d.b.date);
-  if (!tab) return { err: 'There is no tab for ' + lrTabName(d.b.date) + ' in your sheet. Add that day (copy the MASTER tab and rename it) and mark the visit Done again.' };
+  var names = ss.getSheets().map(function (s) { return s.getName(); });
+  var tab = lrFindTab(names, d.b.date);
+  if (!tab && d.op === 'del') return { ok: 'nothing to remove' };
+  if (!tab && d.op === 'test') return { ok: 'would add the new tab "' + lrTabName(d.b.date) + '" from MASTER' };
+  if (!tab) tab = lrAddTab_(ss, names, d.b.date);          // a day with no tab yet (a Monday, a new week…): copy MASTER and name it like the others
+  if (!tab) return { err: 'There is no tab for ' + lrTabName(d.b.date) + ' and no MASTER tab to copy it from. Add that day (copy your blank day tab, rename it) and the visit will be sent again.' };
   var sh = ss.getSheetByName(tab), lastCol = Math.max(18, sh.getLastColumn()), n = LR_LAST - LR_FIRST + 1;
   var state = { head: sh.getRange(1, 1, 1, lastCol).getValues()[0], rows: sh.getRange(LR_FIRST, 1, n, lastCol).getValues(), notes: sh.getRange(LR_FIRST, 2, n, 1).getNotes().map(function (r) { return r[0]; }) };
   var plan = lrPlan(state, d);
