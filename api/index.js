@@ -299,7 +299,7 @@ async function undoRun(db, cfg, body) {
   if (!u || num(u.undone)) return fail('That action was already undone.', 404);
   if (Date.now() - num(u.created) > UNDO_MS) return fail('Too late — undo is only possible for 15 minutes.', 410);
   const d = parse(u.data, {});
-  let booking = null, removed = null;
+  let booking = null, removed = null, duesPhone = null;
   if (u.kind === 'booking') {
     const r = (await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]))[0]; if (!r) return fail('That booking no longer exists.', 404);
     if (num(r.updated) !== num(u.stamp)) return fail('This booking was changed after that action. Undo the later change first.', 409);
@@ -323,7 +323,7 @@ async function undoRun(db, cfg, body) {
     const tbl = d.tbl === 'dues' ? 'dues' : 'coin_adj', has = (await db.q('SELECT id FROM ' + tbl + ' WHERE id = $1', [u.ref]))[0]; if (!has) return fail('That entry is already gone.', 404);
     const w = await wallet(db, d.phone, istNow().date);
     if (tbl === 'coin_adj' ? w.coins - num(d.delta) < 0 : w.due - num(d.delta) < 0) return fail(tbl === 'coin_adj' ? 'Those coins have already been used.' : 'Part of that balance was already settled — undo that first.', 409);
-    await db.q('DELETE FROM ' + tbl + ' WHERE id = $1', [u.ref]);
+    await db.q('DELETE FROM ' + tbl + ' WHERE id = $1', [u.ref]); if (tbl === 'dues') duesPhone = d.phone;
   } else if (u.kind === 'config') {
     if (num(cfg.v) !== num(u.stamp)) return fail('Settings were saved again after that. Undo the later save first.', 409);
     const prev = parse(d.prev, null); if (!prev) return fail('Nothing to restore.');
@@ -331,6 +331,7 @@ async function undoRun(db, cfg, body) {
     await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', ['config', JSON.stringify(prev)]); cfgCache = null;
   } else return fail('Unknown action.');
   await db.q('UPDATE undo_log SET undone = 1 WHERE id = $1', [u.id]);
+  if (duesPhone) await duesTouch(db, cfg, istNow(), duesPhone);
   return json({ ok: true, label: u.label, booking, removed });
 }
 
@@ -410,9 +411,9 @@ const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 const sheetMapped = sh => !!sh && !sh.ledger && Array.isArray(sh.map) && sh.map.some(Boolean);
 const sheetLedger = sh => !!sh && !!sh.ledger;
 /* Daily-ledger sheet: one booking as the script needs it (it decides the tab, row and columns itself). */
-function ledgerB(cfg, b) {
+function ledgerB(cfg, b, dueNow) {
   const st = cfg.staff.find(s => s.id === b.staff), cv = Math.max(1, num(cfg.rewards.coinValue) || 1), col = b.collected || 0;
-  return { id: b.id, date: b.date, start: b.start, name: b.name, phone: b.phone, svc: ledgerSvc(b.items), staff: st ? st.name : '', collected: col, disp: b.disp || 0, paid: b.paid == null ? Math.max(0, col - (b.coinpay || 0) * cv - (b.due || 0)) : b.paid, method: b.method || 'cash', due: b.due || 0 };
+  return { id: b.id, date: b.date, start: b.start, name: b.name, phone: b.phone, svc: ledgerSvc(b.items), staff: st ? st.name : '', collected: col, disp: b.disp || 0, paid: b.paid == null ? Math.max(0, col - (b.coinpay || 0) * cv - (b.due || 0)) : b.paid, method: b.method || 'cash', due: dueNow != null ? dueNow : (b.due || 0) };
 }
 /* One value for one mapped field — written the way the owner's sheet already writes dates and times. */
 function sheetCell(f, cfg, b) {
@@ -436,6 +437,21 @@ function sheetRow(cfg, b) {
   return [b.id, b.date, hhmm(b.start), b.name, b.phone, (b.items || []).map(i => i.name).join(' + '), st ? st.name : '', b.status, b.total, b.collected || 0, b.disp || 0, (b.collected || 0) - (b.disp || 0), b.method || '', b.earned || 0, new Date(b.created).toISOString()];
 }
 /* Once the sheet is mapped, a visit is written only when it is marked Done (paid), as one row in the owner's own columns; undoing the Done removes that row again. */
+/* What each visit still owes AFTER later balance payments: payments made at the counter ("Paid at visit", "Balance paid") are applied to the oldest unpaid visit first, so the sheet's BALANCE column shrinks / clears when the customer settles up. */
+async function effDues(db, phones) {
+  const out = {};
+  for (const ph of phones) {
+    const dr = await db.q("SELECT id, delta FROM dues WHERE phone = $1", [ph]);
+    let pool = dr.filter(x => !String(x.id).startsWith('d:') && num(x.delta) < 0).reduce((a, x) => a - num(x.delta), 0);
+    const bs = await db.q("SELECT id, due FROM bookings WHERE phone = $1 AND status = 'done' AND due > 0 ORDER BY day, start_min", [ph]);
+    bs.forEach(b => { const take = Math.min(pool, num(b.due)); pool -= take; out[b.id] = num(b.due) - take; });
+  }
+  return out;
+}
+async function duesTouch(db, cfg, now, phone) {   // a balance was paid / added: re-send that customer's visits so the sheet's BALANCE matches
+  await db.q("UPDATE bookings SET updated = $1 WHERE phone = $2 AND status = 'done' AND due > 0", [Date.now(), phone]);
+  try { return await sheetResync(db, cfg, now, 6); } catch (e) { return null; }
+}
 /* What the sheet last received, per booking: kv 'sheet_sync' = { bookingId: updated-stamp }. Anything newer in the app is "pending" and is re-sent automatically. */
 async function syncMap(db) { const r = await db.q("SELECT v FROM kv WHERE k = 'sheet_sync'"); return r[0] ? parse(r[0].v, {}) : {}; }
 async function syncSave(db, m) { await db.q("INSERT INTO kv (k, v) VALUES ('sheet_sync', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(m)]); }
@@ -445,8 +461,8 @@ async function sheetPush(db, cfg, bookings, opts) {
   const mapped = sheetMapped(sh), ledger = sheetLedger(sh), track = !(opts && opts.test) && (ledger || mapped);
   let list = bookings, remove = [], res;
   if (ledger) {
-    const items = [];
-    bookings.forEach(b => { if (b.status === 'done') items.push({ op: 'put', b: ledgerB(cfg, b) }); else if (opts && (opts.wasDone || opts.test)) items.push({ op: 'del', b: ledgerB(cfg, b) }); });
+    const items = [], dm = await effDues(db, Array.from(new Set(bookings.filter(b => b.status === 'done' && num(b.due) > 0).map(b => b.phone))));
+    bookings.forEach(b => { if (b.status === 'done') items.push({ op: 'put', b: ledgerB(cfg, b, dm[b.id]) }); else if (opts && (opts.wasDone || opts.test)) items.push({ op: 'del', b: ledgerB(cfg, b) }); });
     if (!items.length) return { skipped: true };
     res = await sheetPost(db, sh, { v: 3, items: opts && opts.test ? items.map(i => Object.assign(i, { op: 'test' })) : items }, items.length);
   } else {
@@ -819,6 +835,7 @@ async function handle(request) {
       const did = 'm:' + newId();
       await db.q('INSERT INTO dues (id, phone, booking_id, delta, note, created) VALUES ($1,$2,NULL,$3,$4,$5)', [did, ph, delta, cleanText(body.note, 80) || (delta > 0 ? 'Added by the salon' : 'Paid'), Date.now()]);
       await logUndo(db, 'ledger', (delta > 0 ? 'Balance +' + inrS(delta) : 'Balance paid ' + inrS(Math.abs(delta))) + ' — ' + await nameOf(db, ph), did, 0, { tbl: 'dues', phone: ph, delta });
+      await duesTouch(db, cfg, now, ph);
       return json({ ok: true, due: w.due + delta });
     }
     if (path === '/api/owner/card' && method === 'POST') {
