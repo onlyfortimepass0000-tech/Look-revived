@@ -30,7 +30,9 @@ post([{ op: 'put', b: B({ id: 'LR-4', start: 840, name: 'Late' }) }]); assert.eq
 // 7. errors: unknown stylist, no stylist, missing day tab (Monday), full-day safety
 assert.match(post([{ op: 'put', b: B({ id: 'x', staff: 'Nobody' }) }]), /^err:.*not a stylist column/);
 assert.match(post([{ op: 'put', b: B({ id: 'x', staff: null }) }]), /^err:.*no stylist/);
-assert.match(post([{ op: 'put', b: B({ id: 'x', date: '2026-12-14' }) }]), /^err:.*14\/12 \(MON\)/);
+const nTabs = tabs.length; assert.match(post([{ op: 'test', b: B({ id: 'x', date: '2026-12-14' }) }]), /^ok 1/); assert.equal(tabs.length, nTabs, 'a test never creates a tab');
+assert.match(post([{ op: 'del', b: B({ id: 'x', date: '2026-12-14' }) }]), /^ok/); assert.equal(tabs.length, nTabs, 'a delete never creates a tab');
+assert.match(post([{ op: 'put', b: B({ id: 'mon', date: '2026-12-14', name: 'Monday' }) }]), /^ok 1/); assert.equal(tabs.length, nTabs + 1, 'a missing day gets a new tab from MASTER'); assert.equal(tabs[tabs.length - 1].name, '14/12 (MON)'); assert.ok(tabs[tabs.length - 1].g.some(r => r[1] === 'Monday - HC - VP'));
 // 8. deleting something never placed is fine; a test op writes nothing
 assert.match(post([{ op: 'del', b: B({ id: 'never' }) }]), /^ok/);
 const before = JSON.stringify(T.g); assert.match(post([{ op: 'test', b: B({ id: 'LR-T' }) }]), /^ok 1/); assert.equal(JSON.stringify(T.g), before);

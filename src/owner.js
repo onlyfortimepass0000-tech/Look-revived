@@ -438,6 +438,22 @@ function mCalc(src) {
 function oRefreshModal() { const host = $('#modal-host'); if (host) { host.innerHTML = modalHTML(); if (O.modal && O.modal.type === 'card') cardDraw(); } else renderOwner(); }
 
 /* ---------- actions ---------- */
+/* Keeps the Google Sheet equal to the app: re-sends anything the sheet has not received yet (also retries after a failure). */
+let oSyncing = false, oSyncT = 0;
+async function oSheetSync(loud) {
+  if (O.sample || !O.pin || oSyncing) return; oSyncing = true;
+  try {
+    for (let i = 0; i < 12; i++) {
+      const r = await api('/api/owner/sheet-resync', { pin: O.pin, body: {} });
+      if (r.skipped) break;
+      if (r.error) { O.sheetErr = r.error; if (loud) toast('Saved here, but the Google Sheet said: ' + r.error, 'bad', 7000); if (isOwn() && !O.modal) { const u = $('#undo-slot'); if (u) u.innerHTML = undoSlot(); } break; }
+      if (r.sent && O.sheetErr) { O.sheetErr = null; if (isOwn() && !O.modal) { const u = $('#undo-slot'); if (u) u.innerHTML = undoSlot(); } }
+      if (!r.pending) break;
+    }
+  } catch (e) { /* offline: tried again in a minute */ }
+  oSyncing = false;
+}
+setInterval(() => { if (isOwn() && O.authed && !document.hidden && Date.now() - oSyncT > 60000) { oSyncT = Date.now(); oSheetSync(false); } }, 15000);
 async function oStatus(id, status, extra) {
   if (O.sample) { const b = O.sdata.map.get(id); if (!b) return null; Object.assign(b, { status, updated: Date.now() }, extra || {}); if (status === 'done' && b.collected == null) b.collected = b.total; if (status === 'done' && b.disp == null) b.disp = bookingDisp(O.sdata.cfg, b.items); if (status === 'confirmed' && !b.staff) b.staff = (extra && extra.staff) || b.pref || null; return b; }
   /* Optimistic: the screen changes at once, the server catches up (and the Google Sheet is written in a separate background call). */
@@ -446,7 +462,7 @@ async function oStatus(id, status, extra) {
   try {
     const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status, deferSheet: true }, extra || {}) });
     O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated;
-    api('/api/owner/sheet-sync', { pin: O.pin, body: { id, wasDone } }).then(r => { if (r && r.ok === false) toast('Saved here, but the Google Sheet could not be updated.', 'bad', 6000); }).catch(() => { /* the owner screen shows the sheet banner */ });
+    oSheetSync(true);
     return d.booking;
   } catch (e) { if (prev) { O.live.set(id, prev); renderOwner(); } throw e; }
 }
