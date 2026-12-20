@@ -91,7 +91,8 @@ function lrPlan(state, d) {
     if (String(state.notes[found]).indexOf('|bal') > 0) balCols.forEach(function (c) { plan.clear.push([plan.row, c]); });
   }
   var disp = Math.max(0, Math.round(+b.disp || 0)), col = Math.round(+b.collected || 0), amt = Math.max(0, col - disp), paid = Math.max(0, Math.round(+b.paid || 0));
-  plan.set.push([plan.row, 1, lrClean(b.name) + ' - ' + (lrClean(b.svc) || 'SERVICE') + ' - ' + st.code]);
+  var coinNote = (+b.coins > 0) ? ' (coins ' + Math.round(+b.coins) + ')' : '';
+  plan.set.push([plan.row, 1, lrClean(b.name) + ' - ' + (lrClean(b.svc) || 'SERVICE') + ' - ' + st.code + coinNote]);
   if (amt) plan.set.push([plan.row, st.col, amt]);
   if (disp) plan.set.push([plan.row, cols.san, disp]);
   if (paid) plan.set.push([plan.row, String(b.method).toLowerCase() === 'cash' ? cols.cash : cols.gpay, paid]);
