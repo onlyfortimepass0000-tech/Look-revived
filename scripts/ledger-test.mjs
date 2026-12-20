@@ -33,6 +33,12 @@ assert.match(post([{ op: 'put', b: B({ id: 'x', staff: null }) }]), /^err:.*no s
 const nTabs = tabs.length; assert.match(post([{ op: 'test', b: B({ id: 'x', date: '2026-12-14' }) }]), /^ok 1/); assert.equal(tabs.length, nTabs, 'a test never creates a tab');
 assert.match(post([{ op: 'del', b: B({ id: 'x', date: '2026-12-14' }) }]), /^ok/); assert.equal(tabs.length, nTabs, 'a delete never creates a tab');
 assert.match(post([{ op: 'put', b: B({ id: 'mon', date: '2026-12-14', name: 'Monday' }) }]), /^ok 1/); assert.equal(tabs.length, nTabs + 1, 'a missing day gets a new tab from MASTER'); assert.equal(tabs[tabs.length - 1].name, '14/12 (MON)'); assert.ok(tabs[tabs.length - 1].g.some(r => r[1] === 'Monday - HC - VP'));
+// 7b. planned (confirmed) booking: only the name goes on the page; Done fills the money into the SAME row; coins are noted
+post([{ op: 'put', b: B({ id: 'PL-1', start: 900, name: 'Planned P', collected: 0, disp: 0, paid: 0, due: 0, planned: true }) }]);
+const pr = T.g.findIndex(r => r[1] === 'Planned P - HC - VP'); assert.ok(pr > 0, 'planned name placed'); assert.equal(T.g[pr][4], '', 'no money yet'); assert.equal(T.g[pr][8], '');
+post([{ op: 'put', b: B({ id: 'PL-1', start: 900, name: 'Planned P', coins: 100 }) }]); assert.equal(T.g[pr][1], 'Planned P - HC - VP (coins 100)', 'same row, coins noted'); assert.ok(T.g[pr][4] > 0, 'money filled');
+post([{ op: 'put', b: B({ id: 'PL-1', start: 900, name: 'Planned P', collected: 0, disp: 0, paid: 0, due: 0, planned: true }) }]); assert.equal(T.g[pr][1], 'Planned P - HC - VP'); assert.equal(T.g[pr][4], '', 'undo back to planned clears the money');
+post([{ op: 'del', b: B({ id: 'PL-1' }) }]); assert.equal(T.g[pr][1], '', 'cancelled -> removed');
 // 8. deleting something never placed is fine; a test op writes nothing
 assert.match(post([{ op: 'del', b: B({ id: 'never' }) }]), /^ok/);
 const before = JSON.stringify(T.g); assert.match(post([{ op: 'test', b: B({ id: 'LR-T' }) }]), /^ok 1/); assert.equal(JSON.stringify(T.g), before);

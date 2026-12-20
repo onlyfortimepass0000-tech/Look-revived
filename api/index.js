@@ -412,8 +412,9 @@ const sheetMapped = sh => !!sh && !sh.ledger && Array.isArray(sh.map) && sh.map.
 const sheetLedger = sh => !!sh && !!sh.ledger;
 /* Daily-ledger sheet: one booking as the script needs it (it decides the tab, row and columns itself). */
 function ledgerB(cfg, b, dueNow) {
-  const st = cfg.staff.find(s => s.id === b.staff), cv = Math.max(1, num(cfg.rewards.coinValue) || 1), col = b.collected || 0;
-  return { id: b.id, date: b.date, start: b.start, name: b.name, phone: b.phone, svc: ledgerSvc(b.items), staff: st ? st.name : '', collected: col, disp: b.disp || 0, paid: b.paid == null ? Math.max(0, col - (b.coinpay || 0) * cv - (b.due || 0)) : b.paid, method: b.method || 'cash', due: dueNow != null ? dueNow : (b.due || 0) };
+  const st = cfg.staff.find(s => s.id === (b.staff || b.pref)), cv = Math.max(1, num(cfg.rewards.coinValue) || 1), planned = b.status !== 'done', col = planned ? 0 : (b.collected || 0);
+  return { id: b.id, date: b.date, start: b.start, name: b.name, phone: b.phone, svc: ledgerSvc(b.items), staff: st ? st.name : '', collected: col, disp: planned ? 0 : (b.disp || 0), planned,
+    paid: planned ? 0 : (b.paid == null ? Math.max(0, col - (b.coinpay || 0) * cv - (b.due || 0)) : b.paid), method: b.method || 'cash', due: planned ? 0 : (dueNow != null ? dueNow : (b.due || 0)), coins: planned ? 0 : (b.coinpay || 0) * cv };
 }
 /* One value for one mapped field — written the way the owner's sheet already writes dates and times. */
 function sheetCell(f, cfg, b) {
@@ -461,8 +462,11 @@ async function sheetPush(db, cfg, bookings, opts) {
   const mapped = sheetMapped(sh), ledger = sheetLedger(sh), track = !(opts && opts.test) && (ledger || mapped);
   let list = bookings, remove = [], res;
   if (ledger) {
-    const items = [], dm = await effDues(db, Array.from(new Set(bookings.filter(b => b.status === 'done' && num(b.due) > 0).map(b => b.phone))));
-    bookings.forEach(b => { if (b.status === 'done') items.push({ op: 'put', b: ledgerB(cfg, b, dm[b.id]) }); else if (opts && (opts.wasDone || opts.test)) items.push({ op: 'del', b: ledgerB(cfg, b) }); });
+    const items = [], dm = await effDues(db, Array.from(new Set(bookings.filter(b => b.status === 'done' && num(b.due) > 0).map(b => b.phone)))), pm = await syncMap(db);
+    bookings.forEach(b => {
+      if (b.status === 'done' || ((b.status === 'confirmed' || b.status === 'new') && (b.staff || b.pref))) items.push({ op: 'put', b: ledgerB(cfg, b, dm[b.id]) });     // confirmed = the customer's name is put on the day's page, money comes when it is Done
+      else if (pm[b.id] != null || (opts && (opts.wasDone || opts.test))) items.push({ op: 'del', b: ledgerB(cfg, b) });
+    });
     if (!items.length) return { skipped: true };
     res = await sheetPost(db, sh, { v: 3, items: opts && opts.test ? items.map(i => Object.assign(i, { op: 'test' })) : items }, items.length);
   } else {
@@ -470,18 +474,18 @@ async function sheetPush(db, cfg, bookings, opts) {
     const payload = mapped ? { v: 2, tab: sh.tab || '', key: sh.map.indexOf('id'), rows: list.map(b => sheetRow(cfg, b)), remove } : { rows: list.map(b => sheetRow(cfg, b)), head: SHEET_LEGACY_HEAD, key: 0 };
     res = await sheetPost(db, sh, payload, list.length);
   }
-  if (res.ok && track) { try { const m = await syncMap(db); bookings.forEach(b => { if (b.status === 'done') m[b.id] = b.updated; else delete m[b.id]; }); await syncSave(db, m); } catch (e) { /* the next resync repairs it */ } }
+  if (res.ok && track) { try { const m = await syncMap(db); bookings.forEach(b => { if (b.status === 'done' || (ledger && (b.status === 'confirmed' || b.status === 'new') && (b.staff || b.pref))) m[b.id] = b.updated; else delete m[b.id]; }); await syncSave(db, m); } catch (e) { /* the next resync repairs it */ } }
   return res;
 }
 /* Re-send whatever the sheet has not received yet (a failed write, a missing tab, a visit finished before the sheet was connected). One booking per call to the script, so one bad row never blocks the rest. */
 async function sheetResync(db, cfg, now, max) {
   const sh = cfg.sheet;
   if (!sh || !sh.on || !sheetOk(sh.url || '') || !(sheetLedger(sh) || sheetMapped(sh))) return { skipped: true, pending: 0 };
-  const m = await syncMap(db), rows = (await db.q('SELECT ' + BK + ' FROM bookings WHERE day >= $1 AND day <= $2 ORDER BY day, start_min', [addDays(now.date, -45), addDays(now.date, 1)])).map(rowOut);
-  const todo = rows.filter(b => (b.status === 'done' && m[b.id] !== b.updated) || (b.status !== 'done' && m[b.id] != null));
+  const m = await syncMap(db), rows = (await db.q('SELECT ' + BK + ' FROM bookings WHERE day >= $1 AND day <= $2 ORDER BY day, start_min', [addDays(now.date, -45), addDays(now.date, 31)])).map(rowOut);
+  const active = b => b.status === 'done' || (sheetLedger(sh) && (b.status === 'confirmed' || b.status === 'new') && (b.staff || b.pref)), todo = rows.filter(b => (active(b) && m[b.id] !== b.updated) || (!active(b) && m[b.id] != null));
   let sent = 0, err = null, errCurrent = false;
   for (const b of todo.slice(0, max || 6)) {   // (rows the sheet refused stay pending and are retried every minute)
-    const r = await sheetPush(db, cfg, [b], { wasDone: b.status !== 'done' });
+    const r = await sheetPush(db, cfg, [b], { wasDone: !active(b) });
     if (r.skipped) { const mm = await syncMap(db); delete mm[b.id]; await syncSave(db, mm); continue; }
     if (!r.ok) { err = r.err || 'The sheet did not accept it.'; if (b.date >= now.date) errCurrent = true; if (/reach/i.test(err)) break; continue; }   // a row the sheet refuses must not block the others
     sent++;
