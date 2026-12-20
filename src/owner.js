@@ -399,7 +399,7 @@ function modalHTML() {
     const picked = cfg.services.filter(s => a.sel.has(s.id)), mins = picked.reduce((x, s) => x + s.mins, 0), total = picked.reduce((x, s) => x + s.price, 0), slots = addSlots(a.date, mins || 30, a.staff);
     return '<div class="modal-bg" data-act="o-close"><div class="modal wide" role="dialog" aria-label="Add booking" data-stop="1"><h2>Add a booking</h2><p class="muted">For walk-ins and phone calls — it is confirmed straight away.</p>' +
       '<div class="two"><label class="fld"><span>Name</span><input id="a-name" value="' + esc(a.name) + '" maxlength="40"></label><label class="fld"><span>Mobile</span><input id="a-phone" inputmode="numeric" maxlength="10" value="' + esc(a.phone) + '"></label></div>' +
-      '<div class="fld"><span>Services <em>' + (picked.length ? picked.length + ' · ' + dur(mins) + ' · ' + inr(total) : '') + '</em></span><div class="pick-list">' + cfg.services.filter(s => s.on).map(s => '<label class="pk' + (a.sel.has(s.id) ? ' on' : '') + '"><input type="checkbox" data-act="o-a-svc" data-arg="' + esc(s.id) + '"' + (a.sel.has(s.id) ? ' checked' : '') + '><span>' + esc(s.name) + '</span><small>' + inr(s.price) + '</small></label>').join('') + '</div></div>' +
+      '<div class="fld"><span>Services <em>' + (picked.length ? picked.length + ' · ' + dur(mins) + ' · ' + inr(total) : '') + '</em></span><label class="svc-q a-q">' + ic('search', 16) + '<input id="a-q" type="search" placeholder="Search services…" value="' + esc(a.q || '') + '" autocomplete="off" aria-label="Search services"></label><div class="pick-list" id="a-list">' + addPickHTML(a, cfg) + '</div></div>' +
       '<div class="two"><label class="fld"><span>Day</span><select id="a-date" data-act="o-a-date">' + days.map(d => '<option value="' + d + '"' + (d === a.date ? ' selected' : '') + '>' + relDay(d) + '</option>').join('') + '</select></label>' +
       '<label class="fld"><span>Time</span><select id="a-time" data-act="o-a-time">' + (slots.length ? slots.map(s => '<option value="' + s + '"' + (s === a.time ? ' selected' : '') + '>' + fmtTime(s) + '</option>').join('') : '<option value="">No free slot</option>') + '</select></label></div>' +
       '<label class="fld"><span>Stylist</span><select id="a-staff" data-act="o-a-staff"><option value="">Any</option>' + cfg.staff.map(s => '<option value="' + esc(s.id) + '"' + (s.id === a.staff ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></label>' +
@@ -415,6 +415,10 @@ function modalHTML() {
         '<div class="m-act stack"><button class="btn btn-primary btn-block" data-act="o-close">Cancel — keep my data</button><button class="btn btn-ghost btn-block danger" id="wipe-go" data-act="o-wipe-go" disabled>Delete everything</button></div>') + '</div></div>';
   }
   return '';
+}
+function addPickHTML(a, cfg) {
+  const q = (a.q || '').trim().toLowerCase(), list = cfg.services.filter(s => s.on && (a.sel.has(s.id) || !q || s.name.toLowerCase().includes(q) || (CATS[s.cat] || '').toLowerCase().includes(q)));
+  return list.length ? list.map(s => '<label class="pk' + (a.sel.has(s.id) ? ' on' : '') + '"><input type="checkbox" data-act="o-a-svc" data-arg="' + esc(s.id) + '"' + (a.sel.has(s.id) ? ' checked' : '') + '><span>' + esc(s.name) + '</span><small>' + inr(s.price) + '</small></label>').join('') : '<p class="muted pad">Nothing matches “' + esc(a.q) + '”.</p>';
 }
 function addSlots(date, mins, staff) {
   const cfg = oCfg(), now = nowIST(), out = [], busy = oAll().filter(b => b.date === date && ['new', 'confirmed'].includes(b.status));
@@ -640,6 +644,7 @@ function ownerInput(e) {
   if (t.id === 'wipe-t' || t.id === 'wipe-p') { if (t.id === 'wipe-p') t.value = t.value.replace(/\D/g, '').slice(0, 4); const go = $('#wipe-go'); if (go) go.disabled = !((($('#wipe-t') || {}).value || '').trim() === 'DELETE' && (($('#wipe-p') || {}).value || '') === O.pin); return; }
   if (t.id === 'cx-q') { O.cx.q = t.value; const l = $('#cx-list'); if (l) l.innerHTML = cxListHTML(); return; }
   if (t.id === 'pin') t.value = t.value.replace(/\D/g, '').slice(0, 4);
+  if (t.id === 'a-q' && O.add) { O.add.q = t.value; const l = $('#a-list'); if (l) l.innerHTML = addPickHTML(O.add, oCfg()); return; }
   if (t.id === 'a-name' && O.add) O.add.name = t.value; if (t.id === 'a-phone' && O.add) { t.value = t.value.replace(/\D/g, '').slice(0, 10); O.add.phone = t.value; }
 }
 /* ---------- Customers tab ---------- */
