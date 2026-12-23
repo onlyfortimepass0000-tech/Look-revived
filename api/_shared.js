@@ -208,6 +208,20 @@ const LOGO_D = 'M298 770C294 768 289 763 287 759C280 750 277 749 264 749C253 750
 const LOGO_VB = '0 0 681 775';
 const logoSVG = cls => '<svg class="lg ' + (cls || '') + '" viewBox="' + LOGO_VB + '" role="img" aria-label="Look Revived"><path fill="currentColor" fill-rule="evenodd" d="' + LOGO_D + '"/></svg>';
 
+/* ---------- hair colour shades, from the salon's colour sheet: only the numbers marked * for each range ---------- */
+const SHADE_RANGES = [
+  { id: "mj", brand: "L'Oréal", name: "Majirel", note: "with ammonia", nos: ["1", "3", "4", "5", "4.15", "4.2", "4.26", "4.35", "4.45", "4.56", "5.15", "5.32", "5.35", "5.5", "5.8", "6.8", "12.3", "900S", "9.11", "ROUGE", "MAGENTA RED"] },
+  { id: "in", brand: "L'Oréal", name: "Inoa", note: "no ammonia", nos: ["1", "3", "4", "5", "4.15", "4.2", "4.26", "4.35", "4.45", "4.56", "5.15", "5.32", "5.35", "5.5"] },
+  { id: "di", brand: "L'Oréal", name: "Diarichesse", note: "no ammonia", nos: ["1", "3", "4"] },
+  { id: "ro", brand: "Schwarzkopf", name: "Igora Royale", note: "with ammonia", nos: ["1-0", "3-0", "4-0", "5-0", "5-00", "6-0", "7-00", "3-68", "4-6", "4-99", "5-4", "5-6", "5-7", "5-99", "6-6", "6-46", "6-68", "7-55", "7-57", "7-65", "8-46", "9-1", "9-98", "0-89", "0-11", "L-44", "L-00"] },
+  { id: "ab", brand: "Schwarzkopf", name: "Absolute", note: "", nos: ["4-60", "5-60", "6-60", "7-60", "5-50", "6-50", "6-80", "7-450"] },
+  { id: "ze", brand: "Schwarzkopf", name: "Igora Zero", note: "no ammonia", nos: ["1-0", "3-0", "4-0", "5-0", "5-00", "6-0", "4-6", "4-68", "5-5", "6-6", "6-68", "6-88", "7-55"] }
+];
+const VOLUMES = ["10", "20", "30", "40", "BLOND ME 30", "BLONDOR 9 PLUS (BROWN)"];
+const shadeId = (r, no) => 'sh:' + r + ':' + no;
+const shadeName = id => { const p = String(id).split(':'), r = SHADE_RANGES.find(x => x.id === p[1]); return r ? r.name + ' ' + p.slice(2).join(':') : ''; };
+const colourText = c => !c || (!(c.lines || []).length && !c.vol) ? '' : (c.lines || []).map(l => shadeName(l.id) + (l.qty !== 1 ? ' (' + l.qty + ' tube)' : '')).concat(c.vol ? [/^\d+$/.test(c.vol) ? 'Vol ' + c.vol : c.vol] : []).join(' · ');
+
 /* =====================================================================
    PRICING · one function shared by the app (live preview) and the server
    (the authoritative price). Order: bundle saving → pass % → coins.
@@ -254,4 +268,4 @@ function catList(cfg) { return Array.isArray(cfg && cfg.cats) && cfg.cats.length
 function applyCats(cfg) { Object.keys(CATS).forEach(k => { delete CATS[k]; }); catList(cfg).forEach(c => { CATS[c.id] = c.name; }); }
 function catInfo(cfg, id) { return catList(cfg).find(c => c.id === id) || { id, name: id, k: 'hair', ic: 'sparkle' }; }
 
-export { CATS, DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList, SHEET_FIELDS, sheetAutoMap, sheetDetect, ledgerSvc, LOGO_D, bundlePart };
+export { CATS, DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList, SHEET_FIELDS, sheetAutoMap, sheetDetect, ledgerSvc, LOGO_D, bundlePart, SHADE_RANGES, VOLUMES, shadeId, colourText };

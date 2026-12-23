@@ -42,17 +42,18 @@ function stockHTML() {
   return '<div class="more-body k-wrap">' + seg + (K.tab === 'bills' ? kBillsHTML() : K.tab === 'ledger' ? kLedgerHTML() : kStockHTML()) + '</div>';
 }
 function kStockHTML() {
-  const d = K.d, low = d.items.filter(i => i.min > 0 && i.stock <= i.min);
+  const d = K.d, low = d.items.filter(i => i.min > 0 && i.stock <= i.min), other = d.items.filter(i => !i.id.startsWith('sh:'));
   let h = '';
   if (low.length) {
     const by = {}; low.forEach(i => { (by[i.dist || ''] = by[i.dist || ''] || []).push(i); });
     h += '<section class="card k-low"><div class="card-h"><h2>Reorder now <em class="pill bad">' + low.length + '</em></h2></div>' + Object.keys(by).map(did => '<div class="k-lowg"><b>' + esc(did ? kDist(did).name : 'No distributor set') + '</b>' + by[did].map(i => '<div class="k-lowi"><span>' + esc(i.name) + '</span><em>' + kQty(i.stock) + ' / min ' + kQty(i.min) + ' ' + esc(i.unit) + '</em></div>').join('') + '</div>').join('') + '<button class="btn btn-ghost btn-sm" data-act="k-copy-low">Copy reorder list</button></section>';
   }
-  h += '<div class="k-bar"><h3 class="sec-h">Items <em class="pill">' + d.items.length + '</em></h3><button class="btn btn-primary btn-sm" data-act="k-item-new">' + ic('plus', 14) + ' Add item</button></div>';
+  h += '<div class="k-bar"><h3 class="sec-h">Items <em class="pill">' + other.length + '</em></h3><button class="btn btn-primary btn-sm" data-act="k-item-new">' + ic('plus', 14) + ' Add item</button></div>';
   if (K.form === 'item' || (K.form || '').startsWith('item:')) h += kItemForm();
-  const brands = {}; d.items.forEach(i => { (brands[i.brand || 'Other'] = brands[i.brand || 'Other'] || []).push(i); });
+  const brands = {}; other.forEach(i => { (brands[i.brand || 'Other'] = brands[i.brand || 'Other'] || []).push(i); });
   h += Object.keys(brands).sort().map(b => '<section class="card k-brand"><div class="card-h"><h2>' + esc(b) + '</h2></div>' + brands[b].map(i => '<div class="k-item' + (i.min > 0 && i.stock <= i.min ? ' low' : '') + '"><div class="k-in"><b>' + esc(i.name) + '</b><small>' + (i.dist ? esc(kDist(i.dist).name) : 'no distributor') + ' · min ' + kQty(i.min) + '</small></div><div class="k-step"><button class="icon-b" aria-label="One less" data-act="k-adj" data-arg="' + esc(i.id) + '|-1">−</button><span><b>' + kQty(i.stock) + '</b><small>' + esc(i.unit) + '</small></span><button class="icon-b" aria-label="One more" data-act="k-adj" data-arg="' + esc(i.id) + '|1">+</button></div><div class="k-ia"><button class="linkb" data-act="k-item-edit" data-arg="' + esc(i.id) + '">Edit</button><button class="linkb bad" data-act="k-item-del" data-arg="' + esc(i.id) + '">Delete</button></div></div>').join('') + '</section>').join('');
-  if (!d.items.length) h += '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No items yet</b><p>Tap “Add item” for each product you keep in stock. Set a minimum and you’ll get a reorder list when it runs low.</p></div>';
+  h += kShadeHTML();
+  if (!other.length) h += '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No items yet</b><p>Tap “Add item” for each product you keep in stock. Set a minimum and you’ll get a reorder list when it runs low.</p></div>';
   return h;
 }
 function kItemForm() {
@@ -108,11 +109,12 @@ function kDistForm() {
 async function stockAct(a, arg) {
   if (!a.startsWith('k-')) return false;
   const re = () => { renderOwner(); };
+  if (a === 'k-shade') { K.shade = arg; re(); return true; }
   if (a === 'k-tab') { K.tab = arg; K.form = ''; re(); return true; }
   if (a === 'k-month') { K.month = kShift(K.month, +arg); re(); return true; }
   if (a === 'k-cancel') { K.form = ''; K.billLines = 1; re(); return true; }
   if (a === 'k-item-new') { K.form = 'item'; re(); return true; }
-  if (a === 'k-item-edit') { K.form = 'item:' + arg; re(); return true; }
+  if (a === 'k-item-edit') { K.form = 'item:' + arg; re(); const f = $('.k-form'); if (f) f.scrollIntoView({ block: 'center' }); return true; }
   if (a === 'k-item-save') {
     const name = kv_('ki-name').trim(); if (name.length < 2) { toast('Give the item a name.', 'bad'); return true; }
     if (await stockOp({ op: 'item.save', id: arg, name, brand: kv_('ki-brand'), unit: kv_('ki-unit'), stock: kv_('ki-stock'), min: kv_('ki-min'), dist: kv_('ki-dist') }, 'Item saved')) K.form = ''; re(); return true;

@@ -3,7 +3,7 @@
    No payment code: the salon collects payment in person; the app only records it.
    ===================================================================== */
 import { getDb } from './_db.js';
-import { DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList, SHEET_FIELDS, sheetAutoMap, sheetDetect, ledgerSvc, LOGO_D, bundlePart } from './_shared.js';
+import { DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList, SHEET_FIELDS, sheetAutoMap, sheetDetect, ledgerSvc, LOGO_D, bundlePart, SHADE_RANGES, VOLUMES, shadeId, colourText } from './_shared.js';
 
 const IST_MIN = 330;                       // salon runs on Indian Standard Time
 const OPEN_STATES = ['new', 'confirmed'];
@@ -19,17 +19,17 @@ const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').r
 const newId = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); return 'LR-' + Array.from(a, x => ALPHABET[x % ALPHABET.length]).join(''); };
 const num = v => Number(v) || 0;
 
-const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,disc_pct AS pct,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,attended,created,updated';
+const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,disc_pct AS pct,colour,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,attended,created,updated';
 const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inrS = n => '₹' + Number(n || 0).toLocaleString('en-IN');
-const rowOut = r => r && ({ pct: num(r.pct), id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
+const rowOut = r => r && ({ colour: r.colour ? parse(r.colour, null) : null, pct: num(r.pct), id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
   subtotal: num(r.subtotal), bundle_disc: num(r.bundle_disc), pass_disc: num(r.pass_disc), coins_used: num(r.coins_used), pass_buy: num(r.pass_buy), total: num(r.total),
   status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), disp: num(r.disp), paid: r.paid == null ? null : num(r.paid), coinpay: num(r.coinpay), due: num(r.due), attended: num(r.attended), created: num(r.created), updated: num(r.updated) });
 function parse(v, d) { if (v && typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return d; } }
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '12';
+const SCHEMA_V = '13';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -78,10 +78,12 @@ function ensure(db) {
       ['CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, name TEXT, stars INT, body TEXT, src TEXT, booking_id TEXT, created BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS leaves (id TEXT PRIMARY KEY, staff TEXT, from_day TEXT, to_day TEXT, reason TEXT, status TEXT, created BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS attend (staff TEXT, day TEXT, state TEXT, PRIMARY KEY (staff, day))'],
+      ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS colour TEXT'],
       ["INSERT INTO kv (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_V]]
     ]);
     await seedMenu(db);
     await seedInv(db);
+    await seedShades(db);
   })().catch(e => { readyP = null; throw e; });
   return readyP;
 }
@@ -578,8 +580,10 @@ async function seedInv(db) {
   await tx(db, D.map((d, i) => ['INSERT INTO dists (id, name, brands, opening, created) VALUES ($1,$2,$3,0,$4) ON CONFLICT (id) DO NOTHING', ['d' + (i + 1), d[0], d[1], Date.now()]]).concat([["INSERT INTO kv (k, v) VALUES ('inv_seed', '1') ON CONFLICT (k) DO NOTHING"]]));
 }
 async function invState(db) {
+  const used = {}, month = istNow().date.slice(0, 7);
+  (await db.q('SELECT colour FROM bookings WHERE colour IS NOT NULL AND day >= $1 AND day <= $2', [month + '-01', month + '-31'])).forEach(r => (((parse(r.colour, null) || {}).lines) || []).forEach(l => { used[l.id] = (used[l.id] || 0) + l.qty; }));
   const [dists, items, bills, pays] = await Promise.all([db.q('SELECT id, name, brands, opening FROM dists ORDER BY name'), db.q('SELECT id, name, brand, unit, stock, min, dist FROM inv_items ORDER BY brand, name'), db.q('SELECT id, dist, inv_no, day, amount, lines, note FROM inv_bills ORDER BY day DESC, created DESC LIMIT 2000'), db.q('SELECT id, dist, day, amount, bill_id, note FROM inv_pay ORDER BY day DESC, created DESC LIMIT 4000')]);
-  return { dists: dists.map(d => ({ id: d.id, name: d.name, brands: d.brands || '', opening: num(d.opening) })), items: items.map(i => ({ id: i.id, name: i.name, brand: i.brand || '', unit: i.unit || 'pcs', stock: Number(i.stock) || 0, min: Number(i.min) || 0, dist: i.dist || '' })),
+  return { used, dists: dists.map(d => ({ id: d.id, name: d.name, brands: d.brands || '', opening: num(d.opening) })), items: items.map(i => ({ id: i.id, name: i.name, brand: i.brand || '', unit: i.unit || 'pcs', stock: Number(i.stock) || 0, min: Number(i.min) || 0, dist: i.dist || '' })),
     bills: bills.map(b => ({ id: b.id, dist: b.dist, no: b.inv_no || '', day: b.day, amount: num(b.amount), lines: parse(b.lines, []), note: b.note || '' })), pays: pays.map(p => ({ id: p.id, dist: p.dist, day: p.day, amount: num(p.amount), bill: p.bill_id || '', note: p.note || '' })) };
 }
 async function invOp(db, body) {
@@ -678,6 +682,42 @@ async function addReview(db, body, src) {
   return '';
 }
 
+
+/* Every shade is a stock item (counted in tubes). Seeded once, with count 0 until the owner enters what is on the shelf. */
+async function seedShades(db) {
+  if ((await db.q("SELECT 1 AS x FROM kv WHERE k = 'shade_seed'")).length) return;
+  const stmts = [];
+  SHADE_RANGES.forEach(r => r.nos.forEach(no => stmts.push(['INSERT INTO inv_items (id, name, brand, unit, stock, min, dist, created) VALUES ($1,$2,$3,$4,0,0,$5,$6) ON CONFLICT (id) DO NOTHING', [shadeId(r.id, no), r.name + ' ' + no, r.brand + ' · ' + r.name, 'tube', r.brand === 'Schwarzkopf' ? 'd3' : '', Date.now()]])));
+  stmts.push(["INSERT INTO kv (k, v) VALUES ('shade_seed', '1') ON CONFLICT (k) DO NOTHING"]);
+  await tx(db, stmts);
+}
+const SHADE_IDS = new Set(SHADE_RANGES.flatMap(r => r.nos.map(no => shadeId(r.id, no))));
+/* Record the shades + volume used on a visit and take the tubes off stock. Editing puts the earlier tubes back first. */
+async function saveColour(db, bookingId, body) {
+  const r = (await db.q('SELECT colour, updated FROM bookings WHERE id = $1', [bookingId]))[0]; if (!r) return fail('Booking not found.', 404);
+  const want = new Map();
+  (Array.isArray(body.lines) ? body.lines : []).slice(0, 12).forEach(l => { const id = String((l && l.id) || ''), qty = Math.round((Number(l && l.qty) || 0) * 4) / 4; if (SHADE_IDS.has(id) && qty > 0) want.set(id, Math.min(10, qty)); });
+  const vol = VOLUMES.includes(String(body.vol)) ? String(body.vol) : '';
+  const old = r.colour ? parse(r.colour, null) : null, have = new Map();
+  ((old && old.lines) || []).forEach(l => have.set(l.id, l.took || 0));
+  const ids = Array.from(new Set([...want.keys(), ...have.keys()])), stock = new Map();
+  if (ids.length) (await db.q('SELECT id, stock FROM inv_items WHERE id = ANY($1::text[])', [ids])).forEach(x => stock.set(x.id, Number(x.stock) || 0));
+  const stmts = [], lines = [];
+  ids.forEach(id => {
+    if (!stock.has(id)) { if (want.has(id)) lines.push({ id, qty: want.get(id), took: 0 }); return; }
+    const back = stock.get(id) + (have.get(id) || 0), took = want.has(id) ? Math.min(back, want.get(id)) : 0;
+    if (want.has(id)) lines.push({ id, qty: want.get(id), took });
+    if (back - took !== stock.get(id)) stmts.push(['UPDATE inv_items SET stock = $2 WHERE id = $1', [id, back - took]]);
+  });
+  lines.sort((a, b) => Array.from(want.keys()).indexOf(a.id) - Array.from(want.keys()).indexOf(b.id));
+  const colour = lines.length || vol ? { lines, vol } : null;
+  const at = Date.now();
+  stmts.push(['UPDATE bookings SET colour = $2, updated = $3 WHERE id = $1', [bookingId, colour ? JSON.stringify(colour) : null, at]]);
+  stmts.push(['UPDATE undo_log SET stamp = $3 WHERE ref = $1 AND stamp = $2 AND undone = 0', [bookingId, num(r.updated), at]]);   // recording colour must not block the owner's undo
+  await tx(db, stmts);
+  return json({ ok: true, colour });
+}
+
 /* A confirmed booking that the team has not marked (attended / not attended) 30 minutes after its start time is cancelled automatically (attended = 3 tells the owner why). */
 const AUTO_GRACE = 30; let lastSweep = 0;
 async function autoCancelStale(db, now) {
@@ -771,6 +811,12 @@ async function handle(request) {
     const myLeaves = await leavesOf(db, me.id), away = onLeave(myLeaves, now.date);
     if (method === 'POST' && ['/api/me/attend', '/api/me/walkin', '/api/me/block', '/api/me/extend', '/api/me/present'].includes(path) && (away || onLeave(myLeaves, String(body.date || '')))) return fail('You are on holiday that day.', 409);
     if (path === '/api/me/walkin' && closedOn(cfg, String(body.date || ''))) return fail('The salon is closed that day. Only the owner can book it.', 409);
+    if (path === '/api/me/colour' && method === 'POST') {
+      const r = (await db.q('SELECT status, staff, day FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
+      if (!r || r.staff !== me.id) return fail('Booking not found.', 404);
+      if (!['confirmed', 'done'].includes(r.status) || r.day > now.date || r.day < addDays(now.date, -7)) return fail('Colour can be recorded on the day of the visit and up to 7 days after.', 409);
+      return saveColour(db, String(body.id), body);
+    }
     if (path === '/api/me/present' && method === 'POST') {
       if (closedOn(cfg, now.date)) return fail('The salon is closed today.', 409);
       if (now.min < WIN_OPEN || now.min > WIN_CLOSE) return fail('Attendance is open 10:30 AM – 9 PM.', 409);
@@ -783,7 +829,7 @@ async function handle(request) {
       await saveLeave(db, n.l); return json({ ok: true });
     }
     if (path === '/api/me/leave-cancel' && method === 'POST') { await db.q("DELETE FROM leaves WHERE id = $1 AND staff = $2 AND status = 'pending'", [String(body.id || ''), me.id]); return json({ ok: true }); }
-    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, dur: b.dur, status: b.status, attended: num(b.attended), updated: b.updated });
+    const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, dur: b.dur, status: b.status, attended: num(b.attended), updated: b.updated, colour: b.colour });
     if (path === '/api/me/state') {
       const since = Math.max(0, Number(q('since')) || 0);
       const rows = await db.q("SELECT " + BK + " FROM bookings WHERE updated > $1 AND status <> 'new' ORDER BY updated ASC LIMIT 3000", [since]);
@@ -834,9 +880,9 @@ async function handle(request) {
       /* a customer's earlier visits (by phone), shown only for a customer who is booked with this stylist */
       const r = (await db.q('SELECT phone, name FROM bookings WHERE id = $1 AND staff = $2', [String(q('id') || ''), me.id]))[0];
       if (!r) return fail('Booking not found.', 404);
-      const rows = await db.q("SELECT day AS date, items, staff, note, drinks FROM bookings WHERE phone = $1 AND status = 'done' ORDER BY day DESC, start_min DESC LIMIT 6", [r.phone]);
+      const rows = await db.q("SELECT day AS date, items, staff, note, drinks, colour FROM bookings WHERE phone = $1 AND status = 'done' ORDER BY day DESC, start_min DESC LIMIT 6", [r.phone]);
       const nm = id => (cfg.staff.find(x => x.id === id) || {}).name || '';
-      return json({ name: r.name, visits: rows.map(x => ({ date: x.date, items: parse(x.items, []).map(i => i.name), stylist: nm(x.staff), note: x.note || '' })) });
+      return json({ name: r.name, visits: rows.map(x => ({ date: x.date, items: parse(x.items, []).map(i => i.name), stylist: nm(x.staff), note: x.note || '', colour: colourText(x.colour ? parse(x.colour, null) : null) })) });
     }
     if (path === '/api/me/attend' && method === 'POST') {
       const r = (await db.q('SELECT status, staff, day, start_min, attended FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
@@ -883,6 +929,7 @@ async function handle(request) {
       const res = await sheetPush(db, cfg, [rowOut(r)], { wasDone: !!body.wasDone }); return json({ ok: !res.err, error: res.err || null });
     }
     if (path === '/api/owner/inv') return method === 'POST' ? invOp(db, body) : json(await invState(db));
+    if (path === '/api/owner/colour' && method === 'POST') return saveColour(db, String(body.id || ''), body);
     if (path === '/api/owner/reviews') {
       if (method === 'POST') { if (body.op === 'del') await db.q('DELETE FROM reviews WHERE id = $1', [String(body.id || '')]); else { const err = await addReview(db, body, 'owner'); if (err) return fail(err); } }
       return json({ reviews: await reviewRows(db, 300) });

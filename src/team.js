@@ -25,13 +25,13 @@ function tRow(b, nextId, ro) {
     else acts = chip(b.status);
   }
   return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (nope ? ' nope' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + '</span></div>' +
-    (acts ? '<div class="t-bk-a">' + acts + '</div>' : '') + (T.me && !ro && conf ? '<div class="t-ext"><small>' + fmtTime(b.start) + ' – ' + fmtTime(b.start + (b.dur || 30)) + '</small><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|-1" aria-label="Release 30 minutes">− 30 min</button><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|1">+ 30 min</button></div>' : '') + (T.me && !ro ? tHistHTML(b) : '') + '</article>';
+    (acts ? '<div class="t-bk-a">' + acts + '</div>' : '') + (T.me && !ro && conf ? '<div class="t-ext"><small>' + fmtTime(b.start) + ' – ' + fmtTime(b.start + (b.dur || 30)) + '</small><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|-1" aria-label="Release 30 minutes">− 30 min</button><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|1">+ 30 min</button></div>' : '') + (T.me && !ro && (conf || b.status === 'done') && b.date <= nowIST().date && b.date >= addDays(nowIST().date, -7) ? colourRow(b, 't-colour') : (b.colour ? '<div class="cl-row"><span><b>Colour</b> ' + esc(colourText(b.colour)) + '</span></div>' : '')) + (T.me && !ro ? tHistHTML(b) : '') + '</article>';
 }
 function tHistHTML(b) {
   const h = T.hist[b.id];
   if (!h) return '<div class="t-hist"><button class="linkb" data-act="t-hist" data-arg="' + esc(b.id) + '">Past visits</button></div>';
   if (h === 'load') return '<div class="t-hist"><small>Loading…</small></div>';
-  return '<div class="t-hist"><b>Past visits</b>' + (h.length ? h.map(v => '<div class="t-hv"><span>' + esc(longDay(v.date)) + '</span><em>' + esc(v.items.join(' + ') || '—') + (v.stylist ? ' · ' + esc(v.stylist) : '') + '</em></div>').join('') : '<small>First visit with us.</small>') + '<button class="linkb" data-act="t-hist-x" data-arg="' + esc(b.id) + '">Hide</button></div>';
+  return '<div class="t-hist"><b>Past visits</b>' + (h.length ? h.map(v => '<div class="t-hv"><span>' + esc(longDay(v.date)) + '</span><em>' + esc(v.items.join(' + ') || '—') + (v.stylist ? ' · ' + esc(v.stylist) : '') + (v.colour ? '<br>Colour: ' + esc(v.colour) : '') + '</em></div>').join('') : '<small>First visit with us.</small>') + '<button class="linkb" data-act="t-hist-x" data-arg="' + esc(b.id) + '">Hide</button></div>';
 }
 const tIsoMonth = () => nowIST().date.slice(0, 7);
 function tMoneyHTML() {
@@ -144,6 +144,7 @@ async function teamClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.getAttribute('data-act'), arg = el.getAttribute('data-arg') || '';
   if (T.me && await tHrClick(a, arg)) return;
+  if (a === 't-colour') { const b = T.live.get(arg); if (b) colourOpen(b, false); return; }
   if (a === 't-login') { const v = ($('#tpin') || {}).value || ''; if (v.length !== 4) { T.err = 'Enter the 4-digit PIN.'; tLogin(); return; } await tSignIn(v); return; }
   if (a === 't-logout') { T.authed = false; T.pin = ''; lsDel('lr.tpin'); T.live = new Map(); T.since = 0; clearInterval(tPollT); renderTeam(); return; }
   if (a === 't-sel') { T.sel = arg; T.date = null; renderTeam(); window.scrollTo(0, 0); return; }

@@ -159,7 +159,7 @@ function stepBody() {
 /* "Last time you had…" — the customer's most recent finished visit, from their own bookings */
 function lastVisitHTML() {
   const d = C.my.filter(b => b.status === 'done').sort((a, b) => (a.date + b.start) < (b.date + a.start) ? 1 : -1)[0]; if (!d) return '';
-  return '<div class="last-visit">' + ic('check', 16) + '<div><b>Last time with us · ' + esc(longDay(d.date)) + '</b><small>' + esc(itemsText(d)) + '</small></div></div>';
+  return '<div class="last-visit">' + ic('check', 16) + '<div><b>Last time with us · ' + esc(longDay(d.date)) + '</b><small>' + esc(itemsText(d)) + (d.colour ? '<br>Colour: ' + esc(colourText(d.colour)) : '') + '</small></div></div>';
 }
 function renderBook() {
   if (!S.cfg) { $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>'; return; }
