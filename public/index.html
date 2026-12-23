@@ -1001,6 +1001,15 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .app-hdr .tabs a{white-space:nowrap}
 @media (max-width:430px){.app-hdr .tabs a{padding-left:8px;padding-right:8px;font-size:13px}.app-hdr .hdr-in{gap:6px}}
 
+/* colour shades */
+#cl-pop .modal-bg{z-index:130}.modal.cl{max-height:88vh;overflow:auto}
+.cl-row{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:13px}.cl-row span{overflow-wrap:anywhere}
+.cl-q{width:100%;margin:8px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 15px var(--sans)}
+.cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:210px;overflow:auto}
+.cl-no{padding:10px 4px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 13px var(--sans);cursor:pointer;overflow-wrap:anywhere}.cl-no.on{background:var(--ink);color:var(--bg,#fff);border-color:var(--ink)}
+.cl-pick{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}.cl-pick span{display:flex;align-items:center;gap:8px;margin-left:auto}.cl-pick em{font-style:normal;min-width:62px;text-align:center}
+.k-sh{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.k-sh small{color:var(--ink-3)}.k-sh.low b{color:var(--bad)}.k-sh .linkb{text-align:left;font-weight:700}
+
 </style>
 </head>
 <body>
@@ -1218,6 +1227,20 @@ function sheetDetect(sample, kind) {
 const LOGO_D = 'M298 770C294 768 289 763 287 759C280 750 277 749 264 749C253 750 249 751 235 758C223 764 222 764 212 759C204 755 202 750 207 743C212 738 224 733 251 725C277 718 281 716 281 703C281 691 277 687 252 673C207 647 190 636 171 617C153 599 143 586 134 568C127 553 123 549 117 550C109 551 105 557 96 578C78 622 74 626 53 625C39 624 36 622 35 611C34 604 28 598 19 596C8 594 0 589 0 584C-0 582 8 575 14 570C30 560 37 545 46 505C55 460 58 449 71 427C78 414 79 412 82 401C87 376 92 373 143 365C153 364 165 362 170 360C187 354 199 353 230 351C264 348 255 355 308 294C343 254 354 234 354 214C354 202 353 200 340 190C328 180 322 161 319 118C317 85 335 69 375 69C408 69 417 74 422 94C427 114 437 128 465 152C475 162 475 162 486 165C493 167 500 169 503 170C505 170 509 170 510 170C516 171 541 166 565 159C573 157 583 149 585 144C589 137 588 130 580 118C575 111 569 98 567 88C565 83 563 75 561 72C551 51 556 33 574 19C608 -5 639 -7 656 15C665 27 668 39 671 66C672 86 673 94 677 111C679 125 681 146 681 172C681 206 679 215 666 242C639 300 639 302 639 329C639 347 639 348 642 361C649 387 647 405 636 426C628 443 626 451 625 489C623 548 629 623 638 655C640 661 644 674 646 682C658 721 658 752 648 762C640 769 619 773 582 774C546 775 544 772 549 738C552 719 552 704 549 692C540 661 540 657 540 600C540 557 539 540 536 518C531 482 530 466 528 407C526 347 528 328 535 304C554 244 553 235 528 226C515 222 498 214 493 210C491 209 485 202 479 195C453 166 448 162 431 162C418 162 413 167 414 185C414 200 413 199 440 240C457 266 457 266 473 311C488 353 487 348 486 390C486 429 485 438 481 466C477 499 474 504 460 508C452 511 448 513 442 519C435 525 432 526 419 527C403 529 394 528 382 526C364 522 345 523 340 528C337 531 337 546 340 559C344 579 345 621 343 670C340 715 340 716 372 723C409 732 421 742 405 753C394 760 388 760 376 752C368 747 364 746 352 746C339 746 335 748 329 757C317 776 309 779 298 770Z';
 const LOGO_VB = '0 0 681 775';
 const logoSVG = cls => '<svg class="lg ' + (cls || '') + '" viewBox="' + LOGO_VB + '" role="img" aria-label="Look Revived"><path fill="currentColor" fill-rule="evenodd" d="' + LOGO_D + '"/></svg>';
+
+/* ---------- hair colour shades, from the salon's colour sheet: only the numbers marked * for each range ---------- */
+const SHADE_RANGES = [
+  { id: "mj", brand: "L'Oréal", name: "Majirel", note: "with ammonia", nos: ["1", "3", "4", "5", "4.15", "4.2", "4.26", "4.35", "4.45", "4.56", "5.15", "5.32", "5.35", "5.5", "5.8", "6.8", "12.3", "900S", "9.11", "ROUGE", "MAGENTA RED"] },
+  { id: "in", brand: "L'Oréal", name: "Inoa", note: "no ammonia", nos: ["1", "3", "4", "5", "4.15", "4.2", "4.26", "4.35", "4.45", "4.56", "5.15", "5.32", "5.35", "5.5"] },
+  { id: "di", brand: "L'Oréal", name: "Diarichesse", note: "no ammonia", nos: ["1", "3", "4"] },
+  { id: "ro", brand: "Schwarzkopf", name: "Igora Royale", note: "with ammonia", nos: ["1-0", "3-0", "4-0", "5-0", "5-00", "6-0", "7-00", "3-68", "4-6", "4-99", "5-4", "5-6", "5-7", "5-99", "6-6", "6-46", "6-68", "7-55", "7-57", "7-65", "8-46", "9-1", "9-98", "0-89", "0-11", "L-44", "L-00"] },
+  { id: "ab", brand: "Schwarzkopf", name: "Absolute", note: "", nos: ["4-60", "5-60", "6-60", "7-60", "5-50", "6-50", "6-80", "7-450"] },
+  { id: "ze", brand: "Schwarzkopf", name: "Igora Zero", note: "no ammonia", nos: ["1-0", "3-0", "4-0", "5-0", "5-00", "6-0", "4-6", "4-68", "5-5", "6-6", "6-68", "6-88", "7-55"] }
+];
+const VOLUMES = ["10", "20", "30", "40", "BLOND ME 30", "BLONDOR 9 PLUS (BROWN)"];
+const shadeId = (r, no) => 'sh:' + r + ':' + no;
+const shadeName = id => { const p = String(id).split(':'), r = SHADE_RANGES.find(x => x.id === p[1]); return r ? r.name + ' ' + p.slice(2).join(':') : ''; };
+const colourText = c => !c || (!(c.lines || []).length && !c.vol) ? '' : (c.lines || []).map(l => shadeName(l.id) + (l.qty !== 1 ? ' (' + l.qty + ' tube)' : '')).concat(c.vol ? [/^\d+$/.test(c.vol) ? 'Vol ' + c.vol : c.vol] : []).join(' · ');
 
 /* =====================================================================
    PRICING · one function shared by the app (live preview) and the server
@@ -1575,7 +1598,7 @@ function stepBody() {
 /* "Last time you had…" — the customer's most recent finished visit, from their own bookings */
 function lastVisitHTML() {
   const d = C.my.filter(b => b.status === 'done').sort((a, b) => (a.date + b.start) < (b.date + a.start) ? 1 : -1)[0]; if (!d) return '';
-  return '<div class="last-visit">' + ic('check', 16) + '<div><b>Last time with us · ' + esc(longDay(d.date)) + '</b><small>' + esc(itemsText(d)) + '</small></div></div>';
+  return '<div class="last-visit">' + ic('check', 16) + '<div><b>Last time with us · ' + esc(longDay(d.date)) + '</b><small>' + esc(itemsText(d)) + (d.colour ? '<br>Colour: ' + esc(colourText(d.colour)) : '') + '</small></div></div>';
 }
 function renderBook() {
   if (!S.cfg) { $('#view').innerHTML = '<div class="shell"><div class="skeleton"></div></div>'; return; }
@@ -1923,6 +1946,7 @@ function schRow(b) {
   const done = b.status === 'done', conf = b.status === 'confirmed';
   return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + (conf && b.attended === 1 ? '<span class="chip good here">Here</span>' : '') + (conf && b.attended === 2 ? '<span class="chip bad">Didn’t come · ' + esc(b.staff ? oStaff(b.staff) : 'team') + ' marked</span>' : '') + (b.status === 'cancelled' && b.attended === 3 ? '<span class="chip bad">Auto-cancelled · ' + esc(b.staff ? oStaff(b.staff) : 'team') + ' didn’t mark</span>' : '') + '</div>' +
     '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
+    (!O.sample && (conf || done) ? colourRow(b, 'o-colour') : '') +
     '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
     (done ? '<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, thanksFor(b))) + '">' + ic('wa', 14) + ' Thank &amp; ask feedback</a><button class="btn btn-ghost btn-sm" data-act="o-card" data-arg="' + esc(b.phone) + '">★ Card</button>' : '') +
@@ -2155,6 +2179,7 @@ function modalHTML() {
   if (m.type === 'collect') { const b = O.sample ? O.sdata.map.get(m.id) : O.live.get(m.id); if (!b) return '';
     const cv = (oCfg().rewards || {}).coinValue || 1, w = O.sample ? {} : (O.wal[b.phone] || {}), bal = w.coins || 0, old = w.due || 0;
     return '<div class="modal-bg" data-act="o-close"><div class="modal" role="dialog" aria-label="Collect payment" data-stop="1"><h2>Collect ' + esc(b.name.split(' ')[0]) + '’s payment</h2><p class="muted">Record what the customer paid at the salon. No payment is taken through this app.</p>' + (b.items.some(i => i.from) ? '<div class="alert info">★ This visit includes a <b>starting-price</b> service (' + esc(b.items.filter(i => i.from).map(i => i.name).join(', ')) + '). Enter the final price you actually charged.</div>' : '') +
+      (O.sample ? '' : '<div id="m-colour">' + colourRow(b, 'o-colour') + '</div>') +
       '<div class="fld"><span>Friend discount</span><div class="chips">' + [0, 5, 10, 15, 20].map(p => '<button type="button" class="chip-b' + ((m.pct || 0) === p ? ' on' : '') + '" data-act="o-m-pct" data-arg="' + p + '">' + (p ? p + '%' : 'None') + '</button>').join('') + '</div>' + (b.bundle_disc ? '<p class="fine left">Bundle services already have their saving: no discount or coins on them.</p>' : '') + '</div>' +
       '<label class="fld"><span>Final bill (₹)</span><input id="m-amt" inputmode="numeric" value="' + b.total + '"></label>' +
       (bal > 0 ? '<label class="fld"><span>Use coins <em>(has ' + bal + ' · 1 coin = ' + inr(cv) + ' · only if they agree)</em></span><input id="m-coins" inputmode="numeric" value="0"></label>' : '<p class="fine left m-nocoin">' + ic('coin', 14) + (O.sample || (O.wal[b.phone] && O.walOk !== false) ? ' This customer has no coins to use yet.' : ' Checking this customer’s coins…') + '</p>') +
@@ -2283,6 +2308,7 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-wa-no') { const b = O.sample ? O.sdata.map.get(arg) : O.live.get(arg); if (b) window.open(waLink(b.phone, waDeclineText(b, oCfg().salon.name)), '_blank', 'noopener'); return true; }
   if (a === 'o-collect') { O.modal = { type: 'collect', id: arg, method: 'cash', touched: false }; renderOwner(); mCalc(); oWallets(true).then(() => { if (O.modal && O.modal.type === 'collect' && O.modal.id === arg && !O.modal.touched && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('.modal'))) { oRefreshModal(); mCalc(); } }); return true; }
   if (a === 'o-method') { O.modal.method = arg; $$('.modal [data-act="o-method"]').forEach(x => x.classList.toggle('on', x.getAttribute('data-arg') === arg)); return true; }
+  if (a === 'o-colour') { const b = O.live.get(arg); if (b) colourOpen(b, true); return true; }
   if (a === 'o-m-pct') { const b = O.sample ? O.sdata.map.get(O.modal.id) : O.live.get(O.modal.id), e = $('#m-amt'); if (b && e) { O.modal.pct = +arg; e.value = mDiscounted(b, +arg); $$('.modal [data-act="o-m-pct"]').forEach(x => x.classList.toggle('on', x.getAttribute('data-arg') === arg)); const n = $('#m-net'); if (n) n.innerHTML = modalNet(+e.value, +($('#m-disp') || {}).value || 0); mCalc(''); } return true; }
   if (a === 'o-m-old') { const e = $('#m-old'); if (e) e.value = arg; return true; }
   if (a === 'o-done') {
@@ -2444,7 +2470,7 @@ function cxRow(c) {
 function cxVisits(c) {
   return (c.favSvc.length ? '<p class="cx-f"><small>Loves</small> ' + esc(c.favSvc.join(' · ')) + (c.favStaff ? ' <small>· with</small> ' + esc(c.favStaff) : '') + '</p>' : '') +
     (c.noshow || c.cancelled ? '<p class="cx-f"><small>' + (c.noshow ? c.noshow + ' no-show' + (c.noshow > 1 ? 's' : '') : '') + (c.noshow && c.cancelled ? ' · ' : '') + (c.cancelled ? c.cancelled + ' cancelled' : '') + '</small></p>' : '') +
-    '<div class="cx-hist">' + c.hist.slice().reverse().slice(0, 6).map(b => '<div><span>' + relDay(b.date) + '</span><em>' + esc(itemsText(b)) + '</em>' + chip(b.status) + '<b>' + (b.status === 'done' ? inr(b.collected) : inr(b.total)) + '</b></div>').join('') + (c.hist.length > 6 ? '<small class="muted">+ ' + (c.hist.length - 6) + ' earlier</small>' : '') + '</div>';
+    '<div class="cx-hist">' + c.hist.slice().reverse().slice(0, 6).map(b => '<div><span>' + relDay(b.date) + '</span><em>' + esc(itemsText(b)) + (b.colour ? '<br>Colour: ' + esc(colourText(b.colour)) : '') + '</em>' + chip(b.status) + '<b>' + (b.status === 'done' ? inr(b.collected) : inr(b.total)) + '</b></div>').join('') + (c.hist.length > 6 ? '<small class="muted">+ ' + (c.hist.length - 6) + ' earlier</small>' : '') + '</div>';
 }
 const ledList = (list, fmt) => list.length ? '<ul class="led">' + list.map(e => '<li><div><b>' + esc(e.note || '—') + '</b><small>' + relDay(new Date(e.t + 19800000).toISOString().slice(0, 10)) + '</small></div><span class="' + (fmt(e).cls) + '">' + fmt(e).t + '</span></li>').join('') + '</ul>' : '<p class="muted pad">Nothing yet.</p>';
 const ledOf = c => O.led && O.led.phone === c.phone ? O.led : null;
@@ -2556,17 +2582,18 @@ function stockHTML() {
   return '<div class="more-body k-wrap">' + seg + (K.tab === 'bills' ? kBillsHTML() : K.tab === 'ledger' ? kLedgerHTML() : kStockHTML()) + '</div>';
 }
 function kStockHTML() {
-  const d = K.d, low = d.items.filter(i => i.min > 0 && i.stock <= i.min);
+  const d = K.d, low = d.items.filter(i => i.min > 0 && i.stock <= i.min), other = d.items.filter(i => !i.id.startsWith('sh:'));
   let h = '';
   if (low.length) {
     const by = {}; low.forEach(i => { (by[i.dist || ''] = by[i.dist || ''] || []).push(i); });
     h += '<section class="card k-low"><div class="card-h"><h2>Reorder now <em class="pill bad">' + low.length + '</em></h2></div>' + Object.keys(by).map(did => '<div class="k-lowg"><b>' + esc(did ? kDist(did).name : 'No distributor set') + '</b>' + by[did].map(i => '<div class="k-lowi"><span>' + esc(i.name) + '</span><em>' + kQty(i.stock) + ' / min ' + kQty(i.min) + ' ' + esc(i.unit) + '</em></div>').join('') + '</div>').join('') + '<button class="btn btn-ghost btn-sm" data-act="k-copy-low">Copy reorder list</button></section>';
   }
-  h += '<div class="k-bar"><h3 class="sec-h">Items <em class="pill">' + d.items.length + '</em></h3><button class="btn btn-primary btn-sm" data-act="k-item-new">' + ic('plus', 14) + ' Add item</button></div>';
+  h += '<div class="k-bar"><h3 class="sec-h">Items <em class="pill">' + other.length + '</em></h3><button class="btn btn-primary btn-sm" data-act="k-item-new">' + ic('plus', 14) + ' Add item</button></div>';
   if (K.form === 'item' || (K.form || '').startsWith('item:')) h += kItemForm();
-  const brands = {}; d.items.forEach(i => { (brands[i.brand || 'Other'] = brands[i.brand || 'Other'] || []).push(i); });
+  const brands = {}; other.forEach(i => { (brands[i.brand || 'Other'] = brands[i.brand || 'Other'] || []).push(i); });
   h += Object.keys(brands).sort().map(b => '<section class="card k-brand"><div class="card-h"><h2>' + esc(b) + '</h2></div>' + brands[b].map(i => '<div class="k-item' + (i.min > 0 && i.stock <= i.min ? ' low' : '') + '"><div class="k-in"><b>' + esc(i.name) + '</b><small>' + (i.dist ? esc(kDist(i.dist).name) : 'no distributor') + ' · min ' + kQty(i.min) + '</small></div><div class="k-step"><button class="icon-b" aria-label="One less" data-act="k-adj" data-arg="' + esc(i.id) + '|-1">−</button><span><b>' + kQty(i.stock) + '</b><small>' + esc(i.unit) + '</small></span><button class="icon-b" aria-label="One more" data-act="k-adj" data-arg="' + esc(i.id) + '|1">+</button></div><div class="k-ia"><button class="linkb" data-act="k-item-edit" data-arg="' + esc(i.id) + '">Edit</button><button class="linkb bad" data-act="k-item-del" data-arg="' + esc(i.id) + '">Delete</button></div></div>').join('') + '</section>').join('');
-  if (!d.items.length) h += '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No items yet</b><p>Tap “Add item” for each product you keep in stock. Set a minimum and you’ll get a reorder list when it runs low.</p></div>';
+  h += kShadeHTML();
+  if (!other.length) h += '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No items yet</b><p>Tap “Add item” for each product you keep in stock. Set a minimum and you’ll get a reorder list when it runs low.</p></div>';
   return h;
 }
 function kItemForm() {
@@ -2622,11 +2649,12 @@ function kDistForm() {
 async function stockAct(a, arg) {
   if (!a.startsWith('k-')) return false;
   const re = () => { renderOwner(); };
+  if (a === 'k-shade') { K.shade = arg; re(); return true; }
   if (a === 'k-tab') { K.tab = arg; K.form = ''; re(); return true; }
   if (a === 'k-month') { K.month = kShift(K.month, +arg); re(); return true; }
   if (a === 'k-cancel') { K.form = ''; K.billLines = 1; re(); return true; }
   if (a === 'k-item-new') { K.form = 'item'; re(); return true; }
-  if (a === 'k-item-edit') { K.form = 'item:' + arg; re(); return true; }
+  if (a === 'k-item-edit') { K.form = 'item:' + arg; re(); const f = $('.k-form'); if (f) f.scrollIntoView({ block: 'center' }); return true; }
   if (a === 'k-item-save') {
     const name = kv_('ki-name').trim(); if (name.length < 2) { toast('Give the item a name.', 'bad'); return true; }
     if (await stockOp({ op: 'item.save', id: arg, name, brand: kv_('ki-brand'), unit: kv_('ki-unit'), stock: kv_('ki-stock'), min: kv_('ki-min'), dist: kv_('ki-dist') }, 'Item saved')) K.form = ''; re(); return true;
@@ -2667,6 +2695,81 @@ async function stockAct(a, arg) {
   return false;
 }
 function stockChange(e) { const t = e.target; if (t && t.id === 'kb-f') { K.dist = t.value; renderOwner(); return true; } return false; }
+
+/* =====================================================================
+   COLOUR · which shades and volume were used on a visit (stylist page and owner), from the salon's colour sheet.
+   Saving takes the tubes off stock. Also the colour-tube count in Owner → More → Stock.
+   ===================================================================== */
+const COLOUR_SVC = /colou?r|highlight|streak|ombre|root ?touch/i;
+const isColourVisit = b => (b.items || []).some(i => COLOUR_SVC.test(i.name));
+const CL = { b: null, owner: false, range: 'mj', sel: new Map(), vol: '', q: '', err: '', busy: false };
+function rangeFor(b) {
+  const n = (b.items || []).map(i => i.name).find(x => COLOUR_SVC.test(x)) || '';
+  return /majirel/i.test(n) ? 'mj' : /inoa|diari/i.test(n) ? 'in' : /schwarz/i.test(n) ? (/no ammonia/i.test(n) ? 'ze' : 'ro') : 'mj';
+}
+/* the line + button shown under a booking */
+function colourRow(b, act) {
+  const t = colourText(b.colour), big = isColourVisit(b);
+  return '<div class="cl-row">' + (t ? '<span><b>Colour</b> ' + esc(t) + '</span>' : '') + '<button type="button" class="' + (big && !t ? 'btn btn-ghost btn-sm' : 'linkb') + '" data-act="' + act + '" data-arg="' + esc(b.id) + '">' + (t ? 'Change' : big ? 'Record colour used' : '+ Colour') + '</button></div>';
+}
+function colourOpen(b, owner) {
+  const c = b.colour || {};
+  Object.assign(CL, { b, owner, q: '', err: '', busy: false, vol: c.vol || '', sel: new Map((c.lines || []).map(l => [l.id, l.qty])) });
+  CL.range = c.lines && c.lines.length ? c.lines[0].id.split(':')[1] : rangeFor(b);
+  let h = $('#cl-pop'); if (!h) { h = document.createElement('div'); h.id = 'cl-pop'; document.body.appendChild(h); h.addEventListener('click', colourClick); h.addEventListener('input', e => { if (e.target.id === 'cl-q') { CL.q = e.target.value; const g = $('#cl-grid'); if (g) g.innerHTML = colourGrid(); } }); }
+  colourDraw();
+}
+function colourClose() { CL.b = null; const h = $('#cl-pop'); if (h) h.remove(); }
+function colourGrid() {
+  const r = SHADE_RANGES.find(x => x.id === CL.range) || SHADE_RANGES[0], q = CL.q.trim().toLowerCase();
+  const list = r.nos.filter(no => !q || no.toLowerCase().includes(q));
+  return list.length ? list.map(no => { const id = shadeId(r.id, no); return '<button type="button" class="cl-no' + (CL.sel.has(id) ? ' on' : '') + '" data-act="c-no" data-arg="' + esc(id) + '">' + esc(no) + '</button>'; }).join('') : '<p class="muted">No shade “' + esc(CL.q) + '” in ' + esc(r.name) + '.</p>';
+}
+function colourDraw() {
+  const h = $('#cl-pop'); if (!h || !CL.b) return;
+  const keep = $('.modal', h), y = keep ? keep.scrollTop : 0;
+  const chips = Array.from(CL.sel).map(([id, qty]) => '<div class="cl-pick"><b>' + esc(shadeName(id)) + '</b><span><button type="button" class="icon-b" aria-label="Less" data-act="c-qty" data-arg="' + esc(id) + '|-0.25">−</button><em>' + qty + ' tube</em><button type="button" class="icon-b" aria-label="More" data-act="c-qty" data-arg="' + esc(id) + '|0.25">+</button><button type="button" class="linkb bad" data-act="c-no" data-arg="' + esc(id) + '">Remove</button></span></div>').join('');
+  h.innerHTML = '<div class="modal-bg"><div class="modal cl" role="dialog" aria-label="Colour used"><h2>Colour used</h2><p class="muted">' + esc(CL.b.name) + ' · ' + esc(itemsText(CL.b)) + '</p>' +
+    '<div class="chips">' + SHADE_RANGES.map(r => '<button type="button" class="chip-b' + (CL.range === r.id ? ' on' : '') + '" data-act="c-range" data-arg="' + r.id + '">' + esc(r.name) + '</button>').join('') + '</div>' +
+    '<p class="fine left">' + esc((SHADE_RANGES.find(x => x.id === CL.range) || {}).brand) + ((SHADE_RANGES.find(x => x.id === CL.range) || {}).note ? ' · ' + esc(SHADE_RANGES.find(x => x.id === CL.range).note) : '') + '. Tap one or more numbers; you can mix ranges.</p>' +
+    '<input id="cl-q" class="cl-q" inputmode="text" autocomplete="off" placeholder="Type a number…" aria-label="Search shade number" value="' + esc(CL.q) + '"><div class="cl-grid" id="cl-grid">' + colourGrid() + '</div>' +
+    (chips ? '<h4 class="hr-sub">Picked</h4>' + chips : '') +
+    '<h4 class="hr-sub">Volume</h4><div class="chips">' + VOLUMES.map(v => '<button type="button" class="chip-b' + (CL.vol === v ? ' on' : '') + '" data-act="c-vol" data-arg="' + esc(v) + '">' + esc(v) + '</button>').join('') + '</div>' +
+    (CL.err ? '<div class="alert bad">' + esc(CL.err) + '</div>' : '') +
+    '<div class="m-act"><button type="button" class="btn btn-ghost" data-act="c-close">Cancel</button><button type="button" class="btn btn-primary" data-act="c-save">' + (CL.busy ? 'Saving…' : 'Save colour') + '</button></div></div></div>';
+  const m = $('.modal', h); if (m) m.scrollTop = y;
+}
+async function colourSave() {
+  if (CL.busy || !CL.b) return; CL.busy = true; CL.err = ''; colourDraw();
+  const body = { id: CL.b.id, vol: CL.vol, lines: Array.from(CL.sel).map(([id, qty]) => ({ id, qty })) }, id = CL.b.id, owner = CL.owner;
+  try {
+    const d = await api(owner ? '/api/owner/colour' : '/api/me/colour', owner ? { pin: O.pin, body } : { st: T.me, body });
+    const map = owner ? O.live : T.live, b = map.get(id); if (b) map.set(id, Object.assign({}, b, { colour: d.colour }));
+    colourClose(); toast('Colour saved', 'good');
+    if (owner) { K.d = null; if (O.modal && O.modal.type === 'collect') { const e = $('#m-colour'); if (e && b) e.innerHTML = colourRow(O.live.get(id), 'o-colour'); } else renderOwner(); } else renderTeam();
+  } catch (e) { CL.busy = false; CL.err = e.message; colourDraw(); }
+}
+function colourClick(e) {
+  e.stopPropagation();
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const a = el.getAttribute('data-act'), arg = el.getAttribute('data-arg') || '';
+  if (a === 'c-close') { colourClose(); return; }
+  if (a === 'c-save') { colourSave(); return; }
+  if (a === 'c-range') { CL.range = arg; CL.q = ''; }
+  if (a === 'c-vol') CL.vol = CL.vol === arg ? '' : arg;
+  if (a === 'c-no') { if (CL.sel.has(arg)) CL.sel.delete(arg); else CL.sel.set(arg, 1); }
+  if (a === 'c-qty') { const p = arg.split('|'); CL.sel.set(p[0], Math.max(0.25, Math.min(10, (CL.sel.get(p[0]) || 1) + +p[1]))); }
+  colourDraw();
+}
+
+/* Stock tab: tube count per shade */
+function kShadeHTML() {
+  const d = K.d, by = {}; d.items.forEach(i => { if (i.id.startsWith('sh:')) by[i.id] = i; });
+  const r = SHADE_RANGES.find(x => x.id === (K.shade || 'mj')) || SHADE_RANGES[0];
+  return '<section class="card k-shades"><div class="card-h"><h2>Colour tubes</h2><small>count · used this month</small></div><div class="chips">' + SHADE_RANGES.map(x => '<button type="button" class="chip-b' + (r.id === x.id ? ' on' : '') + '" data-act="k-shade" data-arg="' + x.id + '">' + esc(x.name) + '</button>').join('') + '</div>' +
+    '<p class="fine left">Tap − / + to set how many tubes you have. Tap a number to set an exact count or a minimum for the reorder list. Using a shade on a visit takes it off here.</p>' +
+    r.nos.map(no => { const id = shadeId(r.id, no), i = by[id]; if (!i) return ''; const u = (d.used || {})[id] || 0; return '<div class="k-sh' + (i.min > 0 && i.stock <= i.min ? ' low' : '') + '"><button class="linkb" data-act="k-item-edit" data-arg="' + esc(id) + '">' + esc(no) + '</button><small>' + (u ? 'used ' + kQty(u) : '') + '</small><div class="k-step"><button class="icon-b" aria-label="One less" data-act="k-adj" data-arg="' + esc(id) + '|-1">−</button><span><b>' + kQty(i.stock) + '</b></span><button class="icon-b" aria-label="One more" data-act="k-adj" data-arg="' + esc(id) + '|1">+</button></div></div>'; }).join('') + '</section>';
+}
 
 /* =====================================================================
    PEOPLE · public reviews (customer tab + pop-up after payment, owner add/delete),
@@ -2837,13 +2940,13 @@ function tRow(b, nextId, ro) {
     else acts = chip(b.status);
   }
   return '<article class="t-bk ' + b.status + (here ? ' here' : '') + (nope ? ' nope' : '') + (b.id === nextId ? ' next' : '') + '"><div class="t-bk-t">' + fmtTime(b.start).replace(' ', '<small> ') + '</small></div><div class="t-bk-m"><b>' + esc(b.name) + '</b><span>' + (b.id === nextId ? '<em class="t-next">Next up</em> ' : '') + esc(itemsText(b)) + '</span></div>' +
-    (acts ? '<div class="t-bk-a">' + acts + '</div>' : '') + (T.me && !ro && conf ? '<div class="t-ext"><small>' + fmtTime(b.start) + ' – ' + fmtTime(b.start + (b.dur || 30)) + '</small><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|-1" aria-label="Release 30 minutes">− 30 min</button><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|1">+ 30 min</button></div>' : '') + (T.me && !ro ? tHistHTML(b) : '') + '</article>';
+    (acts ? '<div class="t-bk-a">' + acts + '</div>' : '') + (T.me && !ro && conf ? '<div class="t-ext"><small>' + fmtTime(b.start) + ' – ' + fmtTime(b.start + (b.dur || 30)) + '</small><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|-1" aria-label="Release 30 minutes">− 30 min</button><button class="btn btn-ghost btn-sm" data-act="t-ext" data-arg="' + id + '|1">+ 30 min</button></div>' : '') + (T.me && !ro && (conf || b.status === 'done') && b.date <= nowIST().date && b.date >= addDays(nowIST().date, -7) ? colourRow(b, 't-colour') : (b.colour ? '<div class="cl-row"><span><b>Colour</b> ' + esc(colourText(b.colour)) + '</span></div>' : '')) + (T.me && !ro ? tHistHTML(b) : '') + '</article>';
 }
 function tHistHTML(b) {
   const h = T.hist[b.id];
   if (!h) return '<div class="t-hist"><button class="linkb" data-act="t-hist" data-arg="' + esc(b.id) + '">Past visits</button></div>';
   if (h === 'load') return '<div class="t-hist"><small>Loading…</small></div>';
-  return '<div class="t-hist"><b>Past visits</b>' + (h.length ? h.map(v => '<div class="t-hv"><span>' + esc(longDay(v.date)) + '</span><em>' + esc(v.items.join(' + ') || '—') + (v.stylist ? ' · ' + esc(v.stylist) : '') + '</em></div>').join('') : '<small>First visit with us.</small>') + '<button class="linkb" data-act="t-hist-x" data-arg="' + esc(b.id) + '">Hide</button></div>';
+  return '<div class="t-hist"><b>Past visits</b>' + (h.length ? h.map(v => '<div class="t-hv"><span>' + esc(longDay(v.date)) + '</span><em>' + esc(v.items.join(' + ') || '—') + (v.stylist ? ' · ' + esc(v.stylist) : '') + (v.colour ? '<br>Colour: ' + esc(v.colour) : '') + '</em></div>').join('') : '<small>First visit with us.</small>') + '<button class="linkb" data-act="t-hist-x" data-arg="' + esc(b.id) + '">Hide</button></div>';
 }
 const tIsoMonth = () => nowIST().date.slice(0, 7);
 function tMoneyHTML() {
@@ -2956,6 +3059,7 @@ async function teamClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.getAttribute('data-act'), arg = el.getAttribute('data-arg') || '';
   if (T.me && await tHrClick(a, arg)) return;
+  if (a === 't-colour') { const b = T.live.get(arg); if (b) colourOpen(b, false); return; }
   if (a === 't-login') { const v = ($('#tpin') || {}).value || ''; if (v.length !== 4) { T.err = 'Enter the 4-digit PIN.'; tLogin(); return; } await tSignIn(v); return; }
   if (a === 't-logout') { T.authed = false; T.pin = ''; lsDel('lr.tpin'); T.live = new Map(); T.since = 0; clearInterval(tPollT); renderTeam(); return; }
   if (a === 't-sel') { T.sel = arg; T.date = null; renderTeam(); window.scrollTo(0, 0); return; }
