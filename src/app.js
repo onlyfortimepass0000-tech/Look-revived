@@ -21,7 +21,7 @@ function renderHeader() {
   if (tm) { $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><span class="brand"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></span><span class="role">Team</span><div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button></div></div></header>'; return; }
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></a>' +
-    (own ? '<span class="role">' + 'Owner' + '</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a></nav>') +
+    (own ? '<span class="role">' + 'Owner' + '</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a><a class="' + (UI.view === 'reviews' ? 'on' : '') + '" href="#/reviews">Reviews</a></nav>') +
     '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
     (own ? '<a class="btn btn-ghost btn-xs sw-link" href="#/book">Customer</a>' : '') + '</div></div></header>';
 }
@@ -37,7 +37,7 @@ function route() {
   document.body.classList.remove('lock');
   if (h.startsWith('#/team')) UI.view = 'team';
   else if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
-  else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : 'book';
+  else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : h.startsWith('#/reviews') ? 'reviews' : 'book';
   const tv = UI.view === 'team'; document.body.classList.toggle('m-owner', isOwn() || tv); document.body.classList.toggle('m-team', tv); document.body.classList.toggle('m-cust', !isOwn() && !tv);
   renderHeader();
   if (tv) { document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + ' · Team'; tEnter(); return; }
@@ -49,6 +49,7 @@ function renderView() {
     if (!O.authed && !O.sample && S.pin && !O.checking) { O.checking = true; autoLogin(); }
     renderOwner(); oUpdatePending();
   } else if (UI.view === 'wallet') { document.title = 'Wallet · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderWallet(); if (validPhone(C.phone)) loadWallet(C.phone).then(() => { if (UI.view === 'wallet') { renderWallet(); renderHeader(); } }); }
+  else if (UI.view === 'reviews') { document.title = 'Reviews · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderReviews(); reviewsLoad(); }
   else if (UI.view === 'my') { document.title = 'My bookings · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); C.my.length ? renderMy() : (S.mine.length ? ($('#view').innerHTML = '<div class="shell c-shell"><div class="skeleton"></div></div>') : renderMy()); cLoadMy(); }
   else { document.title = 'Book · ' + (S.cfg ? S.cfg.salon.name : 'Look Revived'); renderBook(); if (!C.my.length && S.mine.length) cLoadMy(true).then(() => { if (UI.view === 'book' && C.step === 1 && C.my.length && !document.activeElement.matches('input')) renderBook(); }); cLoadBusy(false).then(() => { if (UI.view === 'book' && !document.activeElement.matches('input')) renderBook(); }); }
 }

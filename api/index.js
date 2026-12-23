@@ -3,7 +3,7 @@
    No payment code: the salon collects payment in person; the app only records it.
    ===================================================================== */
 import { getDb } from './_db.js';
-import { DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList, SHEET_FIELDS, sheetAutoMap, sheetDetect, ledgerSvc, LOGO_D } from './_shared.js';
+import { DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList, SHEET_FIELDS, sheetAutoMap, sheetDetect, ledgerSvc, LOGO_D, bundlePart } from './_shared.js';
 
 const IST_MIN = 330;                       // salon runs on Indian Standard Time
 const OPEN_STATES = ['new', 'confirmed'];
@@ -19,17 +19,17 @@ const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').r
 const newId = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); return 'LR-' + Array.from(a, x => ALPHABET[x % ALPHABET.length]).join(''); };
 const num = v => Number(v) || 0;
 
-const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,attended,created,updated';
+const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,disc_pct AS pct,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,attended,created,updated';
 const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inrS = n => '₹' + Number(n || 0).toLocaleString('en-IN');
-const rowOut = r => r && ({ id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
+const rowOut = r => r && ({ pct: num(r.pct), id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
   subtotal: num(r.subtotal), bundle_disc: num(r.bundle_disc), pass_disc: num(r.pass_disc), coins_used: num(r.coins_used), pass_buy: num(r.pass_buy), total: num(r.total),
   status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), disp: num(r.disp), paid: r.paid == null ? null : num(r.paid), coinpay: num(r.coinpay), due: num(r.due), attended: num(r.attended), created: num(r.created), updated: num(r.updated) });
 function parse(v, d) { if (v && typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return d; } }
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '11';
+const SCHEMA_V = '12';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -73,6 +73,11 @@ function ensure(db) {
       ['CREATE TABLE IF NOT EXISTS inv_items (id TEXT PRIMARY KEY, name TEXT, brand TEXT, unit TEXT, stock DOUBLE PRECISION DEFAULT 0, min DOUBLE PRECISION DEFAULT 0, dist TEXT, created BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS inv_bills (id TEXT PRIMARY KEY, dist TEXT, inv_no TEXT, day TEXT, amount INT DEFAULT 0, lines TEXT, note TEXT, created BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS inv_pay (id TEXT PRIMARY KEY, dist TEXT, day TEXT, amount INT DEFAULT 0, bill_id TEXT, note TEXT, created BIGINT)'],
+      ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS disc_pct INT DEFAULT 0'],
+      ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS walkin INT DEFAULT 0'],
+      ['CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, name TEXT, stars INT, body TEXT, src TEXT, booking_id TEXT, created BIGINT)'],
+      ['CREATE TABLE IF NOT EXISTS leaves (id TEXT PRIMARY KEY, staff TEXT, from_day TEXT, to_day TEXT, reason TEXT, status TEXT, created BIGINT)'],
+      ['CREATE TABLE IF NOT EXISTS attend (staff TEXT, day TEXT, state TEXT, PRIMARY KEY (staff, day))'],
       ["INSERT INTO kv (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_V]]
     ]);
     await seedMenu(db);
@@ -106,7 +111,7 @@ async function loadConfig(db) {
   return cfg;
 }
 const publicConfig = cfg => ({
-  salon: { name: cfg.salon.name, open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step, theme: cfg.salon.theme || 'auto' },
+  salon: { name: cfg.salon.name, open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step, theme: cfg.salon.theme || 'auto', closedDays: cfg.salon.closedDays || [1] },
   staff: cfg.staff.map(s => ({ id: s.id, name: s.name })), services: cfg.services.filter(s => s.on).map(s => { const o = Object.assign({}, s); delete o.disp; return o; }),
   cats: cfg.cats, rewards: cfg.rewards, pass: cfg.pass, bundles: cfg.bundles.filter(b => b.on), v: cfg.v
 });
@@ -181,6 +186,7 @@ async function createBooking(db, cfg, body, byOwner) {
   if (start < open || start + q.mins > close || start % step) return fail('That time is outside salon hours.');
   if (!byOwner && date === now.date && start < now.min + 15) return fail('That time has just passed — please pick a later slot.');
   const pref = cfg.staff.some(s => s.id === body.staff) ? body.staff : null;
+  if (!byOwner && closedOn(cfg, date)) return fail('We are closed on that day. Please pick the next day.');
   if (!byOwner) {
     const n = await db.q("SELECT COUNT(*) AS n FROM bookings WHERE phone = $1 AND status IN ('new','confirmed') AND day >= $2", [phone, now.date]);
     if (num(n[0] && n[0].n) >= 5) return fail('You already have several upcoming bookings. Please cancel one first.');
@@ -210,6 +216,7 @@ async function createBooking(db, cfg, body, byOwner) {
       if (pref && over.length < cfg.staff.length) return fail('slot_full', 409, { message: 'That stylist is busy then. Try "Any stylist" or another time.' });
       return fail('slot_full', 409, { message: 'Sorry, that slot was just taken. Please pick another time.' });
     }
+    if (byOwner) await db.q('UPDATE bookings SET walkin = 1 WHERE id = $1', [id]);
     const row = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [id]);
     await sheetPush(db, cfg, [rowOut(row[0])]);
     return json({ ok: true, booking: rowOut(row[0]), wallet: wstatus });
@@ -234,6 +241,7 @@ async function setStatus(db, cfg, body) {
   }
   if (status === 'confirmed') {
     if (!staff) staff = row.pref || null;
+    if (staff && (row.status !== 'confirmed' || body.staff !== undefined) && (await db.q("SELECT 1 AS x FROM blocks WHERE id LIKE 'lv:%' AND staff = $1 AND day = $2", [staff, row.date])).length) return fail('That stylist is on holiday that day.', 409);
     const over = await overlapping(db, row.date, num(row.start), num(row.dur), row.id);
     if ((row.status !== 'confirmed' || body.staff !== undefined) && staff && over.some(o => (o.staff || o.pref) === staff)) return fail('That stylist already has a booking at this time.', 409);
   }
@@ -243,14 +251,16 @@ async function setStatus(db, cfg, body) {
     disp = body.disp !== undefined && body.disp !== '' && Number.isFinite(+body.disp) ? Math.round(+body.disp) : bookingDisp(cfg, parse(row.items, []));
     disp = Math.min(collected, Math.max(0, disp));
     method = ['cash', 'upi', 'card'].includes(body.method) ? body.method : (row.method || 'cash');
-    earned = Math.floor(Math.max(0, collected - (num(row.pass_buy) ? cfg.pass.price : 0)) / 100) * num(cfg.rewards.earnPer100);
+    let bp = bundlePart(cfg, parse(row.items, []), num(row.bundle_disc)); if (num(row.pass_disc)) bp = Math.round(bp * (100 - num(cfg.pass.pct)) / 100); bp = Math.min(bp, collected);   // bundles already carry their own saving: no coins earned or spent on them
+    earned = Math.floor(Math.max(0, collected - bp - (num(row.pass_buy) ? cfg.pass.price : 0)) / 100) * num(cfg.rewards.earnPer100);
+    await db.q('UPDATE bookings SET disc_pct = $2 WHERE id = $1', [row.id, [5, 10, 15, 20].includes(Number(body.pct)) ? Number(body.pct) : 0]);
     /* coins the customer agreed to spend at the counter, cash actually received, and what is left to pay next visit */
     const cv = Math.max(1, num(cfg.rewards.coinValue) || 1);
     let cpay = body.coins !== undefined && body.coins !== '' ? Math.max(0, Math.round(+body.coins) || 0) : 0;
     if (cpay) {
       const prev = (await db.q('SELECT delta FROM coin_adj WHERE id = $1', ['c:' + row.id]))[0], w = await wallet(db, row.phone, now.date), avail = w.coins - (prev ? num(prev.delta) : 0);
       if (cpay > avail) return fail('Not enough coins — this customer has ' + Math.max(0, avail) + '.');
-      cpay = Math.min(cpay, Math.floor(collected / cv));
+      if (cpay > Math.floor((collected - bp) / cv)) return fail('Coins cannot be used on a bundle. At most ' + Math.max(0, Math.floor((collected - bp) / cv)) + ' here.');
     }
     coinpay = cpay;
     const given = body.paid !== undefined && body.paid !== '' && Number.isFinite(+body.paid) ? Math.max(0, Math.round(+body.paid)) : null;
@@ -344,6 +354,10 @@ async function saveConfig(db, cfg, body) {
     if (s.name !== undefined) next.salon.name = cleanText(s.name, 40) || cfg.salon.name;
     const open = Math.round(+s.open), close = Math.round(+s.close);
     if (Number.isFinite(open) && Number.isFinite(close) && open >= 0 && close <= 1440 && close - open >= 120) { next.salon.open = open; next.salon.close = close; }
+    if (s.leaveFree !== undefined) next.salon.leaveFree = Math.max(0, Math.min(60, Math.round(+s.leaveFree) || 0));
+    if (s.leavePer !== undefined) next.salon.leavePer = s.leavePer === 'year' ? 'year' : 'month';
+    if (s.weekendDays !== undefined) next.salon.weekendDays = Math.max(1, Math.min(3, Math.round(+s.weekendDays) || 1));
+    if (Array.isArray(s.festivals)) next.salon.festivals = s.festivals.filter(f => f && validDate(String(f.date || ''))).slice(0, 80).map(f => ({ date: String(f.date), days: Math.max(1, Math.min(3, Math.round(+f.days) || 2)), name: cleanText(f.name, 30) }));
     if (s.theme !== undefined) next.salon.theme = ['auto', 'on', 'off'].includes(s.theme) ? s.theme : 'auto';
     if (s.target !== undefined) next.salon.target = Math.max(0, Math.round(+s.target) || 0);
     if (s.disp !== undefined) next.salon.disp = Math.min(5000, Math.max(0, Math.round(+s.disp) || 0));
@@ -352,7 +366,7 @@ async function saveConfig(db, cfg, body) {
     if (s.teamPin !== undefined) { const tp = String(s.teamPin || '').trim(); if (tp && !/^\d{4}$/.test(tp)) return fail('Team PIN must be 4 digits.'); next.salon.teamPin = tp || '1234'; }
   }
   if (Array.isArray(body.staff)) {
-    next.staff = uniq(body.staff.slice(0, 20), (s, i) => ({ id: cleanText(s.id, 20) || ('s' + Date.now().toString(36) + i), name: cleanText(s.name, 24) || 'Stylist', target: Math.max(0, Math.round(+s.target) || 0), commission: Math.max(0, Math.min(100, Math.round(+s.commission) || 0)) }));
+    next.staff = uniq(body.staff.slice(0, 20), (s, i) => ({ id: cleanText(s.id, 20) || ('s' + Date.now().toString(36) + i), name: cleanText(s.name, 24) || 'Stylist', target: Math.max(0, Math.round(+s.target) || 0), commission: Math.max(0, Math.min(100, Math.round(+s.commission) || 0)), salary: Math.max(0, Math.min(10000000, Math.round(+s.salary) || 0)), cut: Math.max(0, Math.min(1000000, Math.round(+s.cut) || 0)) }));
     if (!next.staff.length) return fail('Keep at least one stylist.');
   }
   if (Array.isArray(body.cats)) {
@@ -553,9 +567,8 @@ async function stylistOf(db, cfg, request, now) {
 }
 
 
-/* Stylists may mark a visit only from 1 hour before its start (until the auto-cancel 30 min after). Returns minutes until the window opens, or 0 when open. */
-const ATTEND_LEAD = 60;
-const attendWait = (b, now) => Math.max(0, ((Date.parse(b.day + 'T00:00:00Z') - Date.parse(now.date + 'T00:00:00Z')) / 60000 + b.start_min - now.min) - ATTEND_LEAD);
+/* Stylists may mark a visit any time 10:30 AM – 9 PM on its own day (auto-cancel 30 min after the time still applies). Returns 0 when open. */
+const attendWait = (b, now) => (b.day === now.date && now.min >= WIN_OPEN && now.min <= WIN_CLOSE) ? 0 : 1;
 
 
 /* The salon's distributors (brand -> who supplies it). Seeded once; the owner can edit them. */
@@ -607,6 +620,62 @@ async function invOp(db, body) {
   } else if (op === 'pay.del') await db.q("DELETE FROM inv_pay WHERE id = $1 AND COALESCE(bill_id, '') = ''", [String(body.id || '')]);
   else return fail('Unknown action.');
   return json(await invState(db));
+}
+
+
+/* ---------- holidays, leave and attendance ---------- */
+const WIN_OPEN = 630, WIN_CLOSE = 1260;   // stylists mark visits and presence 10:30 AM – 9 PM on the day
+const dowOf = d => new Date(d + 'T00:00:00Z').getUTCDay();
+const closedOn = (cfg, d) => (cfg.salon.closedDays || [1]).includes(dowOf(d));
+const daySpan = (a, b) => { const out = []; for (let d = a; d <= b && out.length < 370; d = addDays(d, 1)) out.push(d); return out; };
+const dayWeight = (cfg, d) => { const f = (cfg.salon.festivals || []).find(x => x.date === d); if (f) return f.days; const w = dowOf(d); return (w === 0 || w === 6) ? (cfg.salon.weekendDays || 1) : 1; };
+const leaveOut = r => ({ id: r.id, staff: r.staff, from: r.from_day, to: r.to_day, reason: r.reason || '', status: r.status });
+async function leavesOf(db, staff) { return (await db.q('SELECT * FROM leaves WHERE staff = $1 ORDER BY from_day DESC LIMIT 200', [staff])).map(leaveOut); }
+const onLeave = (list, d) => list.some(l => l.status === 'approved' && l.from <= d && l.to >= d);
+async function attStart(db, now) { const r = await db.q("SELECT v FROM kv WHERE k = 'att_start'"); if (r[0]) return String(r[0].v); await db.q("INSERT INTO kv (k, v) VALUES ('att_start', $1) ON CONFLICT (k) DO NOTHING", [now.date]); return now.date; }
+/* One stylist's month. Approved leave uses the free quota first; leave beyond it, and any working day not marked present, is cut. Festival (and optionally weekend) days count more. */
+async function attSummary(db, cfg, st, month, now) {
+  const start = await attStart(db, now), leaves = (await leavesOf(db, st.id)).filter(l => l.status === 'approved');
+  const marks = {}; (await db.q('SELECT day, state FROM attend WHERE staff = $1 AND day >= $2 AND day <= $3', [st.id, month + '-01', month + '-31'])).forEach(r => { marks[r.day] = r.state; });
+  const per = cfg.salon.leavePer === 'year' ? 'year' : 'month', free = cfg.salon.leaveFree != null ? cfg.salon.leaveFree : 2;
+  const leaveDays = new Set(); leaves.forEach(l => daySpan(l.from, l.to).forEach(d => { if (!closedOn(cfg, d) && marks[d] !== 'present') leaveDays.add(d); }));
+  let used = 0; const extra = {};
+  Array.from(leaveDays).filter(d => per === 'year' ? d.slice(0, 4) === month.slice(0, 4) && d.slice(0, 7) <= month : d.slice(0, 7) === month).sort().forEach(d => { const w = dayWeight(cfg, d), ok = Math.max(0, Math.min(w, free - used)); used += ok; extra[d] = w - ok; });
+  const days = []; let present = 0, absent = 0, leave = 0, cutDays = 0;
+  daySpan(month + '-01', addDays(month + '-01', 31)).filter(d => d.slice(0, 7) === month).forEach(d => {
+    let state = '', cut = 0;
+    if (closedOn(cfg, d)) state = 'closed';
+    else if (marks[d] === 'present') { state = 'present'; present++; }
+    else if (leaveDays.has(d)) { state = 'leave'; leave++; cut = extra[d] || 0; }
+    else if (marks[d] === 'absent' || (d < now.date && d >= start)) { state = 'absent'; absent++; cut = dayWeight(cfg, d); }
+    cutDays += cut; days.push({ date: d, state, cut, weight: dayWeight(cfg, d) });
+  });
+  return { month, present, absent, leave, cutDays, cutAmt: cutDays * (st.cut || 0), salary: st.salary || 0, perDay: st.cut || 0, freeUsed: used, free, per, days };
+}
+/* An approved leave blocks that stylist's whole day(s), so customers cannot book them. */
+async function leaveBlocks(db, cfg, l, on) {
+  await db.q("DELETE FROM blocks WHERE id LIKE $1", ['lv:' + l.id + ':%']);
+  if (!on) return;
+  const { open, close } = cfg.salon, stmts = [];
+  daySpan(l.from, l.to).forEach(d => { stmts.push(['DELETE FROM blocks WHERE staff = $1 AND day = $2', [l.staff, d]]); stmts.push(['INSERT INTO blocks (id, staff, day, start_min, end_min, created) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING', ['lv:' + l.id + ':' + d, l.staff, d, open, close, Date.now()]]); });
+  await tx(db, stmts);
+}
+function newLeave(body, staff, now, status) {
+  const from = String(body.from || ''), to = String(body.to || body.from || '');
+  if (!validDate(from) || !validDate(to) || to < from) return { err: 'Pick the first and last day of the leave.' };
+  if (from < addDays(now.date, status === 'approved' ? -60 : 0) || to > addDays(now.date, 366) || daySpan(from, to).length > 120) return { err: 'That date range is not allowed.' };
+  return { l: { id: newId(), staff, from, to, reason: cleanText(body.reason, 120), status } };
+}
+const saveLeave = (db, l) => db.q('INSERT INTO leaves (id, staff, from_day, to_day, reason, status, created) VALUES ($1,$2,$3,$4,$5,$6,$7)', [l.id, l.staff, l.from, l.to, l.reason, l.status, Date.now()]);
+const clashCount = async (db, l) => num((await db.q("SELECT COUNT(*) AS n FROM bookings WHERE COALESCE(staff, pref) = $1 AND status IN ('new','confirmed') AND day >= $2 AND day <= $3", [l.staff, l.from, l.to]))[0].n);
+/* ---------- reviews: open to anyone, the owner can add or delete ---------- */
+const reviewRows = async (db, n) => (await db.q('SELECT id, name, stars, body, src, created FROM reviews ORDER BY created DESC LIMIT ' + n)).map(r => ({ id: r.id, name: r.name, stars: num(r.stars), text: r.body || '', salon: r.src === 'owner', created: num(r.created) }));
+async function addReview(db, body, src) {
+  const name = cleanText(body.name, 30), text = cleanText(body.text, 400), stars = Math.round(+body.stars);
+  if (name.length < 2) return 'Please enter your name.';
+  if (!(stars >= 1 && stars <= 5)) return 'Tap a star rating.';
+  await db.q('INSERT INTO reviews (id, name, stars, body, src, booking_id, created) VALUES ($1,$2,$3,$4,$5,$6,$7)', [newId(), name, stars, text, src, cleanText(body.booking, 12), Date.now()]);
+  return '';
 }
 
 /* A confirmed booking that the team has not marked (attended / not attended) 30 minutes after its start time is cancelled automatically (attended = 3 tells the owner why). */
@@ -670,6 +739,15 @@ async function handle(request) {
     return json({ days, now }, 200, 'public, s-maxage=3, stale-while-revalidate=6');
   }
   if (path === '/api/book' && method === 'POST') return createBooking(db, cfg, body, false);
+  if (path === '/api/reviews') return json({ reviews: await reviewRows(db, 100) });
+  if (path === '/api/review' && method === 'POST') {
+    const ip = String(request.headers.get('x-real-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'x').trim().slice(0, 45), k = 'rv:' + ip;
+    const r = (await db.q('SELECT v FROM kv WHERE k = $1', [k]))[0], rec = r ? parse(r.v, null) : null, live = rec && now.ms - rec.t < 3600000 ? rec : null;
+    if (live && live.n >= 5) return fail('Too many reviews from this connection. Please try later.', 429);
+    const err = await addReview(db, body, 'customer'); if (err) return fail(err);
+    await db.q('INSERT INTO kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v', [k, JSON.stringify({ n: (live ? live.n : 0) + 1, t: live ? live.t : now.ms })]);
+    return json({ ok: true });
+  }
   if (path === '/api/my') {
     const ids = (q('ids') || '').split(',').map(s => s.trim()).filter(s => /^LR-[A-Z0-9]{6}$/.test(s)).slice(0, 30);
     if (!ids.length) return json({ bookings: [], now });
@@ -690,6 +768,21 @@ async function handle(request) {
     /* A stylist's own private page: only that stylist's bookings (today and future), names/services/times only. */
     const g = await stylistOf(db, cfg, request, now); if (g.err) return g.err;
     const me = g.st; await autoCancelStale(db, now);
+    const myLeaves = await leavesOf(db, me.id), away = onLeave(myLeaves, now.date);
+    if (method === 'POST' && ['/api/me/attend', '/api/me/walkin', '/api/me/block', '/api/me/extend', '/api/me/present'].includes(path) && (away || onLeave(myLeaves, String(body.date || '')))) return fail('You are on holiday that day.', 409);
+    if (path === '/api/me/walkin' && closedOn(cfg, String(body.date || ''))) return fail('The salon is closed that day. Only the owner can book it.', 409);
+    if (path === '/api/me/present' && method === 'POST') {
+      if (closedOn(cfg, now.date)) return fail('The salon is closed today.', 409);
+      if (now.min < WIN_OPEN || now.min > WIN_CLOSE) return fail('Attendance is open 10:30 AM – 9 PM.', 409);
+      await db.q("INSERT INTO attend (staff, day, state) VALUES ($1,$2,'present') ON CONFLICT (staff, day) DO UPDATE SET state = 'present'", [me.id, now.date]);
+      return json({ ok: true });
+    }
+    if (path === '/api/me/leave' && method === 'POST') {
+      const n = newLeave(body, me.id, now, 'pending'); if (n.err) return fail(n.err);
+      if (myLeaves.filter(l => l.status === 'pending').length >= 10) return fail('You already have requests waiting for the owner.', 409);
+      await saveLeave(db, n.l); return json({ ok: true });
+    }
+    if (path === '/api/me/leave-cancel' && method === 'POST') { await db.q("DELETE FROM leaves WHERE id = $1 AND staff = $2 AND status = 'pending'", [String(body.id || ''), me.id]); return json({ ok: true }); }
     const slim = b => ({ id: b.id, name: b.name, items: (b.items || []).map(i => ({ name: i.name })), staff: b.staff, date: b.date, start: b.start, dur: b.dur, status: b.status, attended: num(b.attended), updated: b.updated });
     if (path === '/api/me/state') {
       const since = Math.max(0, Number(q('since')) || 0);
@@ -698,7 +791,7 @@ async function handle(request) {
       const mo = now.date.slice(0, 7), dn = await db.q("SELECT day, collected, disp FROM bookings WHERE staff = $1 AND status = 'done' AND day >= $2 AND day <= $3", [me.id, mo + '-01', mo + '-31']);
       const sum = l => ({ rev: l.reduce((a, r) => a + num(r.collected), 0), net: l.reduce((a, r) => a + Math.max(0, num(r.collected) - num(r.disp)), 0), n: l.length }), mm = sum(dn), td = sum(dn.filter(r => r.day === now.date));
       const money = { month: mm, today: td, target: num(me.target), pct: num(me.commission), share: Math.round(mm.net * num(me.commission) / 100) };
-      return json({ bookings: rows.map(rowOut).filter(b => b.staff === me.id).map(slim), staff: [{ id: me.id, name: me.name }], salon: cfg.salon.name, now, blocks, money, hours: { open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step } });
+      return json({ bookings: rows.map(rowOut).filter(b => b.staff === me.id).map(slim), staff: [{ id: me.id, name: me.name }], salon: cfg.salon.name, now, blocks, money, away, closed: closedOn(cfg, now.date), leaves: myLeaves.slice(0, 20), att: await attSummary(db, cfg, me, now.date.slice(0, 7), now), hours: { open: cfg.salon.open, close: cfg.salon.close, step: cfg.salon.step } });
     }
     if (path === '/api/me/extend' && method === 'POST') {
       /* Session running long (or finished early): lengthen / shorten this visit by 30 min. The customer calendar follows at once. */
@@ -748,7 +841,7 @@ async function handle(request) {
     if (path === '/api/me/attend' && method === 'POST') {
       const r = (await db.q('SELECT status, staff, day, start_min, attended FROM bookings WHERE id = $1', [String(body.id || '')]))[0];
       if (!r || r.staff !== me.id) return fail('Booking not found.', 404);
-      const w = attendWait(r, now); if (w > 0 && !num(r.attended)) return fail('Marking opens 1 hour before the appointment.', 409);
+      const w = attendWait(r, now); if (w > 0 && !num(r.attended)) return fail('Marking is open 10:30 AM – 9 PM on the day of the appointment.', 409);
       if (r.status !== 'confirmed') return fail('This visit is already finished — the owner handles that.', 409);
       const res = await setStatus(db, cfg, { id: String(body.id), status: 'confirmed', attended: [1, 2].includes(Number(body.attended)) ? Number(body.attended) : 0 });
       if (res.status !== 200) return res;
@@ -790,13 +883,43 @@ async function handle(request) {
       const res = await sheetPush(db, cfg, [rowOut(r)], { wasDone: !!body.wasDone }); return json({ ok: !res.err, error: res.err || null });
     }
     if (path === '/api/owner/inv') return method === 'POST' ? invOp(db, body) : json(await invState(db));
+    if (path === '/api/owner/reviews') {
+      if (method === 'POST') { if (body.op === 'del') await db.q('DELETE FROM reviews WHERE id = $1', [String(body.id || '')]); else { const err = await addReview(db, body, 'owner'); if (err) return fail(err); } }
+      return json({ reviews: await reviewRows(db, 300) });
+    }
+    if (path === '/api/owner/team-hr') {
+      if (method === 'POST') {
+        const op = String(body.op || '');
+        if (op === 'mark') {
+          if (!cfg.staff.some(x => x.id === body.staff) || !validDate(String(body.day || ''))) return fail('Bad request.');
+          if (body.state === 'present' || body.state === 'absent') await db.q('INSERT INTO attend (staff, day, state) VALUES ($1,$2,$3) ON CONFLICT (staff, day) DO UPDATE SET state = EXCLUDED.state', [body.staff, body.day, body.state]);
+          else await db.q('DELETE FROM attend WHERE staff = $1 AND day = $2', [body.staff, body.day]);
+        } else if (op === 'add') {
+          if (!cfg.staff.some(x => x.id === body.staff)) return fail('Choose a stylist.');
+          const n = newLeave(body, body.staff, now, 'approved'); if (n.err) return fail(n.err); await saveLeave(db, n.l); await leaveBlocks(db, cfg, n.l, true);
+        } else {
+          const r = (await db.q('SELECT * FROM leaves WHERE id = $1', [String(body.id || '')]))[0]; if (!r) return fail('Request not found.', 404); const l = leaveOut(r);
+          if (op === 'approve') { await db.q("UPDATE leaves SET status = 'approved' WHERE id = $1", [l.id]); await leaveBlocks(db, cfg, l, true); }
+          else if (op === 'reject') { await db.q("UPDATE leaves SET status = 'rejected' WHERE id = $1", [l.id]); await leaveBlocks(db, cfg, l, false); }
+          else if (op === 'remove') { await leaveBlocks(db, cfg, l, false); await db.q('DELETE FROM leaves WHERE id = $1', [l.id]); }
+          else return fail('Unknown action.');
+        }
+      }
+      const month = /^\d{4}-\d{2}$/.test(String(body.month || q('month') || '')) ? String(body.month || q('month')) : now.date.slice(0, 7);
+      const all = (await db.q('SELECT * FROM leaves WHERE to_day >= $1 ORDER BY from_day LIMIT 400', [addDays(now.date, -62)])).map(leaveOut);
+      for (const l of all) if (l.status !== 'rejected') l.clash = await clashCount(db, l);
+      const att = []; for (const st of cfg.staff) att.push(Object.assign({ id: st.id, name: st.name }, await attSummary(db, cfg, st, month, now)));
+      const walk = (await db.q("SELECT name, phone, items, staff, day, start_min, status FROM bookings WHERE (walkin = 1 OR note LIKE 'Added by %') AND day >= $1 ORDER BY day DESC, start_min DESC LIMIT 200", [addDays(now.date, -60)])).map(r => ({ name: r.name, phone: r.phone, items: parse(r.items, []).map(i => i.name), staff: r.staff, date: r.day, start: num(r.start_min), status: r.status }));
+      return json({ leaves: all, att, walkins: walk, month, today: now.date });
+    }
     if (path === '/api/owner/state') {
       await autoCancelStale(db, now);
       const since = Math.max(0, Number(q('since')) || 0);
       const rows = await db.q('SELECT ' + BK + ' FROM bookings WHERE updated > $1 ORDER BY updated ASC LIMIT 3000', [since]);
+      const leaveN = num((await db.q("SELECT COUNT(*) AS n FROM leaves WHERE status = 'pending'"))[0].n);
       let sheetErr = null;   // the last write to the owner's Google Sheet failed — shown on Today so a missed row is never silent
       if (cfg.sheet && cfg.sheet.on) { try { const sr = await db.q('SELECT v FROM kv WHERE k = $1', ['sheet_status']), st = sr[0] ? parse(sr[0].v, null) : null; if (st && st.ok === false && st.err && now.ms - num(st.at) < 172800000) sheetErr = String(st.err).slice(0, 240); } catch (e) { /* ignore */ } }
-      return json({ bookings: rows.map(rowOut), now, cfg: Number(q('cfgv')) === cfg.v ? undefined : cfg, cfgv: cfg.v, sheetErr });
+      return json({ bookings: rows.map(rowOut), now, cfg: Number(q('cfgv')) === cfg.v ? undefined : cfg, cfgv: cfg.v, sheetErr, leaveN });
     }
     if (path === '/api/owner/status' && method === 'POST') return setStatus(db, cfg, body);
     if (path === '/api/owner/undo') return method === 'POST' ? undoRun(db, cfg, body) : undoList(db);
