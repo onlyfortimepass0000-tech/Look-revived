@@ -3,21 +3,21 @@
    its own link, its own 4-digit Team PIN (the owner sets it in Settings), its own data feed.
    It only ever shows names, services, times and who has arrived — no phone numbers, money or settings.
    ===================================================================== */
-const T = { blocks: [], money: null, hours: null, walk: null, hist: {}, me: '', authed: false, pin: lsGet('lr.tpin') || '', checking: false, err: '', off: false, live: new Map(), since: 0, staff: [], salon: '', sel: '', date: null, busy: false };
+const T = { att: null, leaves: [], away: false, closed: false, leaveOpen: false, blocks: [], money: null, hours: null, walk: null, hist: {}, me: '', authed: false, pin: lsGet('lr.tpin') || '', checking: false, err: '', off: false, live: new Map(), since: 0, staff: [], salon: '', sel: '', date: null, busy: false };
 const TVIS = ['confirmed', 'done', 'noshow', 'cancelled'];
 const tAll = () => Array.from(T.live.values());
 const tDate = () => T.date || nowIST().date;
 const tBook = (id, date) => tAll().filter(b => b.staff === id && b.date === date && TVIS.includes(b.status)).sort((a, b) => a.start - b.start);
 const tNoStylist = date => tAll().filter(b => !b.staff && b.date === date && b.status === 'confirmed').sort((a, b) => a.start - b.start);
-const tTake = d => { (d.bookings || []).forEach(b => { if (TVIS.includes(b.status)) T.live.set(b.id, b); else T.live.delete(b.id); if (b.updated > T.since) T.since = b.updated; }); if (d.staff) T.staff = d.staff; if (d.salon) T.salon = d.salon; if (d.blocks) T.blocks = d.blocks; if (d.money) T.money = d.money; if (d.hours) T.hours = d.hours; };
+const tTake = d => { (d.bookings || []).forEach(b => { if (TVIS.includes(b.status)) T.live.set(b.id, b); else T.live.delete(b.id); if (b.updated > T.since) T.since = b.updated; }); if (d.staff) T.staff = d.staff; if (d.salon) T.salon = d.salon; if (d.att) { T.att = d.att; T.leaves = d.leaves || []; T.away = !!d.away; T.closed = !!d.closed; } if (d.blocks) T.blocks = d.blocks; if (d.money) T.money = d.money; if (d.hours) T.hours = d.hours; };
 
-const T_LEAD = 60;
-function tWait(b) { const n = nowIST(); return Math.max(0, ((Date.parse(b.date + 'T00:00:00Z') - Date.parse(n.date + 'T00:00:00Z')) / 60000 + b.start - n.min) - T_LEAD); }
+/* marking is open 10:30 AM – 9 PM on the day of the visit */
+function tWait(b) { const n = nowIST(); return b.date === n.date && n.min >= 630 && n.min <= 1260 ? 0 : 1; }
 function tRow(b, nextId, ro) {
   const conf = b.status === 'confirmed', at = b.attended || 0, here = conf && at === 1, nope = conf && at === 2, auto = b.status === 'cancelled' && at === 3, id = esc(b.id);
   let acts = '';
   if (!ro) {
-    if (conf && !at && tWait(b) > 0) acts = '<span class="chip warn">' + ic('clock', 13) + ' Window closed · opens ' + fmtTime(b.start - T_LEAD) + '</span>';
+    if (conf && !at && tWait(b) > 0) acts = '<span class="chip warn">' + ic('clock', 13) + ' Window closed · opens 10:30 AM ' + (b.date === nowIST().date ? 'today' : 'that day') + '</span>';
     else if (conf && !at) acts = '<button class="btn btn-primary btn-sm" data-act="t-att" data-arg="' + id + '|1">' + ic('check', 14) + ' Attended</button><button class="btn btn-ghost btn-sm t-no" data-act="t-att" data-arg="' + id + '|2">✕ Not attended</button>';
     else if (here) acts = '<span class="chip good">Attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + id + '|0">Undo</button>';
     else if (nope) acts = '<span class="chip bad">Not attended</span><button class="btn btn-ghost btn-sm" data-act="t-att" data-arg="' + id + '|0">Undo</button>';
@@ -80,6 +80,7 @@ function tUpHTML(id, t, date) {
 }
 function tBody() {
   const t = nowIST().date, date = tDate(), sel = T.me && T.staff[0] ? T.staff[0].id : T.sel;
+  if (T.me && T.away) return '<div class="empty"><div class="empty-ic">' + ic('cal', 28) + '</div><b>You are on holiday today</b><p>Your page opens again after your leave.</p></div>' + tHrHTML();
   const dayBar = '<div class="t-day"><button class="icon-b" aria-label="Previous day" data-act="t-day" data-arg="' + addDays(date, -1) + '">‹</button><div><b>' + (date === t ? 'Today' : relDay(date)) + '</b><small>' + longDay(date) + '</small></div><button class="icon-b" aria-label="Next day" data-act="t-day" data-arg="' + addDays(date, 1) + '">›</button></div>' +
     (date !== t ? '<div class="center"><button class="linkb" data-act="t-day" data-arg="' + t + '">Back to today</button></div>' : '');
   const empty = '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No customers ' + (date === t ? 'today' : 'this day') + '</b><p>Confirmed bookings show up here by themselves.</p></div>';
@@ -90,7 +91,7 @@ function tBody() {
   const st = T.staff.find(x => x.id === sel);
   if (st) {
     const l = tBook(st.id, date), nx = date >= t ? (l.find(b => b.status === 'confirmed' && !b.attended) || {}).id : '';
-    return (T.me ? tMoneyHTML() : '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button>') + '<div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (T.me ? tTimeHTML(date) : '') + (l.length ? l.map(b => tRow(b, nx)).join('') : empty) + tUpHTML(st.id, t, date);
+    return (T.me ? tMoneyHTML() + tHrHTML() : '<button class="linkb back-b" data-act="t-sel" data-arg="">‹ All stylists</button>') + '<div class="t-who"><span class="av">' + esc(initials(st.name || '?')) + '</span><h2>' + esc(st.name) + '</h2></div>' + dayBar + (T.me ? tTimeHTML(date) : '') + (l.length ? l.map(b => tRow(b, nx)).join('') : empty) + tUpHTML(st.id, t, date);
   }
   const cnt = id => tBook(id, t).filter(b => b.status === 'confirmed' || b.status === 'done').length, un = tNoStylist(t).length;
   return '<div class="cal-h"><h2 class="sec-h">Stylists <em class="pill">' + T.staff.length + '</em></h2></div><div class="t-list">' + T.staff.map(s => { const n = cnt(s.id), up = tUp(s.id, t, '').length; return '<button class="t-row" data-act="t-sel" data-arg="' + esc(s.id) + '"><span class="av">' + esc(initials(s.name || '?')) + '</span><b>' + esc(s.name) + '</b><small>' + n + (n === 1 ? ' customer' : ' customers') + ' today' + (up ? ' · ' + up + ' coming up' : '') + '</small><i>›</i></button>'; }).join('') +
@@ -142,6 +143,7 @@ function tEnter() {
 async function teamClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.getAttribute('data-act'), arg = el.getAttribute('data-arg') || '';
+  if (T.me && await tHrClick(a, arg)) return;
   if (a === 't-login') { const v = ($('#tpin') || {}).value || ''; if (v.length !== 4) { T.err = 'Enter the 4-digit PIN.'; tLogin(); return; } await tSignIn(v); return; }
   if (a === 't-logout') { T.authed = false; T.pin = ''; lsDel('lr.tpin'); T.live = new Map(); T.since = 0; clearInterval(tPollT); renderTeam(); return; }
   if (a === 't-sel') { T.sel = arg; T.date = null; renderTeam(); window.scrollTo(0, 0); return; }

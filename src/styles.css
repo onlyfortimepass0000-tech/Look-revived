@@ -975,3 +975,15 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .bundles-v{display:grid!important;grid-template-columns:1fr;gap:12px;overflow:visible!important}.bundles-v .bundle{min-width:0;width:100%}
 
 .a-q{margin:6px 0 8px}
+
+/* reviews, leave, attendance */
+.stars{color:#D39B36;letter-spacing:1px;font-size:15px}.stars i{font-style:normal;opacity:.25}
+.rv{margin-bottom:10px}.rv-h{display:flex;justify-content:space-between;gap:8px;align-items:center}.rv p{margin:8px 0;overflow-wrap:anywhere}.rv small{display:block;color:var(--ink-3)}.rv-form{margin-bottom:12px}
+.rv-form textarea,.modal textarea{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical}
+.star-pick{display:flex;gap:4px;justify-content:center;margin:8px 0}.star-pick button{font-size:34px;line-height:1;background:none;border:0;color:var(--line);cursor:pointer;padding:4px}.star-pick button.on{color:#D39B36}
+#rv-pop .modal-bg{z-index:120}
+.hr-lv{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}.hr-lv small{display:block;color:var(--ink-2)}.hr-b{display:flex;gap:8px;align-items:center;margin-left:auto}.hr-sub{margin:14px 0 8px;font-size:13px}
+.hr-day{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}.hr-day b{text-transform:capitalize;margin-left:auto}.hr-day b.absent{color:var(--bad)}.hr-day b.present{color:var(--good)}.hr-day em{font-style:normal;color:var(--bad)}
+.leave-note{display:block;width:100%;text-align:left;margin:0 0 10px;padding:12px 14px;border-radius:14px;border:1px solid var(--warn);background:var(--warn-bg);color:var(--warn);font:600 14px var(--sans);cursor:pointer}
+.app-hdr .tabs a{white-space:nowrap}
+@media (max-width:430px){.app-hdr .tabs a{padding-left:8px;padding-right:8px;font-size:13px}.app-hdr .hdr-in{gap:6px}}

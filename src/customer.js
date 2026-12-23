@@ -25,6 +25,7 @@ function cValid(step) { return step === 1 ? C.sel.size > 0 : step === 2 ? !!C.da
 
 /* slots for a day given the total time; each slot is {t, ok, freeAt} */
 function cSlots(date) {
+  if (closedDay(date)) return [];
   const mins = cQuote(0).mins, cfg = S.cfg.salon, need = mins || 30, now = nowIST(), cap = S.cfg.staff.length;
   const busy = C.busy[date] || [], out = [];
   for (let t = cfg.open; t + need <= cfg.close; t += cfg.step) {
@@ -117,6 +118,7 @@ function svcListHTML() {
 }
 function openChip() {
   const s = S.cfg.salon, n = nowIST(), isOpen = n.min >= s.open && n.min < s.close;
+  if (closedDay(n.date)) return '<span class="open-chip"><i></i>Closed today · book for ' + longDay(nextOpenDay(n.date)) + '</span>';
   return '<span class="open-chip ' + (isOpen ? 'on' : '') + '"><i></i>' + (isOpen ? 'Open now · until ' + fmtTime(s.close) : n.min < s.open ? 'Opens today at ' + fmtTime(s.open) : 'Closed for today · opens ' + fmtTime(s.open) + ' tomorrow') + '</span>';
 }
 function stepBody() {
@@ -130,11 +132,12 @@ function stepBody() {
       '<div class="svc-list" id="svc-host">' + svcListHTML() + '</div>') + '</section>' + passHTML();
   }
   if (C.step === 2) {
+    if (closedDay(C.date)) { C.closedPick = C.date; C.date = nextOpenDay(C.date); C.time = null; }
     const slots = cSlots(C.date), t = cQuote(0), part = (a, b) => slots.filter(s => s.t >= a && s.t < b);
     const grid = (title, arr) => arr.length ? '<div class="sl-h">' + title + '</div><div class="slots">' + arr.map(s => '<button class="slot' + (s.ok ? '' : ' full') + (C.time === s.t ? ' on' : '') + '" data-act="slot" data-arg="' + s.t + '" ' + (s.ok ? '' : 'data-free="' + s.freeAt + '"') + '><span>' + fmtTime(s.t) + '</span>' + (s.ok ? (!C.pref && s.n < s.cap ? '<small class="bk-l few">' + s.n + ' of ' + s.cap + ' free</small>' : '') : '<small class="bk-l">Booked</small>') + '</button>').join('') + '</div>' : '';
     const nextOpen = cDays().find(d => d > C.date && !cDayFull(d) && cSlots(d).length);
-    return '<section class="card"><div class="card-h"><h2>Pick a day &amp; time</h2></div><div class="days scroll">' + cDays().map(d => '<button class="day' + (C.date === d ? ' on' : '') + (cDayFull(d) ? ' full' : '') + '" data-act="day" data-arg="' + d + '"><small>' + (d === nowIST().date ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><small>' + mName(d) + '</small></button>').join('') + '</div>' +
-      '<div class="fld first st-pick"><span>Stylist</span><div class="chips scroll">' + [['', 'Any stylist']].concat(S.cfg.staff.map(s => [s.id, s.name])).map(s => '<button class="chip-b' + (C.pref === s[0] ? ' on' : '') + '" data-act="pref" data-arg="' + esc(s[0]) + '">' + esc(s[1]) + '</button>').join('') + '</div></div>' + '<p class="hint">' + ic('clock', 14) + ' Slots fit your ' + dur(t.mins) + ' of services.</p>' +
+    return '<section class="card"><div class="card-h"><h2>Pick a day &amp; time</h2></div><div class="days scroll">' + cDays().map(d => '<button class="day' + (C.date === d ? ' on' : '') + (cDayFull(d) ? ' full' : '') + '" data-act="day" data-arg="' + d + '"><small>' + (d === nowIST().date ? 'Today' : DAYS[dow(d)]) + '</small><b>' + dNum(d) + '</b><small>' + (closedDay(d) ? 'Closed' : mName(d)) + '</small></button>').join('') + '</div>' +
+      (C.closedPick ? '<div class="alert info">We’re closed on ' + ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'][dow(C.closedPick)] + '. Appointments are given for ' + longDay(nextOpenDay(C.closedPick)) + ' instead.</div>' : '') + '<div class="fld first st-pick"><span>Stylist</span><div class="chips scroll">' + [['', 'Any stylist']].concat(S.cfg.staff.map(s => [s.id, s.name])).map(s => '<button class="chip-b' + (C.pref === s[0] ? ' on' : '') + '" data-act="pref" data-arg="' + esc(s[0]) + '">' + esc(s[1]) + '</button>').join('') + '</div></div>' + '<p class="hint">' + ic('clock', 14) + ' Slots fit your ' + dur(t.mins) + ' of services.</p>' +
       (slots.length ? grid('Morning', part(0, 720)) + grid('Afternoon', part(720, 960)) + grid('Evening', part(960, 1440)) + (slots.some(s => !s.ok) ? '<p class="hint dim">Slots marked Booked are taken' + (C.pref ? ' for this stylist' : '') + ' — tap one to see when it frees up.</p>' : '') :
         '<div class="empty-s"><b>No more slots ' + (C.date === nowIST().date ? 'today' : 'this day') + '</b>' + (nextOpen ? '<button class="btn btn-ghost" data-act="day" data-arg="' + nextOpen + '">Try ' + relDay(nextOpen) + '</button>' : '') + '</div>') +
       (slots.length && !slots.some(s => s.ok) ? '<div class="empty-s"><b>Fully booked</b>' + (nextOpen ? '<button class="btn btn-ghost" data-act="day" data-arg="' + nextOpen + '">Next day with space: ' + relDay(nextOpen) + '</button>' : '') + '</div>' : '') + '</section>';
@@ -198,7 +201,8 @@ function walletCardHTML() {
   return '<a class="wal-mini" href="#/wallet"><span class="wm-ic">' + ic('coin', 18) + '</span><span class="wm-t">' + (hasPhone ? '<b>' + w.coins + ' coins</b> in your wallet · worth ' + inr(w.coins * r.coinValue) + (w.due > 0 ? ' · <b class="bad-t">₹' + w.due + ' due</b>' : '') : 'Your coin wallet') + '</span><span class="wm-go">View ' + ic('chev', 14) + '</span></a>';
 }
 function coinsToEarn(b) {
-  const r = S.cfg.rewards, p = S.cfg.pass || {}, base = (b.total || 0) - (b.pass_buy ? (p.price || 0) : 0);
+  const r = S.cfg.rewards, p = S.cfg.pass || {}; let bp = bundlePart(S.cfg, b.items, b.bundle_disc); if (b.pass_disc) bp = Math.round(bp * (100 - (p.pct || 0)) / 100);
+  const base = Math.max(0, (b.total || 0) - (b.pass_buy ? (p.price || 0) : 0) - bp);
   return r && r.on !== false ? Math.max(0, Math.floor(base / 100) * (r.earnPer100 || 0)) : 0;
 }
 function renderMy() {
@@ -247,6 +251,7 @@ async function cSubmit() {
 }
 function customerClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return false;
+  if (el.getAttribute('data-act').startsWith('r-')) { reviewClick(el.getAttribute('data-act'), el.getAttribute('data-arg')); return true; }
   const a = el.getAttribute('data-act'), arg = el.getAttribute('data-arg');
   if (a === 'g') { C.bv = false; C.g = arg; lsSet('lr.g', arg); C.cat = 'all'; renderBook(); return true; }
   if (a === 'cat') { C.cat = arg; renderBook(); return true; }
@@ -254,7 +259,7 @@ function customerClick(e) {
   if (a === 'bundle') { const b = S.cfg.bundles.find(x => x.id === arg); if (b) { const on = b.items.every(i => C.sel.has(i)); b.items.forEach(i => on ? C.sel.delete(i) : C.sel.add(i)); C.time = null; C.coins = 0; renderBook(); } return true; }
   if (a === 'to-bundles') { C.bv = !C.bv; renderBook(); return true; }
   if (a === 'pass') { C.buyPass = !C.buyPass; renderBook(); return true; }
-  if (a === 'day') { C.date = arg; C.time = null; renderBook(); return true; }
+  if (a === 'day') { C.closedPick = null; C.date = arg; C.time = null; renderBook(); return true; }
   if (a === 'slot') {
     if (el.classList.contains('full')) { toast('Full at ' + fmtTime(+arg) + ' — a chair frees up around ' + fmtTime(+el.getAttribute('data-free')) + '.', 'info', 3600); return true; }
     C.time = +arg; C.err = ''; renderBook(); return true;

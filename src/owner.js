@@ -28,6 +28,7 @@ async function oPoll() {
   try {
     const d = await api('/api/owner/state?since=' + Math.max(0, O.since - 1) + '&cfgv=' + O.cfgv, { pin: O.pin });
     if (d.cfg) { O.cfg = d.cfg; O.cfgv = d.cfgv; if (!O.dirty) O.draft = null; }
+    if ((d.leaveN || 0) !== (O.leaveN || 0)) { O.leaveN = d.leaveN || 0; const lb = $('#leave-banner'); if (lb) lb.outerHTML = leaveBanner(); }
     if ((d.sheetErr || null) !== (O.sheetErr || null)) { O.sheetErr = d.sheetErr || null; const sb = $('#sheet-banner'); if (sb) sb.outerHTML = sheetBanner(); }
     const fresh = []; let changed = !!d.cfg;
     d.bookings.forEach(b => {
@@ -55,7 +56,7 @@ function undoHTML() {
     l.map(u => { const m = Math.floor((now - u.created) / 60000), left = Math.max(1, 15 - m); return '<li><div><b>' + esc(u.label) + '</b><small>' + (m < 1 ? 'just now' : m + ' min ago') + ' · ' + left + ' min left</small></div><button class="btn btn-ghost btn-sm" data-act="o-undo" data-arg="' + esc(u.id) + '">' + ic('undo', 14) + ' Undo</button></li>'; }).join('') + '</ul></details>';
 }
 const sheetBanner = () => '<div id="sheet-banner">' + (O.sheetErr ? '<div class="sheet-warn" role="alert"><b>⚠ Google Sheet</b><span>' + esc(O.sheetErr) + '</span></div>' : '') + '</div>';
-const undoSlot = () => sheetBanner() + '<div id="undo-slot">' + undoHTML() + '</div>';
+const undoSlot = () => leaveBanner() + sheetBanner() + '<div id="undo-slot">' + undoHTML() + '</div>';
 async function oUndo(force) {
   if (O.sample || !O.authed) return; if (!force && Date.now() - O.undoAt < 10000) return; O.undoAt = Date.now();
   try { const d = await api('/api/owner/undo', { pin: O.pin }); O.undo = d.items || []; const s = $('#undo-slot'); if (s && !O.modal) s.innerHTML = undoHTML(); } catch (e) { /* keep the last list */ }
@@ -118,7 +119,7 @@ async function oLogin() {
     O.pin = pin; O.since = 0; O.cfgv = -1; O.live = new Map(); O.firstLoad = true;
     const d = await api('/api/owner/state?since=0&cfgv=-1', { pin });
     O.authed = true; O.checking = false; lsSet('lr.pin', pin); S.pin = pin;
-    O.sheetErr = d.sheetErr || null; O.cfg = d.cfg; O.cfgv = d.cfgv; d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
+    O.leaveN = d.leaveN || 0; O.sheetErr = d.sheetErr || null; O.cfg = d.cfg; O.cfgv = d.cfgv; d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
     O.firstLoad = false; oUpdatePending(); oStartPolling(); renderOwner();
   } catch (e) { O.checking = false; O.authed = false; O.loginErr = e.status === 401 ? 'That PIN is not right.' : e.message; renderLogin(); }
 }
@@ -292,7 +293,7 @@ function settingsHTML() {
     '<details id="dp-fold" class="dp-fold"' + (O.dpOpen ? ' open' : '') + '><summary>Edit per service <small>' + d.services.length + ' services · average ₹' + Math.round(d.services.reduce((a, s) => a + dispOf(s, dispBase(d)), 0) / Math.max(1, d.services.length)) + '</small></summary>' +
     svc.map(x => { const s = x.s, i = x.i; return '<div class="dp-row' + (s.on ? '' : ' off') + '"><div class="dp-n"><b>' + esc(s.name) + '</b><small>' + inr(s.price) + ' · you keep ' + inr(Math.max(0, s.price - dispOf(s, dispBase(d)))) + '</small></div><label class="mini"><span>₹</span><input inputmode="numeric" aria-label="Disposables for ' + esc(s.name) + '" data-set="services.' + i + '.disp" data-num="1" value="' + dispOf(s, dispBase(d)) + '"></label></div>'; }).join('') + '</details>';
   const staffSet = d.staff.map((st, i) => '<div class="st-row"><label class="fld st-n"><span>Name</span><input data-set="staff.' + i + '.name" value="' + esc(st.name) + '" maxlength="24"></label><button class="icon-b" aria-label="Remove ' + esc(st.name) + '" data-act="o-t-rm" data-arg="' + esc(st.id) + '">' + ic('trash', 18) + '</button>' +
-    '<div class="two"><label class="fld"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (st.target || '') + '"></label><label class="fld"><span>Commission %</span><input inputmode="numeric" maxlength="3" data-set="staff.' + i + '.commission" data-num="1" value="' + (st.commission || '') + '" placeholder="e.g. 20"></label></div></div>').join('') +
+    '<div class="two"><label class="fld"><span>Monthly target ₹</span><input inputmode="numeric" data-set="staff.' + i + '.target" data-num="1" value="' + (st.target || '') + '"></label><label class="fld"><span>Commission %</span><input inputmode="numeric" maxlength="3" data-set="staff.' + i + '.commission" data-num="1" value="' + (st.commission || '') + '" placeholder="e.g. 20"></label></div><div class="two"><label class="fld"><span>Monthly salary ₹</span><input inputmode="numeric" data-set="staff.' + i + '.salary" data-num="1" value="' + (st.salary || '') + '"></label><label class="fld"><span>Cut per absent day ₹</span><input inputmode="numeric" data-set="staff.' + i + '.cut" data-num="1" value="' + (st.cut || '') + '"></label></div></div>').join('') +
     '<button class="btn btn-ghost btn-sm" data-act="o-add-staff">' + ic('plus', 14) + ' Add stylist</button>' + stLinksHTML() + '<p class="fine left">Commission % is worked out automatically from what each stylist collects, after supplies cost — see Insights → Stylist earnings. Each stylist sees only their own customers through their private link.</p>';
   const teamSet = '<p class="fine left">There is no shared team page any more. Each stylist uses only their own private link — see <b>Stylists → Stylist private links</b>.</p>';
   const themeLabel = v => v === 'on' ? 'Christmas · always on' : v === 'off' ? 'Off' : 'Christmas · Dec 1 – Jan 1';
@@ -326,6 +327,7 @@ function settingsHTML() {
     setCard('coins', 'Coins &amp; membership', '1 coin = ' + inr(d.rewards.coinValue) + ' · pass ' + (d.pass.on ? inr(d.pass.price) : 'off'), coins) +
     setCard('theme', 'Festive theme', themeLabel(d.salon.theme), theme) +
     setCard('team', 'Team page', 'on · /team', teamSet) +
+    setCard('leave', 'Holidays &amp; leave', (d.salon.leaveFree != null ? d.salon.leaveFree : 2) + ' free per ' + (d.salon.leavePer === 'year' ? 'year' : 'month'), leaveSetHTML(d)) +
     setCard('staff', 'Stylists', d.staff.map(x => esc(x.name)).join(' · '), staffSet) +
     setCard('supplies', 'Supplies cost', inr(dispBase(d)) + ' per service', dp) +
     setCard('sheet', 'Google Sheet', sh.on ? 'on' : 'off', sheet) +
@@ -333,8 +335,8 @@ function settingsHTML() {
     '</div><div class="center pad"><button class="linkb" data-act="o-logout">Sign out</button></div>';
 }
 function moreHTML() {
-  const seg = '<div class="more-seg" role="tablist">' + [['insights', 'Insights'], ['stock', 'Stock'], ['settings', 'Settings']].map(x => '<button class="' + (O.more === x[0] ? 'on' : '') + '" data-act="o-more" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
-  return seg + (O.more === 'settings' ? settingsHTML() : O.more === 'stock' ? stockHTML() : insightsHTML());
+  const seg = '<div class="more-seg" role="tablist">' + [['insights', 'Insights'], ['hr', 'Team'], ['reviews', 'Reviews'], ['stock', 'Stock'], ['settings', 'Settings']].map(x => '<button class="' + (O.more === x[0] ? 'on' : '') + '" data-act="o-more" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+  return seg + (O.more === 'settings' ? settingsHTML() : O.more === 'stock' ? stockHTML() : O.more === 'hr' ? hrHTML() : O.more === 'reviews' ? ownerReviewsHTML() : insightsHTML());
 }
 const GS_LEDGER = __LEDGER_GS__;
 const GS_SCRIPT = `function pick_(d) {
@@ -378,6 +380,13 @@ async function oGsRead(url, tab) {
   } catch (e) { O.gsMsg = { ok: false, t: e.message }; }
   renderOwner();
 }
+function leaveSetHTML(d) {
+  const s = d.salon, f = s.festivals || [];
+  return '<p class="fine left">The salon is closed to customers every Monday. You can still add a booking yourself on a Monday.</p><div class="two"><label class="fld"><span>Free leave days</span><input inputmode="numeric" data-set="salon.leaveFree" data-num="1" value="' + (s.leaveFree != null ? s.leaveFree : 2) + '"></label><label class="fld"><span>Per</span><select data-set="salon.leavePer"><option value="month"' + (s.leavePer !== 'year' ? ' selected' : '') + '>Month</option><option value="year"' + (s.leavePer === 'year' ? ' selected' : '') + '>Year</option></select></label></div>' +
+    '<label class="fld"><span>Saturday / Sunday absence counts as (days)</span><select data-set="salon.weekendDays" data-num="1">' + [1, 2].map(n => '<option value="' + n + '"' + ((s.weekendDays || 1) === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label><h4 class="hr-sub">Festival days (absence counts as 2 days)</h4>' +
+    f.map((x, i) => '<div class="k-lr"><span>' + esc(longDay(x.date)) + (x.name ? ' · ' + esc(x.name) : '') + '</span><button class="linkb bad" data-act="o-fest-rm" data-arg="' + i + '">Remove</button></div>').join('') +
+    '<div class="two"><label class="fld"><span>Date</span><input type="date" id="fest-d"></label><label class="fld"><span>Name</span><input id="fest-n" maxlength="30" placeholder="Independence Day"></label></div><button class="btn btn-ghost btn-sm" data-act="o-fest-add">Add festival day</button>';
+}
 function setPath(obj, path, val) { const p = path.split('.'); let o = obj; for (let i = 0; i < p.length - 1; i++) o = o[p[i]]; o[p[p.length - 1]] = val; }
 
 /* ---------- modals ---------- */
@@ -388,6 +397,7 @@ function modalHTML() {
   if (m.type === 'collect') { const b = O.sample ? O.sdata.map.get(m.id) : O.live.get(m.id); if (!b) return '';
     const cv = (oCfg().rewards || {}).coinValue || 1, w = O.sample ? {} : (O.wal[b.phone] || {}), bal = w.coins || 0, old = w.due || 0;
     return '<div class="modal-bg" data-act="o-close"><div class="modal" role="dialog" aria-label="Collect payment" data-stop="1"><h2>Collect ' + esc(b.name.split(' ')[0]) + '’s payment</h2><p class="muted">Record what the customer paid at the salon. No payment is taken through this app.</p>' + (b.items.some(i => i.from) ? '<div class="alert info">★ This visit includes a <b>starting-price</b> service (' + esc(b.items.filter(i => i.from).map(i => i.name).join(', ')) + '). Enter the final price you actually charged.</div>' : '') +
+      '<div class="fld"><span>Friend discount</span><div class="chips">' + [0, 5, 10, 15, 20].map(p => '<button type="button" class="chip-b' + ((m.pct || 0) === p ? ' on' : '') + '" data-act="o-m-pct" data-arg="' + p + '">' + (p ? p + '%' : 'None') + '</button>').join('') + '</div>' + (b.bundle_disc ? '<p class="fine left">Bundle services already have their saving: no discount or coins on them.</p>' : '') + '</div>' +
       '<label class="fld"><span>Final bill (₹)</span><input id="m-amt" inputmode="numeric" value="' + b.total + '"></label>' +
       (bal > 0 ? '<label class="fld"><span>Use coins <em>(has ' + bal + ' · 1 coin = ' + inr(cv) + ' · only if they agree)</em></span><input id="m-coins" inputmode="numeric" value="0"></label>' : '<p class="fine left m-nocoin">' + ic('coin', 14) + (O.sample || (O.wal[b.phone] && O.walOk !== false) ? ' This customer has no coins to use yet.' : ' Checking this customer’s coins…') + '</p>') +
       '<label class="fld"><span>Received now (₹)</span><input id="m-paid" inputmode="numeric" value="' + b.total + '"></label><p class="hint" id="m-due"></p>' +
@@ -430,10 +440,13 @@ function addSlots(date, mins, staff) {
   return out;
 }
 function modalNet(amt, disp) { return 'Supplies for this visit are taken off — stylist revenue counted: <b>' + inr(Math.max(0, amt - Math.min(amt, disp))) + '</b>'; }
+const mBundle = b => { let bp = bundlePart(oCfg(), b.items, b.bundle_disc); if (b.pass_disc) bp = Math.round(bp * (100 - ((oCfg().pass || {}).pct || 0)) / 100); return bp; };
+/* friend discount: only on the part that was not sold as a bundle (and never on a membership pass) */
+function mDiscounted(b, pct) { const pass = b.pass_buy ? ((oCfg().pass || {}).price || 0) : 0; return b.total - Math.round(Math.max(0, b.total - mBundle(b) - pass) * pct / 100); }
 function mCalc(src) {
   const m = O.modal; if (!m || m.type !== 'collect') return; const b = O.sample ? O.sdata.map.get(m.id) : O.live.get(m.id); if (!b) return;
   const cv = (oCfg().rewards || {}).coinValue || 1, bal = (O.sample ? {} : (O.wal[b.phone] || {})).coins || 0, g = id => +(($('#' + id) || {}).value) || 0;
-  const amt = g('m-amt'), ce = $('#m-coins'); let coins = ce ? Math.max(0, Math.min(g('m-coins'), bal, Math.floor(amt / cv))) : 0; if (ce && +ce.value !== coins && ce.value !== '') ce.value = coins;
+  const amt = g('m-amt'), ce = $('#m-coins'), bp = Math.min(amt, mBundle(b)); let coins = ce ? Math.max(0, Math.min(g('m-coins'), bal, Math.floor((amt - bp) / cv))) : 0; if (ce && +ce.value !== coins && ce.value !== '') ce.value = coins;
   const pe = $('#m-paid'); if (src === 'paid') m.touched = true; else if (!m.touched && pe) pe.value = Math.max(0, amt - coins * cv);
   const paid = g('m-paid'), due = Math.max(0, amt - coins * cv - paid), h = $('#m-due');
   if (h) { h.className = 'hint' + (due ? ' due-t' : ''); h.innerHTML = due ? '<b>Balance ' + inr(due) + '</b> — saved as “pay next visit” and shown to the customer.' : coins ? 'Coins cover ' + inr(coins * cv) + ' of the bill.' : (paid > amt ? 'Received more than the bill.' : 'Paid in full.'); }
@@ -477,6 +490,7 @@ function stLinksHTML() {
   return '<div class="st-links"><h4>Private links</h4>' + L.map(x => '<div class="st-link"><b>' + esc(x.name) + '</b><div><button class="btn btn-ghost btn-sm" data-act="o-link-copy" data-arg="' + esc(x.id) + '">Copy link</button><button class="btn btn-ghost btn-sm" data-act="o-link-new" data-arg="' + esc(x.id) + '">New link</button></div></div>').join('') + '<p class="fine left">Send each stylist their own link. It shows only that stylist’s customers (today and upcoming). “New link” instantly stops the old one. New stylists get a link after you Save, then tap here again.</p></div>';
 }
 async function ownerAct(a, arg, el) {
+  if (a.startsWith('h-') && await hrAct(a, arg)) return true;
   if (a.startsWith('k-') && await stockAct(a, arg)) return true;
   if (a.startsWith('o-') && (await menuAct(a, arg) || await cardAct(a, arg))) return true;
   if (a === 'o-login') { oLogin(); return true; }
@@ -484,7 +498,7 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-sample-off') { O.sample = false; O.sdata = null; O.draft = null; if (!O.authed) renderLogin(); else { oPoll(); renderOwner(); } return true; }
   if (a === 'o-tab') { O.tab = arg; history.replaceState(null, '', '#/owner/' + arg); renderOwner(); window.scrollTo(0, 0); return true; }
   if (a === 'o-day') { O.calDate = arg; renderOwner(); return true; }
-  if (a === 'o-more') { O.more = arg; if (arg === 'stock') stockLoad(); renderOwner(); window.scrollTo(0, 0); return true; }
+  if (a === 'o-more') { O.more = arg; if (arg === 'stock') stockLoad(); if (arg === 'hr') hrLoad(); if (arg === 'reviews') ownerReviews(); renderOwner(); window.scrollTo(0, 0); return true; }
   if (a === 'o-undo') {
     try {
       const r = await api('/api/owner/undo', { pin: O.pin, body: { id: arg } });
@@ -511,13 +525,14 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-wa-no') { const b = O.sample ? O.sdata.map.get(arg) : O.live.get(arg); if (b) window.open(waLink(b.phone, waDeclineText(b, oCfg().salon.name)), '_blank', 'noopener'); return true; }
   if (a === 'o-collect') { O.modal = { type: 'collect', id: arg, method: 'cash', touched: false }; renderOwner(); mCalc(); oWallets(true).then(() => { if (O.modal && O.modal.type === 'collect' && O.modal.id === arg && !O.modal.touched && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('.modal'))) { oRefreshModal(); mCalc(); } }); return true; }
   if (a === 'o-method') { O.modal.method = arg; $$('.modal [data-act="o-method"]').forEach(x => x.classList.toggle('on', x.getAttribute('data-arg') === arg)); return true; }
+  if (a === 'o-m-pct') { const b = O.sample ? O.sdata.map.get(O.modal.id) : O.live.get(O.modal.id), e = $('#m-amt'); if (b && e) { O.modal.pct = +arg; e.value = mDiscounted(b, +arg); $$('.modal [data-act="o-m-pct"]').forEach(x => x.classList.toggle('on', x.getAttribute('data-arg') === arg)); const n = $('#m-net'); if (n) n.innerHTML = modalNet(+e.value, +($('#m-disp') || {}).value || 0); mCalc(''); } return true; }
   if (a === 'o-m-old') { const e = $('#m-old'); if (e) e.value = arg; return true; }
   if (a === 'o-done') {
     const g = id => Math.round(+(($('#' + id) || {}).value) || 0), amt = g('m-amt'), dsp = Math.min(amt, g('m-disp')), bk = O.sample ? O.sdata.map.get(arg) : O.live.get(arg);
     const cv = (oCfg().rewards || {}).coinValue || 1, coins = g('m-coins'), paid = ($('#m-paid') || {}).value === '' ? 0 : g('m-paid'), old = g('m-old'), due = Math.max(0, amt - coins * cv - paid), note = (($('#m-note') || {}).value || '').trim();
-    const mth = O.modal.method; O.modal = null;
+    const mth = O.modal.method, pct = O.modal.pct || 0; O.modal = null;
     try {
-      await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: mth, paid, due, coinpay: 0 } : { collected: amt, disp: dsp, method: mth, paid, coins, note });
+      await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: mth, paid, due, coinpay: 0 } : { collected: amt, disp: dsp, method: mth, paid, coins, note, pct });
       const oldDue = (O.wal[bk && bk.phone] || {}).due || 0;
       if (!O.sample && old > 0 && oldDue > 0) await api('/api/owner/dues', { pin: O.pin, body: { phone: bk.phone, delta: -Math.min(old, oldDue), note: 'Paid at visit' } });
       O.modal = null; oWallets(true);
@@ -561,6 +576,7 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-link-copy') { const x = (O.links || []).find(l => l.id === arg); if (x) { const u = location.origin + '/s/' + x.token; try { await navigator.clipboard.writeText(u); toast('Link for ' + x.name + ' copied', 'good'); } catch (e) { prompt('Copy this link', u); } } return true; }
   if (a === 'o-add-staff') { const id = 's' + Date.now().toString(36); oDraft().staff.push({ id, name: 'New stylist', target: 100000, commission: 0 }); O.dirty = true; O.setOpen.staff = true; renderOwner(); toast('Name them, then tap Save.', 'info', 3500); return true; }
   if (a === 'o-t-rm') { const d = oDraft(), i = d.staff.findIndex(x => x.id === arg); if (i < 0) return true; if (d.staff.length < 2) { toast('Keep at least one stylist.', 'info'); return true; } if (!window.confirm('Remove ' + d.staff[i].name + '? Their upcoming bookings become “not assigned” so you can hand them to someone else. Past records stay.')) return true; d.staff.splice(i, 1); O.dirty = true; O.team.sel = ''; renderOwner(); return true; }
+  if (a === 'o-fest-add' || a === 'o-fest-rm') { const d = oDraft(), f = (d.salon.festivals || []).slice(); if (a === 'o-fest-rm') f.splice(+arg, 1); else { const day = ($('#fest-d') || {}).value; if (!day) { toast('Pick the date.', 'bad'); return true; } f.push({ date: day, days: 2, name: (($('#fest-n') || {}).value || '').trim() }); f.sort((x, y) => x.date < y.date ? -1 : 1); } d.salon.festivals = f; O.dirty = true; O.setOpen.leave = true; renderOwner(); toast('Tap Save to keep this.', 'info'); return true; }
   if (a === 'o-dp-apply') { const d = oDraft(), amt = Math.round(+d.salon.disp); if (!(amt >= 0 && amt <= 5000)) { toast('Enter an amount in rupees between 0 and 5000.', 'bad'); return true; } d.services.forEach(s => { s.disp = amt; }); O.dirty = true; O.dpOpen = true; renderOwner(); toast('Every service now uses ' + inr(amt) + ' of supplies — tap Save to keep it.', 'good', 4200); return true; }
   if (a === 'o-team-copy') { try { await navigator.clipboard.writeText(location.origin + '/team'); toast('Team link copied', 'good'); } catch (e) { const c = $('#team-url'); if (c) { c.select(); } toast('Select and copy the link', 'info'); } return true; }
   if (a === 'o-gs-kind') { O.gsKind = arg; O.gsMsg = null; renderOwner(); return true; }
@@ -602,7 +618,7 @@ async function ownerAct(a, arg, el) {
 }
 function ownerClick(e) {
   const el = e.target.closest('[data-act]'); if (!el) return false;
-  const a = el.getAttribute('data-act'); if (!a.startsWith('o-') && !a.startsWith('k-')) return false;
+  const a = el.getAttribute('data-act'); if (!a.startsWith('o-') && !a.startsWith('k-') && !a.startsWith('h-')) return false;
   if (el.classList.contains('modal-bg') && e.target.closest('[data-stop]')) return true;     // click inside the dialog
   if (['o-pick', 'o-a-svc', 'o-a-date', 'o-a-time', 'o-a-staff', 'o-cx-sort', 'o-gs-tab'].includes(a)) return false;   // handled on change
   ownerAct(a, el.getAttribute('data-arg'), el); return true;
