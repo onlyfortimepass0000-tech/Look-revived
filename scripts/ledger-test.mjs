@@ -1,7 +1,7 @@
 // Runs src/ledger.gs against the in-memory daily-ledger fake.
 import assert from 'node:assert/strict';
 import { makeSheet } from './ledger-harness.mjs';
-const { tabs, ctx } = makeSheet(['MASTER ', '11/12 (FRI)', '12/12 (SAT)']);
+const { tabs, ctx, today } = makeSheet(['MASTER ', '11/12 (FRI)', '12/12 (SAT)']);
 const post = items => ctx.doPost({ postData: { contents: JSON.stringify({ v: 3, items }) } }).s;
 const B = (o) => ({ id: 'LR-1', date: '2026-12-12', start: 630, name: 'Aarav Shah', phone: '9820012345', svc: 'HC', staff: 'Vicky', collected: 340, disp: 60, paid: 340, method: 'upi', due: 0, ...o });
 const T = tabs[2], cell = (r, c) => T.g[r - 1][c];
@@ -48,3 +48,7 @@ post([{ op: 'put', b: B({ id: 'LR-5', start: 1200, name: '=HYPERLINK("x")' }) }]
 for (let i = 0; i < 45; i++) post([{ op: 'put', b: B({ id: 'F' + i, start: 700, name: 'F' + i }) }]);
 assert.match(post([{ op: 'put', b: B({ id: 'F99', start: 700 }) }]), /no free row/);
 console.log('ledger.gs: all checks passed');
+
+// opening the sheet makes today's page when it is missing (once only)
+const before2 = tabs.length; today.v = '2027-01-05'; ctx.onOpen(); assert.equal(tabs.length, before2 + 1); assert.ok(tabs.some(x => x.name === '5/1 (TUE)')); ctx.onOpen(); assert.equal(tabs.length, before2 + 1);
+console.log('ledger.gs: open-today check passed');

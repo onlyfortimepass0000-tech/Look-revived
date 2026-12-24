@@ -11,9 +11,10 @@ class Rng { constructor(t, r1, c1, r, c) { Object.assign(this, { t, r1, c1, r, c
   clearContent() { return this.setValue(''); } setNote(n) { this.t.notes[this.r1 + ':' + this.c1] = n; } clearNote() { delete this.t.notes[this.r1 + ':' + this.c1]; } }
 export function makeSheet(names) {
 const tabs = names.map(mkTab);
+const ctxToday = { v: '2026-12-12' };
 const sheetObj = t => ({ getName: () => t.name, copyTo: () => { const n = mkTab('Copy of ' + t.name); tabs.push(n); return { setName: nm => { n.name = nm; return sheetObj(n); } }; }, getLastColumn: () => 18, getRange: (r, c, rr = 1, cc = 1) => new Rng(t, r, c, rr, cc) });
 const SA = { getActiveSpreadsheet: () => ({ getSheets: () => tabs.map(sheetObj), setActiveSheet: () => { }, moveActiveSheet: () => { }, getSheetByName: n => { const t = tabs.find(x => x.name === n); return t && sheetObj(t); } }) };
-const ctx = { SpreadsheetApp: SA, LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) }, ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 1 } } };
+const ctx = { Utilities: { formatDate: () => ctxToday.v }, SpreadsheetApp: SA, LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) }, ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 1 } } };
 vm.createContext(ctx); vm.runInContext(src, ctx);
-  return { tabs, ctx };
+  return { tabs, ctx, today: ctxToday };
 }
