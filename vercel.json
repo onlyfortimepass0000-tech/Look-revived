@@ -21,5 +21,16 @@
   ],
   "regions": [
     "sin1"
-  ]
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/sheet",
+      "schedule": "30 16 * * *"
+    }
+  ],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60
+    }
+  }
 }

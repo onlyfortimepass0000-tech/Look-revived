@@ -3,6 +3,7 @@
    No payment code: the salon collects payment in person; the app only records it.
    ===================================================================== */
 import { getDb } from './_db.js';
+import { waitUntil } from '@vercel/functions';
 import { DEFAULTS, quote, dispOf, dispBase, bookingDisp, catList, SHEET_FIELDS, sheetAutoMap, sheetDetect, ledgerSvc, LOGO_D, bundlePart, SHADE_RANGES, VOLUMES, shadeId, colourText } from './_shared.js';
 
 const IST_MIN = 330;                       // salon runs on Indian Standard Time
@@ -19,17 +20,17 @@ const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').r
 const newId = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); return 'LR-' + Array.from(a, x => ALPHABET[x % ALPHABET.length]).join(''); };
 const num = v => Number(v) || 0;
 
-const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,disc_pct AS pct,colour,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,attended,created,updated';
+const BK = 'id,name,phone,items,staff,pref,day AS date,start_min AS start,dur,subtotal,bundle_disc,pass_disc,disc_pct AS pct,colour,synced,coins_used,pass_buy,total,status,note,drinks,collected,method,earned,disp,paid,coinpay,due,attended,created,updated';
 const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inrS = n => '₹' + Number(n || 0).toLocaleString('en-IN');
-const rowOut = r => r && ({ colour: r.colour ? parse(r.colour, null) : null, pct: num(r.pct), id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
+const rowOut = r => r && ({ synced: r.synced == null ? null : num(r.synced), colour: r.colour ? parse(r.colour, null) : null, pct: num(r.pct), id: r.id, name: r.name, phone: r.phone, items: parse(r.items, []), staff: r.staff, pref: r.pref, date: r.date, start: num(r.start), dur: num(r.dur),
   subtotal: num(r.subtotal), bundle_disc: num(r.bundle_disc), pass_disc: num(r.pass_disc), coins_used: num(r.coins_used), pass_buy: num(r.pass_buy), total: num(r.total),
   status: r.status, note: r.note || '', drinks: parse(r.drinks, []), collected: num(r.collected), method: r.method, earned: num(r.earned), disp: num(r.disp), paid: r.paid == null ? null : num(r.paid), coinpay: num(r.coinpay), due: num(r.due), attended: num(r.attended), created: num(r.created), updated: num(r.updated) });
 function parse(v, d) { if (v && typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return d; } }
 
 /* Create / upgrade tables once per server instance. Wrapped in one transaction behind an advisory lock so that
    many people opening the app at the same instant (cold start) can never collide while creating tables. */
-const SCHEMA_V = '13';
+const SCHEMA_V = '14';
 let readyP = null;
 const tx = (db, stmts) => db.tx ? db.tx(stmts) : stmts.reduce((p, s) => p.then(async out => (out.push(await db.q(s[0], s[1])), out)), Promise.resolve([]));
 function ensure(db) {
@@ -79,6 +80,9 @@ function ensure(db) {
       ['CREATE TABLE IF NOT EXISTS leaves (id TEXT PRIMARY KEY, staff TEXT, from_day TEXT, to_day TEXT, reason TEXT, status TEXT, created BIGINT)'],
       ['CREATE TABLE IF NOT EXISTS attend (staff TEXT, day TEXT, state TEXT, PRIMARY KEY (staff, day))'],
       ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS colour TEXT'],
+      ['ALTER TABLE bookings ADD COLUMN IF NOT EXISTS synced BIGINT'],
+      ["UPDATE bookings SET synced = (kv.v::jsonb ->> bookings.id)::bigint FROM kv WHERE kv.k = 'sheet_sync' AND bookings.synced IS NULL AND (kv.v::jsonb ->> bookings.id) IS NOT NULL"],
+      ["DELETE FROM kv WHERE k = 'sheet_sync'"],
       ["INSERT INTO kv (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_V]]
     ]);
     await seedMenu(db);
@@ -220,7 +224,7 @@ async function createBooking(db, cfg, body, byOwner) {
     }
     if (byOwner) await db.q('UPDATE bookings SET walkin = 1 WHERE id = $1', [id]);
     const row = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [id]);
-    await sheetPush(db, cfg, [rowOut(row[0])]);
+    await legacyPush(db, cfg, rowOut(row[0]));
     return json({ ok: true, booking: rowOut(row[0]), wallet: wstatus });
   }
 }
@@ -288,7 +292,7 @@ async function setStatus(db, cfg, body) {
     const label = recollect && status === row.status ? 'Changed payment · ' + inrS(collected) + ' — ' + f : status !== row.status ? ({ confirmed: 'Confirmed ' + f, declined: 'Declined ' + f, done: 'Done · ' + inrS(collected) + ' — ' + f, noshow: 'No-show — ' + f, cancelled: 'Cancelled ' + f, new: 'Moved ' + f + ' back to requests' }[status] || 'Changed ' + f) : attended !== num(row.attended) ? (attended ? 'Marked ' + f + ' attended' : 'Marked ' + f + ' not attended') : 'Gave ' + f + ' to ' + (sn || 'nobody');
     await logUndo(db, 'booking', label, row.id, stampMs, undoData);
   }
-  if (!body.deferSheet) await sheetPush(db, cfg, [rowOut(out[0])], { wasDone: row.status === 'done' });
+  await legacyPush(db, cfg, rowOut(out[0]));
   return json({ ok: true, booking: rowOut(out[0]) });
 }
 
@@ -326,10 +330,11 @@ async function undoRun(db, cfg, body) {
       }
       if (d.passCap) { if (d.pass) await db.q('INSERT INTO passes (phone, valid_to) VALUES ($1,$2) ON CONFLICT (phone) DO UPDATE SET valid_to = EXCLUDED.valid_to', [d.pass.phone, d.pass.valid_to]); else await db.q('DELETE FROM passes WHERE phone = $1', [r.phone]); }
     }
-    const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]); booking = rowOut(out[0]); await sheetPush(db, cfg, [booking], { wasDone: r.status === 'done' });
+    const out = await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]); booking = rowOut(out[0]); await legacyPush(db, cfg, booking);
   } else if (u.kind === 'bookdel') {
     const r = (await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [u.ref]))[0];
     if (r && num(r.updated) !== num(u.stamp)) return fail('This booking was changed after it was added. Undo the later change first.', 409);
+    if (r && r.synced != null) await goneSave(db, (await goneList(db)).concat(rowOut(r)));
     await db.q('DELETE FROM bookings WHERE id = $1', [u.ref]); removed = u.ref;
   } else if (u.kind === 'ledger') {
     const tbl = d.tbl === 'dues' ? 'dues' : 'coin_adj', has = (await db.q('SELECT id FROM ' + tbl + ' WHERE id = $1', [u.ref]))[0]; if (!has) return fail('That entry is already gone.', 404);
@@ -467,21 +472,29 @@ async function effDues(db, phones) {
 }
 async function duesTouch(db, cfg, now, phone) {   // a balance was paid / added: re-send that customer's visits so the sheet's BALANCE matches
   await db.q("UPDATE bookings SET updated = $1 WHERE phone = $2 AND status = 'done' AND due > 0", [Date.now(), phone]);
-  try { return await sheetResync(db, cfg, now, 6); } catch (e) { return null; }
 }
-/* What the sheet last received, per booking: kv 'sheet_sync' = { bookingId: updated-stamp }. Anything newer in the app is "pending" and is re-sent automatically. */
-async function syncMap(db) { const r = await db.q("SELECT v FROM kv WHERE k = 'sheet_sync'"); return r[0] ? parse(r[0].v, {}) : {}; }
-async function syncSave(db, m) { await db.q("INSERT INTO kv (k, v) VALUES ('sheet_sync', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(m)]); }
+/* The old one-list script (no column mapping) is not tracked: it gets each change directly, as before. */
+const legacyPush = (db, cfg, b) => cfg.sheet && !sheetLedger(cfg.sheet) && !sheetMapped(cfg.sheet) ? sheetPush(db, cfg, [b]) : null;
+/* What belongs on a day's page: finished visits; booked / confirmed visits that have a stylist (name only); and visits the 30-minute rule
+   auto-cancelled after they were written (the name stays, so nothing silently disappears from the sheet). */
+const onSheet = b => b.status === 'done' || ((b.status === 'confirmed' || b.status === 'new') && !!(b.staff || b.pref)) || (b.status === 'cancelled' && b.attended === 3 && b.synced != null);
+/* bookings.synced = the `updated` stamp the sheet last received. Anything different is waiting to be written. */
+const pendingSql = ledger => "day >= $1 AND day <= $2 AND synced IS DISTINCT FROM updated AND (status = 'done' OR synced IS NOT NULL" + (ledger ? " OR (status IN ('new','confirmed') AND COALESCE(staff, pref) IS NOT NULL)" : '') + ')';
+const pendingSpan = now => [addDays(now.date, -45), addDays(now.date, 31)];
+async function sheetPending(db, cfg, now) {
+  const sh = cfg.sheet; if (!sh || !sh.on || !(sheetLedger(sh) || sheetMapped(sh))) return null;
+  return num((await db.q('SELECT COUNT(*) AS n FROM bookings WHERE ' + pendingSql(sheetLedger(sh)), pendingSpan(now)))[0].n);
+}
 async function sheetPush(db, cfg, bookings, opts) {
   const sh = cfg.sheet;
   if (!sh || !sh.on || !sheetOk(sh.url || '') || !bookings.length) return { skipped: true };
   const mapped = sheetMapped(sh), ledger = sheetLedger(sh), track = !(opts && opts.test) && (ledger || mapped);
-  let list = bookings, remove = [], res;
+  let list = bookings, remove = [], res, written = [], gone = [];
   if (ledger) {
-    const items = [], dm = await effDues(db, Array.from(new Set(bookings.filter(b => b.status === 'done' && num(b.due) > 0).map(b => b.phone)))), pm = await syncMap(db);
+    const items = [], dm = await effDues(db, Array.from(new Set(bookings.filter(b => b.status === 'done' && num(b.due) > 0).map(b => b.phone))));
     bookings.forEach(b => {
-      if (b.status === 'done' || ((b.status === 'confirmed' || b.status === 'new') && (b.staff || b.pref))) items.push({ op: 'put', b: ledgerB(cfg, b, dm[b.id]) });     // confirmed = the customer's name is put on the day's page, money comes when it is Done
-      else if (pm[b.id] != null || (opts && (opts.wasDone || opts.test))) items.push({ op: 'del', b: ledgerB(cfg, b) });
+      if (onSheet(b)) { items.push({ op: 'put', b: ledgerB(cfg, b, dm[b.id]) }); written.push(b); }
+      else if (b.synced != null || (opts && (opts.wasDone || opts.test))) { items.push({ op: 'del', b: ledgerB(cfg, b) }); gone.push(b); }
     });
     if (!items.length) return { skipped: true };
     res = await sheetPost(db, sh, { v: 3, items: opts && opts.test ? items.map(i => Object.assign(i, { op: 'test' })) : items }, items.length);
@@ -489,29 +502,85 @@ async function sheetPush(db, cfg, bookings, opts) {
     if (mapped) { list = bookings.filter(b => b.status === 'done'); if (opts && opts.wasDone) remove = bookings.filter(b => b.status !== 'done').map(b => b.id); if (!list.length && !remove.length) return { skipped: true }; }
     const payload = mapped ? { v: 2, tab: sh.tab || '', key: sh.map.indexOf('id'), rows: list.map(b => sheetRow(cfg, b)), remove } : { rows: list.map(b => sheetRow(cfg, b)), head: SHEET_LEGACY_HEAD, key: 0 };
     res = await sheetPost(db, sh, payload, list.length);
+    written = list; gone = bookings.filter(b => remove.includes(b.id));
   }
-  if (res.ok && track) { try { const m = await syncMap(db); bookings.forEach(b => { if (b.status === 'done' || (ledger && (b.status === 'confirmed' || b.status === 'new') && (b.staff || b.pref))) m[b.id] = b.updated; else delete m[b.id]; }); await syncSave(db, m); } catch (e) { /* the next resync repairs it */ } }
+  if (res.ok && track && !(bookings.length > 1 && /skipped/i.test(res.info || ''))) {   // a partly refused batch is not marked: each row is then sent on its own
+    try { for (const b of written) await db.q('UPDATE bookings SET synced = $2 WHERE id = $1', [b.id, b.updated]); for (const b of gone) await db.q('UPDATE bookings SET synced = NULL WHERE id = $1', [b.id]); } catch (e) { /* the next resync repairs it */ }
+  }
   return res;
 }
-/* Re-send whatever the sheet has not received yet (a failed write, a missing tab, a visit finished before the sheet was connected). One booking per call to the script, so one bad row never blocks the rest. */
-async function sheetResync(db, cfg, now, max) {
+/* A booking that is deleted from the app (undo of "Add booking") must leave the sheet too — remembered here until the sheet confirms. */
+async function goneList(db) { const r = await db.q("SELECT v FROM kv WHERE k = 'sheet_gone'"); return r[0] ? parse(r[0].v, []) : []; }
+const goneSave = (db, l) => db.q("INSERT INTO kv (k, v) VALUES ('sheet_gone', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(l.slice(-50))]);
+async function flushGone(db, cfg) {
+  const done = new Set();
+  for (const b of await goneList(db)) {
+    const r = await sheetPush(db, cfg, [Object.assign({}, b, { status: 'cancelled', attended: 0 })], { wasDone: true });
+    if (r.ok || r.skipped) done.add(b.id); else if (/reach/i.test(r.err || '')) break;
+  }
+  if (done.size) await goneSave(db, (await goneList(db)).filter(b => !done.has(b.id)));   // re-read: an undo may have added one meanwhile
+}
+/* One writer at a time across every server instance: a short lease held in the database. Fifty people pressing "collected"
+   together become a few grouped calls to the script, never fifty calls queuing on Google's lock. */
+async function takeLease(db) {
+  const now = Date.now(), v = (now + 90000) + ':' + Math.random().toString(36).slice(2, 10);
+  const r = await db.q("INSERT INTO kv (k, v) VALUES ('sheet_lease', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v WHERE split_part(kv.v, ':', 1)::bigint < $2 RETURNING k", [v, now]);
+  return r.length ? v : null;
+}
+const freeLease = (db, v) => db.q("UPDATE kv SET v = '0:' WHERE k = 'sheet_lease' AND v = $1", [v]);
+const BATCH = 15;
+/* Send whatever the sheet has not received yet, several rows per call. A group with a refused row is re-sent one by one, so that row never holds up the others. */
+async function sheetResync(db, cfg, now, budgetMs) {
   const sh = cfg.sheet;
   if (!sh || !sh.on || !sheetOk(sh.url || '') || !(sheetLedger(sh) || sheetMapped(sh))) return { skipped: true, pending: 0 };
-  const m = await syncMap(db), rows = (await db.q('SELECT ' + BK + ' FROM bookings WHERE day >= $1 AND day <= $2 ORDER BY day, start_min', [addDays(now.date, -45), addDays(now.date, 31)])).map(rowOut);
-  const active = b => b.status === 'done' || (sheetLedger(sh) && (b.status === 'confirmed' || b.status === 'new') && (b.staff || b.pref)), todo = rows.filter(b => (active(b) && m[b.id] !== b.updated) || (!active(b) && m[b.id] != null));
+  const lease = await takeLease(db);
+  if (!lease) return { busy: true, sent: 0, pending: await sheetPending(db, cfg, now), error: null };
   let sent = 0, err = null, errCurrent = false;
-  for (const b of todo.slice(0, max || 6)) {   // (rows the sheet refused stay pending and are retried every minute)
-    const r = await sheetPush(db, cfg, [b], { wasDone: !active(b) });
-    if (r.skipped) { const mm = await syncMap(db); delete mm[b.id]; await syncSave(db, mm); continue; }
-    if (!r.ok) { err = r.err || 'The sheet did not accept it.'; if (b.date >= now.date) errCurrent = true; if (/reach/i.test(err)) break; continue; }   // a row the sheet refuses must not block the others
-    sent++;
-  }
-  return { sent, pending: Math.max(0, todo.length - sent), error: err, fresh: errCurrent };
+  try {
+    await flushGone(db, cfg);
+    const until = Date.now() + (budgetMs || 25000);
+    const todo = (await db.q('SELECT ' + BK + ' FROM bookings WHERE ' + pendingSql(sheetLedger(sh)) + ' ORDER BY day, start_min LIMIT 300', pendingSpan(now))).map(rowOut);
+    const failed = (r, b) => { err = r.err || 'The sheet did not accept it.'; if (b.date >= now.date) errCurrent = true; };
+    const down = r => /reach/i.test(r.err || '');
+    for (let i = 0; i < todo.length && Date.now() < until; i += BATCH) {
+      const batch = todo.slice(i, i + BATCH), r = await sheetPush(db, cfg, batch, { wasDone: true });
+      if (r.skipped) break;
+      if (r.ok && !/skipped/i.test(r.info || '')) { sent += batch.length; continue; }
+      if (!r.ok && (down(r) || batch.length === 1)) { failed(r, batch[0]); if (down(r)) break; continue; }
+      for (const b of batch) {
+        if (Date.now() >= until) break;
+        const one = await sheetPush(db, cfg, [b], { wasDone: true });
+        if (one.ok) sent++; else if (!one.skipped) { failed(one, b); if (down(one)) break; }
+      }
+    }
+    if (err) await db.q("INSERT INTO kv (k, v) VALUES ('sheet_status', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify({ at: Date.now(), ok: false, err, n: 1 })]);
+  } finally { await freeLease(db, lease); }
+  return { sent, pending: await sheetPending(db, cfg, now), error: err, fresh: errCurrent };   // counted after letting go, so nothing that arrived meanwhile is missed
+}
+/* The server keeps the sheet up to date by itself — after every change, once a minute while anyone has the app open, and nightly.
+   It does not depend on the owner's phone staying on or the owner screen staying open. */
+let lastSync = 0;
+async function syncNow() {
+  try {
+    const db = getDb(); await ensure(db);
+    const until = Date.now() + 25000; let idle = 0;
+    while (Date.now() < until) {
+      lastSync = Date.now();
+      const r = await sheetResync(db, await getConfig(db, true), istNow(), until - Date.now());
+      if (r.skipped || r.busy || !r.pending) break;                 // all written, or another instance is writing
+      if (!r.sent && (r.error || ++idle > 1)) break;                // no progress: try again on the next kick
+    }
+  } catch (e) { console.error('sheet sync', e && e.message); }
+}
+function kickSync(force) {
+  if (!force && Date.now() - lastSync < 60000) return;
+  lastSync = Date.now();
+  const p = syncNow(); try { waitUntil(p); } catch (e) { /* not on Vercel: it simply runs */ }
 }
 async function sheetPost(db, sh, payload, n) {
   const out = { at: Date.now(), ok: false, n };
   try {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), payload.v === 3 && n > 3 ? 55000 : 8000);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), payload.v === 3 && n > 3 ? 30000 : 20000);
     const res = await fetch(sh.url, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), signal: ctl.signal, redirect: 'follow' });
     clearTimeout(t); const txt = (await res.text()).trim().slice(0, 240);
     out.ok = res.ok && /^ok/i.test(txt); if (!out.ok) out.err = res.ok ? (payload.v === 3 && /^err:/i.test(txt) ? txt.replace(/^err:\s*/i, '') : /tab/i.test(txt) ? txt : 'The sheet script answered, but not “ok”. Re-copy the latest script, then Deploy → Manage deployments → Edit → New version.') : 'The sheet script returned an error (' + res.status + ').';
@@ -779,6 +848,7 @@ async function handle(request) {
     return json({ days, now }, 200, 'public, s-maxage=3, stale-while-revalidate=6');
   }
   if (path === '/api/book' && method === 'POST') return createBooking(db, cfg, body, false);
+  if (path === '/api/cron/sheet') { await syncNow(); return json({ ok: true }); }
   if (path === '/api/reviews') return json({ reviews: await reviewRows(db, 100) });
   if (path === '/api/review' && method === 'POST') {
     const ip = String(request.headers.get('x-real-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'x').trim().slice(0, 45), k = 'rv:' + ip;
@@ -923,7 +993,7 @@ async function handle(request) {
       if (method === 'POST' && cfg.staff.some(s => s.id === String(body.id || ''))) { m[String(body.id)] = newToken(); await db.q("INSERT INTO kv (k, v) VALUES ('stoken', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(m)]); }
       return json({ links: cfg.staff.map(s => ({ id: s.id, name: s.name, token: m[s.id] })) });
     }
-    if (path === '/api/owner/sheet-resync' && method === 'POST') return json(await sheetResync(db, cfg, now, 6));
+    if (path === '/api/owner/sheet-resync' && method === 'POST') return json(await sheetResync(db, cfg, now, 25000));
     if (path === '/api/owner/sheet-sync' && method === 'POST') {
       const r = (await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [String(body.id || '')]))[0]; if (!r) return fail('Booking not found.', 404);
       const res = await sheetPush(db, cfg, [rowOut(r)], { wasDone: !!body.wasDone }); return json({ ok: !res.err, error: res.err || null });
@@ -966,7 +1036,7 @@ async function handle(request) {
       const leaveN = num((await db.q("SELECT COUNT(*) AS n FROM leaves WHERE status = 'pending'"))[0].n);
       let sheetErr = null;   // the last write to the owner's Google Sheet failed — shown on Today so a missed row is never silent
       if (cfg.sheet && cfg.sheet.on) { try { const sr = await db.q('SELECT v FROM kv WHERE k = $1', ['sheet_status']), st = sr[0] ? parse(sr[0].v, null) : null; if (st && st.ok === false && st.err && now.ms - num(st.at) < 172800000) sheetErr = String(st.err).slice(0, 240); } catch (e) { /* ignore */ } }
-      return json({ bookings: rows.map(rowOut), now, cfg: Number(q('cfgv')) === cfg.v ? undefined : cfg, cfgv: cfg.v, sheetErr, leaveN });
+      return json({ bookings: rows.map(rowOut), now, cfg: Number(q('cfgv')) === cfg.v ? undefined : cfg, cfgv: cfg.v, sheetErr, leaveN, sheetPending: await sheetPending(db, cfg, now) });
     }
     if (path === '/api/owner/status' && method === 'POST') return setStatus(db, cfg, body);
     if (path === '/api/owner/undo') return method === 'POST' ? undoRun(db, cfg, body) : undoList(db);
@@ -987,7 +1057,9 @@ async function handle(request) {
       if (body.mode === 'all') { list = (await db.q('SELECT ' + BK + ' FROM bookings ' + (mapped || ledger ? "WHERE status = 'done' " : '') + 'ORDER BY day, start_min LIMIT 5000')).map(rowOut); if (!list.length) return json({ ok: true, n: 0 }); }
       else if (ledger) { const tb = { id: 'LR-TEST00', name: 'Test (nothing is written)', phone: '', items: [{ name: 'Hair Cut (Men)' }], staff: (cfg.staff[0] || {}).id, status: 'done', date: istNow().date, start: 630, total: 340, collected: 340, disp: 60, paid: 340, method: 'upi', created: Date.now() }; list = [tb]; const r = await sheetPush(db, cfg, list, { test: true }); return json({ ok: r.ok, n: 1, error: r.err, info: r.info }); }
       else list = [{ id: 'LR-TEST00', name: 'Test row (safe to delete)', phone: '9999999999', items: [{ name: 'Connection test' }], staff: null, status: mapped ? 'done' : 'new', date: istNow().date, start: 600, total: 0, collected: 0, disp: 0, created: Date.now() }];
-      const r = await sheetPush(db, cfg, list); return json({ ok: r.ok, n: list.length, error: r.err });
+      let r = {};
+      for (let i = 0; i < list.length; i += BATCH) { r = await sheetPush(db, cfg, list.slice(i, i + BATCH)); if (!r.ok) break; }   // in groups, so nothing is marked written without being sent
+      return json({ ok: r.ok, n: list.length, error: r.err });
     }
     if (path === '/api/owner/pin-reset' && method === 'POST') {
       const ph = cleanPhone(body.phone); if (!/^[6-9]\d{9}$/.test(ph)) return fail('Invalid number.'); if (!goodPin(body.pin)) return fail('PIN must be 4 digits.');
@@ -1051,7 +1123,11 @@ async function handle(request) {
 }
 
 async function safe(request) {
-  try { return await handle(request); }
+  try {
+    const res = await handle(request), u = new URL(request.url), where = u.searchParams.get('route') || u.pathname;
+    if (res.status < 300 && !/sheet|cron/.test(where)) kickSync(request.method === 'POST');   // change → write now; otherwise at most once a minute
+    return res;
+  }
   catch (e) {
     if (e && e.code === 'no_db') return json({ error: 'no_db', message: 'The database is not connected yet. In Vercel: Storage → add Neon → connect to this project, then redeploy.' }, 503);
     return json({ error: 'Server error', detail: String(e && e.message || e) }, 500);

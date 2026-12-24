@@ -29,7 +29,7 @@ async function oPoll() {
     const d = await api('/api/owner/state?since=' + Math.max(0, O.since - 1) + '&cfgv=' + O.cfgv, { pin: O.pin });
     if (d.cfg) { O.cfg = d.cfg; O.cfgv = d.cfgv; if (!O.dirty) O.draft = null; }
     if ((d.leaveN || 0) !== (O.leaveN || 0)) { O.leaveN = d.leaveN || 0; const lb = $('#leave-banner'); if (lb) lb.outerHTML = leaveBanner(); }
-    if ((d.sheetErr || null) !== (O.sheetErr || null)) { O.sheetErr = d.sheetErr || null; const sb = $('#sheet-banner'); if (sb) sb.outerHTML = sheetBanner(); }
+    if ((d.sheetErr || null) !== (O.sheetErr || null) || (d.sheetPending != null ? d.sheetPending : null) !== (O.sheetPending != null ? O.sheetPending : null)) { O.sheetErr = d.sheetErr || null; O.sheetPending = d.sheetPending; const sb = $('#sheet-banner'); if (sb) sb.outerHTML = sheetBanner(); }
     const fresh = []; let changed = !!d.cfg;
     d.bookings.forEach(b => {
       const old = O.live.get(b.id); if (!old || old.updated !== b.updated || old.status !== b.status) changed = true;
@@ -55,7 +55,7 @@ function undoHTML() {
   return '<details class="undo-d" id="undo-d"' + (O.undoOpen ? ' open' : '') + '><summary><span>' + ic('undo', 16) + ' Undo a mistake</span><em class="pill">' + l.length + '</em><small>last 15 min</small></summary><ul class="undo-l">' +
     l.map(u => { const m = Math.floor((now - u.created) / 60000), left = Math.max(1, 15 - m); return '<li><div><b>' + esc(u.label) + '</b><small>' + (m < 1 ? 'just now' : m + ' min ago') + ' · ' + left + ' min left</small></div><button class="btn btn-ghost btn-sm" data-act="o-undo" data-arg="' + esc(u.id) + '">' + ic('undo', 14) + ' Undo</button></li>'; }).join('') + '</ul></details>';
 }
-const sheetBanner = () => '<div id="sheet-banner">' + (O.sheetErr ? '<div class="sheet-warn" role="alert"><b>⚠ Google Sheet</b><span>' + esc(O.sheetErr) + '</span></div>' : '') + '</div>';
+const sheetBanner = () => '<div id="sheet-banner">' + (O.sheetErr ? '<div class="sheet-warn" role="alert"><b>⚠ Google Sheet</b><span>' + esc(O.sheetErr) + '</span></div>' : '') + (O.sheetPending == null ? '' : O.sheetPending ? '<p class="sheet-state wait">Google Sheet: saving ' + O.sheetPending + ' change' + (O.sheetPending > 1 ? 's' : '') + '…</p>' : O.sheetErr ? '' : '<p class="sheet-state">' + ic('check', 13) + ' Google Sheet is up to date</p>') + '</div>';
 const undoSlot = () => leaveBanner() + sheetBanner() + '<div id="undo-slot">' + undoHTML() + '</div>';
 async function oUndo(force) {
   if (O.sample || !O.authed) return; if (!force && Date.now() - O.undoAt < 10000) return; O.undoAt = Date.now();
@@ -119,7 +119,7 @@ async function oLogin() {
     O.pin = pin; O.since = 0; O.cfgv = -1; O.live = new Map(); O.firstLoad = true;
     const d = await api('/api/owner/state?since=0&cfgv=-1', { pin });
     O.authed = true; O.checking = false; lsSet('lr.pin', pin); S.pin = pin;
-    O.leaveN = d.leaveN || 0; O.sheetErr = d.sheetErr || null; O.cfg = d.cfg; O.cfgv = d.cfgv; d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
+    O.leaveN = d.leaveN || 0; O.sheetErr = d.sheetErr || null; O.sheetPending = d.sheetPending; O.cfg = d.cfg; O.cfgv = d.cfgv; d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
     O.firstLoad = false; oUpdatePending(); oStartPolling(); renderOwner();
   } catch (e) { O.checking = false; O.authed = false; O.loginErr = e.status === 401 ? 'That PIN is not right.' : e.message; renderLogin(); }
 }
@@ -166,7 +166,7 @@ function schRow(b) {
   return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + (conf && b.attended === 1 ? '<span class="chip good here">Here</span>' : '') + (conf && b.attended === 2 ? '<span class="chip bad">Didn’t come · ' + esc(b.staff ? oStaff(b.staff) : 'team') + ' marked</span>' : '') + (b.status === 'cancelled' && b.attended === 3 ? '<span class="chip bad">Auto-cancelled · ' + esc(b.staff ? oStaff(b.staff) : 'team') + ' didn’t mark</span>' : '') + '</div>' +
     '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
     (!O.sample && (conf || done) ? colourRow(b, 'o-colour') : '') +
-    '<div class="sch-a">' + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
+    '<div class="sch-a">' + (b.status === 'cancelled' && b.attended === 3 ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' They came · collect</button>' : '') + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
     (done ? '<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, thanksFor(b))) + '">' + ic('wa', 14) + ' Thank &amp; ask feedback</a><button class="btn btn-ghost btn-sm" data-act="o-card" data-arg="' + esc(b.phone) + '">★ Card</button>' : '') +
     '<a class="btn btn-ghost btn-sm" href="tel:+91' + esc(b.phone) + '">' + ic('phone', 14) + '</a></div></div></article>';
@@ -180,7 +180,7 @@ function todayHTML() {
   const t = nowIST().date; if (!O.calDate) O.calDate = t;
   const strip = dayStripHTML(O.calDate, 'o-day', -1, 14, dayCount);
   if (O.calDate !== t) {
-    const list = oOn(O.calDate).sort(oSortT), active = list.filter(b => ['new', 'confirmed', 'done', 'noshow'].includes(b.status)), gone = list.filter(b => ['declined', 'cancelled'].includes(b.status));
+    const list = oOn(O.calDate).sort(oSortT), auto = b => b.status === 'cancelled' && b.attended === 3, active = list.filter(b => ['new', 'confirmed', 'done', 'noshow'].includes(b.status) || auto(b)), gone = list.filter(b => ['declined', 'cancelled'].includes(b.status) && !auto(b));
     return undoSlot() + strip + '<div class="cal-h"><h2 class="sec-h">' + longDay(O.calDate) + ' <em class="pill">' + active.length + '</em></h2><button class="btn btn-primary btn-sm" data-act="o-add">' + ic('plus', 16) + ' Add booking</button></div>' +
       (active.length ? active.map(b => b.status === 'new' ? reqCard(b) : schRow(b)).join('') : '<div class="empty sm"><div class="empty-ic">' + ic('cal', 24) + '</div><b>No bookings this day</b><p>Use “Add booking” for walk-ins and phone calls.</p></div>') +
       (gone.length ? '<details class="fold"><summary>Cancelled / declined (' + gone.length + ')</summary>' + gone.map(b => '<div class="gone"><b>' + fmtTime(b.start) + ' · ' + esc(b.name) + '</b><small>' + esc(itemsText(b)) + '</small>' + chip(b.status) + '</div>').join('') + '</details>' : '');
@@ -191,7 +191,7 @@ function todayHTML() {
   const collected = today.filter(b => b.status === 'done').reduce((a, b) => a + b.collected, 0);
   const expected = today.filter(b => b.status === 'confirmed').reduce((a, b) => a + b.total, 0);
   /* confirmed visits on other days (booked ahead, or an earlier day not yet closed) — so Done · collect is never out of sight */
-  const missed = all.filter(b => b.status === 'cancelled' && b.attended === 3 && b.date >= addDays(t, -1)).sort(oSortT), missedH = missed.length ? '<section class="o-missed"><h2 class="sec-h">Not marked by team — auto-cancelled <em class="pill">' + missed.length + '</em></h2>' + missed.map(schRow).join('') + '</section>' : '';
+  const missed = all.filter(b => b.status === 'cancelled' && b.attended === 3 && b.date >= addDays(t, -7) && b.date <= t).sort((a, b) => a.date === b.date ? oSortT(a, b) : a.date < b.date ? 1 : -1), missedH = missed.length ? '<section class="o-missed"><h2 class="sec-h">Not marked by team — auto-cancelled <em class="pill">' + missed.length + '</em></h2>' + missed.map(schRow).join('') + '</section>' : '';
   const later = all.filter(b => b.status === 'confirmed' && b.date !== t).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : oSortT(a, b));
   let ld = '', laterH = later.length ? '<section class="o-later"><h2 class="sec-h">Other days — confirmed <em class="pill">' + later.length + '</em></h2>' + later.map(b => { const h = b.date !== ld ? '<div class="up-d">' + (b.date < t ? 'Earlier — not closed yet · ' : '') + longDay(b.date) + '</div>' : ''; ld = b.date; return h + schRow(b); }).join('') + '</section>' : '';
   return undoSlot() + strip + '<div class="kpis">' + kpi('Requests', reqs.length, reqs.length ? 'waiting for you' : 'all caught up', reqs.length > 0) + kpi('Today', sch.filter(b => b.status !== 'noshow').length, 'bookings') + kpi('Revenue', inr(collected), expected ? '+ ' + inr(expected) + ' expected' : 'collected') + '</div>' +
@@ -406,6 +406,7 @@ function modalHTML() {
       '<label class="fld" id="m-note-w" hidden><span>Note for the balance <em>(optional)</em></span><input id="m-note" maxlength="80" placeholder="e.g. will pay on her next visit"></label>' +
       (old > 0 ? '<label class="fld"><span>Old balance <b class="due-t">' + inr(old) + '</b> — received today (₹)</span><div class="inl"><input id="m-old" inputmode="numeric" value="0"><button type="button" class="btn btn-ghost btn-xs" data-act="o-m-old" data-arg="' + old + '">All ' + inr(old) + '</button></div></label>' : '') +
       '<label class="fld"><span>Disposables used (₹)</span><input id="m-disp" inputmode="numeric" value="' + bookingDisp(oCfg(), b.items) + '"></label><p class="hint" id="m-net">' + modalNet(b.total, bookingDisp(oCfg(), b.items)) + '</p><div class="fld"><span>Paid by</span><div class="chips">' + ['cash', 'upi', 'card'].map(x => '<button class="chip-b' + (m.method === x ? ' on' : '') + '" data-act="o-method" data-arg="' + x + '">' + x.toUpperCase() + '</button>').join('') + '</div></div>' +
+      (m.err ? '<div class="alert bad" role="alert">' + esc(m.err) + '</div>' : '') +
       '<div class="m-act"><button class="btn btn-ghost" data-act="o-close">Cancel</button><button class="btn btn-primary" data-act="o-done" data-arg="' + esc(b.id) + '">Mark done</button></div></div></div>'; }
   if (m.type === 'add') { const a = O.add, t = nowIST().date, cfg = oCfg(), days = Array.from({ length: 8 }, (_, i) => addDays(t, i));
     const picked = cfg.services.filter(s => a.sel.has(s.id)), mins = picked.reduce((x, s) => x + s.mins, 0), total = picked.reduce((x, s) => x + s.price, 0), slots = addSlots(a.date, mins || 30, a.staff);
@@ -464,7 +465,7 @@ async function oSheetSync(loud) {
   try {
     for (let i = 0; i < 12; i++) {
       const r = await api('/api/owner/sheet-resync', { pin: O.pin, body: {} });
-      if (r.skipped) break;
+      if (r.skipped || r.busy) break;
       if (r.error) { O.sheetErr = r.error; if (loud && r.fresh) toast('Saved here, but the Google Sheet said: ' + r.error, 'bad', 7000); if (isOwn() && !O.modal) { const u = $('#undo-slot'); if (u) u.innerHTML = undoSlot(); } break; }
       if (r.sent && O.sheetErr) { O.sheetErr = null; if (isOwn() && !O.modal) { const u = $('#undo-slot'); if (u) u.innerHTML = undoSlot(); } }
       if (!r.pending) break;
@@ -481,7 +482,7 @@ async function oStatus(id, status, extra) {
   try {
     const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status, deferSheet: true }, extra || {}) });
     O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated;
-    oSheetSync(true);
+    setTimeout(() => oSheetSync(true), 6000);
     return d.booking;
   } catch (e) { if (prev) { O.live.set(id, prev); renderOwner(); } throw e; }
 }
@@ -533,14 +534,19 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-done') {
     const g = id => Math.round(+(($('#' + id) || {}).value) || 0), amt = g('m-amt'), dsp = Math.min(amt, g('m-disp')), bk = O.sample ? O.sdata.map.get(arg) : O.live.get(arg);
     const cv = (oCfg().rewards || {}).coinValue || 1, coins = g('m-coins'), paid = ($('#m-paid') || {}).value === '' ? 0 : g('m-paid'), old = g('m-old'), due = Math.max(0, amt - coins * cv - paid), note = (($('#m-note') || {}).value || '').trim();
-    const mth = O.modal.method, pct = O.modal.pct || 0; O.modal = null;
+    const mth = O.modal.method, pct = O.modal.pct || 0, typed = ['m-amt', 'm-coins', 'm-paid', 'm-note', 'm-old', 'm-disp'].map(id => [id, ($('#' + id) || {}).value]); O.modal = null;
     try {
       await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: mth, paid, due, coinpay: 0 } : { collected: amt, disp: dsp, method: mth, paid, coins, note, pct });
       const oldDue = (O.wal[bk && bk.phone] || {}).due || 0;
-      if (!O.sample && old > 0 && oldDue > 0) await api('/api/owner/dues', { pin: O.pin, body: { phone: bk.phone, delta: -Math.min(old, oldDue), note: 'Paid at visit' } });
+      if (!O.sample && old > 0 && oldDue > 0) await api('/api/owner/dues', { pin: O.pin, body: { phone: bk.phone, delta: -Math.min(old, oldDue), note: 'Paid at visit' } })
+        .catch(e => toast('Visit saved, but the old balance was not recorded: ' + e.message + ' Add it under Customers.', 'bad', 9000));   // never reported as "not saved"
       O.modal = null; oWallets(true);
-      toast(due ? 'Done — ' + inr(paid) + ' received · ' + inr(due) + ' balance tracked' : 'Done — ' + inr(amt) + ' recorded', 'good', 7000, { act: 'o-wa-thanks', arg: arg, label: 'Thank on WhatsApp' }); renderOwner();
-    } catch (e) { toast(e.message, 'bad', 5000); }
+      const tabNote = O.sheetPending != null && bk && bk.date !== nowIST().date ? ' · sheet tab ' + dNum(bk.date) + '/' + (+bk.date.slice(5, 7)) : '';
+      toast((due ? 'Done — ' + inr(paid) + ' received · ' + inr(due) + ' balance tracked' : 'Done — ' + inr(amt) + ' recorded') + tabNote, 'good', 7000, { act: 'o-wa-thanks', arg: arg, label: 'Thank on WhatsApp' }); renderOwner();
+    } catch (e) {   // the window comes back exactly as it was filled in
+      O.modal = { type: 'collect', id: arg, method: mth, pct, touched: true, err: 'NOT saved: ' + e.message + ' — tap Mark done again.' }; renderOwner();
+      typed.forEach(([id, v]) => { const el = $('#' + id); if (el && v != null) el.value = v; }); mCalc(); toast('Payment NOT saved', 'bad', 6000);
+    }
     return true;
   }
   if (a === 'o-noshow') { try { await oStatus(arg, 'noshow'); toast('Marked as no-show', 'info'); renderOwner(); } catch (e) { toast(e.message, 'bad'); } return true; }

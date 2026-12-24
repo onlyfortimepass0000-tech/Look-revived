@@ -112,10 +112,22 @@ function lrAddTab_(ss, names, iso) {
   var mi = -1; names.forEach(function (n, i) { if (String(n).replace(/\s+/g, '').toUpperCase() === 'MASTER') mi = i; });
   if (mi < 0) return null;
   var name = lrTabName(iso), copy = ss.getSheets()[mi].copyTo(ss).setName(name);
-  var key = function (n) { var m = /^(\d{1,2})\/(\d{1,2})/.exec(n); return m ? (+m[2]) * 100 + (+m[1]) : -1; }, want = key(name), pos = 1;
-  ss.getSheets().forEach(function (s, i) { var k = key(s.getName()); if (s.getName() !== name && k >= 0 && k < want) pos = i + 2; });
+  var pos = ss.getSheets().length, day = new Date(iso + 'T00:00:00Z').getTime();           // place it right after the latest earlier day
+  for (var k = 1; k <= 14; k++) {
+    var before = lrFindTab(names, new Date(day - k * 86400000).toISOString().slice(0, 10));
+    if (before) { ss.getSheets().forEach(function (s, i) { if (s.getName() === before) pos = i + 2; }); break; }
+  }
   try { ss.setActiveSheet(copy); ss.moveActiveSheet(Math.max(2, pos)); } catch (e) { /* the order is cosmetic */ }
   return name;
+}
+/* Opening the sheet shows today's page — and makes it from MASTER if that day has none yet. */
+function onOpen() {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet(), names = ss.getSheets().map(function (s) { return s.getName(); });
+    var today = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+    var tab = lrFindTab(names, today) || lrAddTab_(ss, names, today);
+    if (tab) ss.setActiveSheet(ss.getSheetByName(tab));
+  } catch (err) { /* never stop the sheet from opening */ }
 }
 function lrRun_(ss, d) {
   var names = ss.getSheets().map(function (s) { return s.getName(); });
