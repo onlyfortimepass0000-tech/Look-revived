@@ -3,6 +3,14 @@
   "outputDirectory": "public",
   "rewrites": [
     {
+      "source": "/book",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/owner",
+      "destination": "/index.html"
+    },
+    {
       "source": "/team",
       "destination": "/index.html"
     },

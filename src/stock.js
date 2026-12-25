@@ -37,7 +37,7 @@ function kCsv(name, rows) {
 const kIsPaid = b => K.d.pays.some(p => p.bill === b.id);
 
 function stockHTML() {
-  const seg = '<div class="k-seg">' + [['stock', 'Stock'], ['bills', 'Bills'], ['ledger', 'Ledger']].map(x => '<button class="' + (K.tab === x[0] ? 'on' : '') + '" data-act="k-tab" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+  const seg = '<div class="k-seg">' + [['stock', 'Stock'], ['bills', 'Bills'], ['ledger', 'Ledger']].map(x => '<button class="' + (K.tab === x[0] ? 'on' : '') + '" data-act="k-tab" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' + (K.d ? '<div class="k-pdf"><button class="btn btn-ghost btn-sm" data-act="k-pdf">' + ic('download', 15) + ' ' + { stock: 'Stock', bills: 'Bills', ledger: 'Ledger' }[K.tab] + ' PDF</button></div>' : '');
   if (!K.d) return '<div class="more-body">' + seg + (K.err ? '<div class="alert bad">' + esc(K.err) + '</div>' : '<div class="skeleton" style="height:120px"></div>') + '</div>';
   return '<div class="more-body k-wrap">' + seg + (K.tab === 'bills' ? kBillsHTML() : K.tab === 'ledger' ? kLedgerHTML() : kStockHTML()) + '</div>';
 }
@@ -106,6 +106,22 @@ function kDistForm() {
   const id = K.form.split(':')[1] || '', x = K.d.dists.find(d => d.id === id) || { name: '', brands: '', opening: 0 };
   return '<section class="card k-form"><h3 class="sec-h">' + (id ? 'Edit distributor' : 'New distributor') + '</h3><label class="fld"><span>Name</span><input id="kd-name" maxlength="60" value="' + esc(x.name) + '"></label><label class="fld"><span>Brands they supply</span><input id="kd-brands" maxlength="80" value="' + esc(x.brands) + '"></label><label class="fld"><span>Balance already owed before you started using this (₹)</span><input id="kd-open" inputmode="numeric" value="' + (x.opening || '') + '" placeholder="0"></label><div class="two"><button class="btn btn-ghost" data-act="k-cancel">Cancel</button><button class="btn btn-primary" data-act="k-dist-save" data-arg="' + esc(id) + '">Save</button></div>' + (id ? '<button class="linkb bad" data-act="k-dist-del" data-arg="' + esc(id) + '">Delete distributor</button>' : '') + '</section>';
 }
+function kPdf() {   // whichever tab is open, for the month (and distributor) on screen
+  const d = K.d, inM = x => x.day >= K.month + '-01' && x.day <= K.month + '-31';
+  if (K.tab === 'stock') {
+    const low = i => i.min > 0 && i.stock <= i.min, by = {}, rows = []; d.items.forEach(i => { const b = i.brand || 'Other'; (by[b] = by[b] || []).push(i); });
+    Object.keys(by).sort().forEach(b => { rows.push({ group: b }); by[b].forEach(i => rows.push([i.name, i.dist ? kDist(i.dist).name : '—', kQty(i.stock) + ' ' + i.unit, i.min ? kQty(i.min) : '—', low(i) ? 'Reorder' : i.stock > 0 ? 'OK' : 'None'])); });
+    return pdfTable({ file: 'stock-' + nowIST().date + '.pdf', title: 'Stock', sub: 'As on ' + longDay(nowIST().date), sums: [['Items', d.items.length], ['In stock', d.items.filter(i => i.stock > 0).length], ['To reorder', d.items.filter(low).length]], cols: [{ t: 'Item', w: 34 }, { t: 'Distributor', w: 28 }, { t: 'In stock', w: 15, r: 1 }, { t: 'Minimum', w: 12, r: 1 }, { t: 'Status', w: 13 }], rows });
+  }
+  if (K.tab === 'bills') {
+    const list = d.bills.filter(b => inM(b) && (!K.dist || b.dist === K.dist)).slice().sort((x, y) => x.day < y.day ? -1 : 1), tot = list.reduce((a, b) => a + b.amount, 0), un = list.filter(b => !kIsPaid(b)).reduce((a, b) => a + b.amount, 0);
+    return pdfTable({ file: 'bills-' + K.month + '.pdf', title: 'Distributor bills', sub: kMonthLabel(K.month) + ' · ' + (K.dist ? kDist(K.dist).name : 'All distributors'), sums: [['Bills', list.length], ['Total', inr(tot)], ['Unpaid', inr(un)]], cols: [{ t: 'Date', w: 20 }, { t: 'Distributor', w: 30 }, { t: 'Invoice no.', w: 18 }, { t: 'Amount', w: 15, r: 1 }, { t: 'Status', w: 17 }], rows: list.map(b => { const p = d.pays.find(x => x.bill === b.id); return [longDay(b.day), kDist(b.dist).name, b.no || '—', inr(b.amount), p ? 'Paid ' + dNum(p.day) + ' ' + mName(p.day) : 'Unpaid']; }) });
+  }
+  const L = kLedger(K.month), S0 = k => L.reduce((a, r) => a + r[k], 0), pays = d.pays.filter(inM).slice().sort((x, y) => x.day < y.day ? -1 : 1), rows = L.map(r => [r.name, kMoney(r.bf), kMoney(r.purch), kMoney(r.paid), kMoney(r.cf)]);
+  rows.push({ total: ['Total', kMoney(S0('bf')), kMoney(S0('purch')), kMoney(S0('paid')), kMoney(S0('cf'))] });
+  if (pays.length) { rows.push({ group: 'Payments made' }); pays.forEach(p => rows.push([kDist(p.dist).name, dNum(p.day) + ' ' + mName(p.day), p.note, inr(p.amount), ''])); }
+  return pdfTable({ file: 'ledger-' + K.month + '.pdf', title: 'Distributor ledger', sub: kMonthLabel(K.month), sums: [['Brought forward', kMoney(S0('bf'))], ['Purchases', kMoney(S0('purch'))], ['Paid', kMoney(S0('paid'))], ['Carry forward', kMoney(S0('cf'))]], cols: [{ t: 'Distributor', w: 30 }, { t: 'Brought fwd', w: 17, r: 1 }, { t: 'Purchases', w: 17, r: 1 }, { t: 'Paid', w: 17, r: 1 }, { t: 'Carry fwd', w: 17, r: 1 }], rows });
+}
 async function stockAct(a, arg) {
   if (!a.startsWith('k-')) return false;
   const re = () => { renderOwner(); };
@@ -149,6 +165,7 @@ async function stockAct(a, arg) {
     const rows = [['Distributor', 'Invoice no.', 'Invoice date', 'Amount', 'Status', 'Paid on', 'Note']].concat(K.d.bills.filter(b => (all || (b.day >= from && b.day <= to)) && (!K.dist || b.dist === K.dist)).slice().sort((x, y) => x.day < y.day ? -1 : 1).map(b => { const p = K.d.pays.find(x => x.bill === b.id); return [kDist(b.dist).name, b.no, b.day, b.amount, p ? 'Paid' : 'Unpaid', p ? p.day : '', b.note]; }));
     kCsv('bills-' + (all ? 'all' : K.month) + '.csv', rows); return true;
   }
+  if (a === 'k-pdf') { try { await kPdf(); } catch (e) { toast('Could not make the PDF: ' + e.message, 'bad', 6000); } return true; }
   if (a === 'k-csv-ledger') {
     kCsv('ledger-' + K.month + '.csv', [['Distributor', 'Brands', 'Brought forward', 'Purchases', 'Paid', 'Carried forward']].concat(kLedger(K.month).map(r => [r.name, r.brands, r.bf, r.purch, r.paid, r.cf]))); return true;
   }

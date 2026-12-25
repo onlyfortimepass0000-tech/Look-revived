@@ -1010,6 +1010,8 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .cl-pick{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}.cl-pick span{display:flex;align-items:center;gap:8px;margin-left:auto}.cl-pick em{font-style:normal;min-width:62px;text-align:center}
 .k-sh{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.k-sh small{color:var(--ink-3)}.k-sh.low b{color:var(--bad)}.k-sh .linkb{text-align:left;font-weight:700}
 .sheet-state{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--good);display:flex;gap:4px;align-items:center}.sheet-state.wait{color:var(--warn)}
+.k-pdf{display:flex;justify-content:flex-end;margin:0 0 10px}
+.app-get{color:var(--accent)}#app-pop .modal-bg{z-index:140}.app-m{max-width:340px;text-align:center}.app-m img{border-radius:22px;display:block;margin:4px auto 10px}.app-m ol{text-align:left;margin:14px 0;padding-left:22px;line-height:1.9}.app-m .btn{margin-top:8px}#brandfoot .btn{margin-top:14px}
 
 </style>
 </head>
@@ -1367,6 +1369,7 @@ function toast(msg, kind, ms, action) {
 
 /* ---------- icons (stroke, 24px grid) ---------- */
 const ICONS = {
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
   drop: '<path d="M12 3.5s6 6.3 6 10.5a6 6 0 0 1-12 0c0-4.2 6-10.5 6-10.5Z"/>', sheet: '<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M4 9.5h16M4 15h16M10 9.5v11"/>',
@@ -2546,6 +2549,64 @@ function oCustomersCsv() {
 }
 
 /* =====================================================================
+   PDF · makes a real A4 PDF on the device (no library, nothing is sent anywhere). Pages are drawn on a canvas so ₹ and the
+   brand fonts come out right on every phone, then wrapped in a small PDF file.
+   pdfTable({ file, title, sub, sums: [[label, value]], cols: [{ t, w, r }], rows: [[...] | { group } | { total: [...] }] })
+   ===================================================================== */
+const PDF_W = 1240, PDF_H = 1754, PDF_M = 80;
+function pdfPages(o) {
+  const pages = [], F = 'Manrope, Arial, sans-serif', tw = o.cols.reduce((a, c) => a + c.w, 0), inner = PDF_W - PDF_M * 2;
+  const cols = []; let cx = PDF_M; o.cols.forEach(c => { const w = c.w / tw * inner; cols.push({ x: cx, w, r: c.r, t: c.t }); cx += w; });
+  let c, y;
+  const fit = (s, w) => { s = String(s == null ? '' : s); if (c.measureText(s).width <= w) return s; while (s.length > 1 && c.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
+  const cell = (s, k) => { const q = cols[k]; s = fit(s, q.w - 20); c.textAlign = q.r ? 'right' : 'left'; c.fillText(s, q.r ? q.x + q.w - 10 : q.x + 10, y); };
+  const head = () => { c.fillStyle = '#1F3D2E'; c.fillRect(PDF_M, y, inner, 46); c.fillStyle = '#fff'; c.font = '700 20px ' + F; y += 30; cols.forEach((q, k) => cell(q.t, k)); y += 16; };
+  const page = () => {
+    const cv = document.createElement('canvas'); cv.width = PDF_W; cv.height = PDF_H; c = cv.getContext('2d'); pages.push(cv);
+    c.fillStyle = '#fff'; c.fillRect(0, 0, PDF_W, PDF_H); c.fillStyle = '#2B1A15';
+    c.save(); c.translate(PDF_M, 64); c.scale(.1, .1); c.fill(new Path2D(LOGO_D), 'evenodd'); c.restore();
+    c.textAlign = 'left'; c.font = '600 40px Fraunces, Georgia, serif'; c.fillText(o.title, PDF_M + 92, 104);
+    c.font = '600 20px ' + F; c.fillStyle = '#6B5A52'; c.fillText(o.sub, PDF_M + 92, 136);
+    y = 176;
+  };
+  page();
+  if (o.sums && o.sums.length) {
+    const w = inner / o.sums.length;
+    o.sums.forEach((s, i) => { const x = PDF_M + i * w; c.fillStyle = '#F6EFE6'; c.fillRect(x, y, w - (i < o.sums.length - 1 ? 12 : 0), 84); c.fillStyle = '#6B5A52'; c.font = '600 18px ' + F; c.textAlign = 'left'; c.fillText(s[0], x + 16, y + 32); c.fillStyle = '#2B1A15'; c.font = '800 26px ' + F; c.fillText(String(s[1]), x + 16, y + 66); });
+    y += 112;
+  }
+  head();
+  const room = h => { if (y + h > PDF_H - 90) { page(); head(); } };
+  o.rows.forEach((r, i) => {
+    if (r.group) { room(96); c.fillStyle = '#F6EFE6'; c.fillRect(PDF_M, y, inner, 42); c.fillStyle = '#2B1A15'; c.font = '800 20px ' + F; c.textAlign = 'left'; c.fillText(fit(r.group, inner - 20), PDF_M + 10, y + 28); y += 42; return; }
+    room(44); const v = r.total || r; if (r.total) { c.fillStyle = '#F6EFE6'; c.fillRect(PDF_M, y, inner, 44); }
+    c.fillStyle = '#2B1A15'; c.font = (r.total ? '800' : '600') + ' 20px ' + F; y += 29; v.forEach((s, k) => cell(s, k)); y += 15;
+    c.fillStyle = '#E6DACB'; c.fillRect(PDF_M, y - 1, inner, 1);
+  });
+  if (!o.rows.length) { c.fillStyle = '#6B5A52'; c.font = '600 22px ' + F; c.textAlign = 'left'; c.fillText('Nothing recorded for this period.', PDF_M + 10, y + 44); }
+  const n = nowIST(); pages.forEach((p, i) => { c = p.getContext('2d'); c.fillStyle = '#8A7A70'; c.font = '600 17px ' + F; c.textAlign = 'left'; c.fillText('Look Revived · made ' + longDay(n.date) + ', ' + fmtTime(n.min), PDF_M, PDF_H - 44); c.textAlign = 'right'; c.fillText('Page ' + (i + 1) + ' of ' + pages.length, PDF_W - PDF_M, PDF_H - 44); });
+  return pages;
+}
+async function pdfTable(o) {
+  try { await Promise.all([document.fonts.load('600 20px Manrope'), document.fonts.load('800 20px Manrope'), document.fonts.load('600 40px Fraunces')]); } catch (e) { /* fallback fonts are fine */ }
+  const enc = new TextEncoder(), parts = [], at = []; let len = 0;
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; }, obj = (n, f) => { at[n] = len; put(n + ' 0 obj\n'); f(); put('\nendobj\n'); };
+  const imgs = pdfPages(o).map(cv => Uint8Array.from(atob(cv.toDataURL('image/jpeg', .9).split(',')[1]), ch => ch.charCodeAt(0)));
+  put('%PDF-1.4\n');
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => put('<< /Type /Pages /Count ' + imgs.length + ' /Kids [' + imgs.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] >>'));
+  imgs.forEach((im, i) => {
+    const p = 3 + i * 3, s = 'q 595 0 0 842 0 0 cm /I Do Q';
+    obj(p, () => put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /I ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>'));
+    obj(p + 1, () => put('<< /Length ' + s.length + ' >>\nstream\n' + s + '\nendstream'));
+    obj(p + 2, () => { put('<< /Type /XObject /Subtype /Image /Width ' + PDF_W + ' /Height ' + PDF_H + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.length + ' >>\nstream\n'); put(im); put('\nendstream'); });
+  });
+  const x = len, n = 3 + imgs.length * 3;
+  put('xref\n0 ' + n + '\n0000000000 65535 f \n' + Array.from({ length: n - 1 }, (_, i) => String(at[i + 1]).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + n + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: 'application/pdf' })); a.download = o.file; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 30000);
+}
+
+/* =====================================================================
    STOCK · Owner → More → Stock. Items with minimum-level alerts, distributor bills (paid / unpaid, CSV),
    and a monthly distributor ledger: brought forward + purchases − payments = carried forward.
    ===================================================================== */
@@ -2584,7 +2645,7 @@ function kCsv(name, rows) {
 const kIsPaid = b => K.d.pays.some(p => p.bill === b.id);
 
 function stockHTML() {
-  const seg = '<div class="k-seg">' + [['stock', 'Stock'], ['bills', 'Bills'], ['ledger', 'Ledger']].map(x => '<button class="' + (K.tab === x[0] ? 'on' : '') + '" data-act="k-tab" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+  const seg = '<div class="k-seg">' + [['stock', 'Stock'], ['bills', 'Bills'], ['ledger', 'Ledger']].map(x => '<button class="' + (K.tab === x[0] ? 'on' : '') + '" data-act="k-tab" data-arg="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' + (K.d ? '<div class="k-pdf"><button class="btn btn-ghost btn-sm" data-act="k-pdf">' + ic('download', 15) + ' ' + { stock: 'Stock', bills: 'Bills', ledger: 'Ledger' }[K.tab] + ' PDF</button></div>' : '');
   if (!K.d) return '<div class="more-body">' + seg + (K.err ? '<div class="alert bad">' + esc(K.err) + '</div>' : '<div class="skeleton" style="height:120px"></div>') + '</div>';
   return '<div class="more-body k-wrap">' + seg + (K.tab === 'bills' ? kBillsHTML() : K.tab === 'ledger' ? kLedgerHTML() : kStockHTML()) + '</div>';
 }
@@ -2653,6 +2714,22 @@ function kDistForm() {
   const id = K.form.split(':')[1] || '', x = K.d.dists.find(d => d.id === id) || { name: '', brands: '', opening: 0 };
   return '<section class="card k-form"><h3 class="sec-h">' + (id ? 'Edit distributor' : 'New distributor') + '</h3><label class="fld"><span>Name</span><input id="kd-name" maxlength="60" value="' + esc(x.name) + '"></label><label class="fld"><span>Brands they supply</span><input id="kd-brands" maxlength="80" value="' + esc(x.brands) + '"></label><label class="fld"><span>Balance already owed before you started using this (₹)</span><input id="kd-open" inputmode="numeric" value="' + (x.opening || '') + '" placeholder="0"></label><div class="two"><button class="btn btn-ghost" data-act="k-cancel">Cancel</button><button class="btn btn-primary" data-act="k-dist-save" data-arg="' + esc(id) + '">Save</button></div>' + (id ? '<button class="linkb bad" data-act="k-dist-del" data-arg="' + esc(id) + '">Delete distributor</button>' : '') + '</section>';
 }
+function kPdf() {   // whichever tab is open, for the month (and distributor) on screen
+  const d = K.d, inM = x => x.day >= K.month + '-01' && x.day <= K.month + '-31';
+  if (K.tab === 'stock') {
+    const low = i => i.min > 0 && i.stock <= i.min, by = {}, rows = []; d.items.forEach(i => { const b = i.brand || 'Other'; (by[b] = by[b] || []).push(i); });
+    Object.keys(by).sort().forEach(b => { rows.push({ group: b }); by[b].forEach(i => rows.push([i.name, i.dist ? kDist(i.dist).name : '—', kQty(i.stock) + ' ' + i.unit, i.min ? kQty(i.min) : '—', low(i) ? 'Reorder' : i.stock > 0 ? 'OK' : 'None'])); });
+    return pdfTable({ file: 'stock-' + nowIST().date + '.pdf', title: 'Stock', sub: 'As on ' + longDay(nowIST().date), sums: [['Items', d.items.length], ['In stock', d.items.filter(i => i.stock > 0).length], ['To reorder', d.items.filter(low).length]], cols: [{ t: 'Item', w: 34 }, { t: 'Distributor', w: 28 }, { t: 'In stock', w: 15, r: 1 }, { t: 'Minimum', w: 12, r: 1 }, { t: 'Status', w: 13 }], rows });
+  }
+  if (K.tab === 'bills') {
+    const list = d.bills.filter(b => inM(b) && (!K.dist || b.dist === K.dist)).slice().sort((x, y) => x.day < y.day ? -1 : 1), tot = list.reduce((a, b) => a + b.amount, 0), un = list.filter(b => !kIsPaid(b)).reduce((a, b) => a + b.amount, 0);
+    return pdfTable({ file: 'bills-' + K.month + '.pdf', title: 'Distributor bills', sub: kMonthLabel(K.month) + ' · ' + (K.dist ? kDist(K.dist).name : 'All distributors'), sums: [['Bills', list.length], ['Total', inr(tot)], ['Unpaid', inr(un)]], cols: [{ t: 'Date', w: 20 }, { t: 'Distributor', w: 30 }, { t: 'Invoice no.', w: 18 }, { t: 'Amount', w: 15, r: 1 }, { t: 'Status', w: 17 }], rows: list.map(b => { const p = d.pays.find(x => x.bill === b.id); return [longDay(b.day), kDist(b.dist).name, b.no || '—', inr(b.amount), p ? 'Paid ' + dNum(p.day) + ' ' + mName(p.day) : 'Unpaid']; }) });
+  }
+  const L = kLedger(K.month), S0 = k => L.reduce((a, r) => a + r[k], 0), pays = d.pays.filter(inM).slice().sort((x, y) => x.day < y.day ? -1 : 1), rows = L.map(r => [r.name, kMoney(r.bf), kMoney(r.purch), kMoney(r.paid), kMoney(r.cf)]);
+  rows.push({ total: ['Total', kMoney(S0('bf')), kMoney(S0('purch')), kMoney(S0('paid')), kMoney(S0('cf'))] });
+  if (pays.length) { rows.push({ group: 'Payments made' }); pays.forEach(p => rows.push([kDist(p.dist).name, dNum(p.day) + ' ' + mName(p.day), p.note, inr(p.amount), ''])); }
+  return pdfTable({ file: 'ledger-' + K.month + '.pdf', title: 'Distributor ledger', sub: kMonthLabel(K.month), sums: [['Brought forward', kMoney(S0('bf'))], ['Purchases', kMoney(S0('purch'))], ['Paid', kMoney(S0('paid'))], ['Carry forward', kMoney(S0('cf'))]], cols: [{ t: 'Distributor', w: 30 }, { t: 'Brought fwd', w: 17, r: 1 }, { t: 'Purchases', w: 17, r: 1 }, { t: 'Paid', w: 17, r: 1 }, { t: 'Carry fwd', w: 17, r: 1 }], rows });
+}
 async function stockAct(a, arg) {
   if (!a.startsWith('k-')) return false;
   const re = () => { renderOwner(); };
@@ -2696,6 +2773,7 @@ async function stockAct(a, arg) {
     const rows = [['Distributor', 'Invoice no.', 'Invoice date', 'Amount', 'Status', 'Paid on', 'Note']].concat(K.d.bills.filter(b => (all || (b.day >= from && b.day <= to)) && (!K.dist || b.dist === K.dist)).slice().sort((x, y) => x.day < y.day ? -1 : 1).map(b => { const p = K.d.pays.find(x => x.bill === b.id); return [kDist(b.dist).name, b.no, b.day, b.amount, p ? 'Paid' : 'Unpaid', p ? p.day : '', b.note]; }));
     kCsv('bills-' + (all ? 'all' : K.month) + '.csv', rows); return true;
   }
+  if (a === 'k-pdf') { try { await kPdf(); } catch (e) { toast('Could not make the PDF: ' + e.message, 'bad', 6000); } return true; }
   if (a === 'k-csv-ledger') {
     kCsv('ledger-' + K.month + '.csv', [['Distributor', 'Brands', 'Brought forward', 'Purchases', 'Paid', 'Carried forward']].concat(kLedger(K.month).map(r => [r.name, r.brands, r.bf, r.purch, r.paid, r.cf]))); return true;
   }
@@ -3462,6 +3540,45 @@ function startSample() {
 }
 
 /* =====================================================================
+   HOME-SCREEN APPS · customer, owner and stylist each install as their own app with their own icon. Each lives at its own
+   address (/book, /owner, /s/<private link>) because a phone treats one address as one app.
+   ===================================================================== */
+const APPS = { customer: { name: 'Look Revived', path: '/book' }, owner: { name: 'LR Owner', path: '/owner' }, team: { name: 'LR Team', path: '' } };
+let appPrompt = null, appKindNow = '';
+const appKind = () => UI.view === 'team' ? 'team' : isOwn() ? 'owner' : 'customer';
+const appInstalled = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const appOffer = () => !appInstalled() && (UI.view !== 'team' || !!T.me);
+function appSync() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const k = appKind(), a = APPS[k]; if (k === 'team' && !T.me) return;
+  if (k !== 'team' && location.pathname !== a.path) { try { history.replaceState(history.state, '', a.path + location.search + (location.hash || (k === 'owner' ? '#/owner' : '#/book'))); } catch (e) { /* keep the old address */ } }
+  if (k === appKindNow) return; appKindNow = k; appPrompt = null;
+  const put = (sel, tag, attrs) => { let e = document.head.querySelector(sel); if (!e) { e = document.createElement(tag); document.head.appendChild(e); } Object.keys(attrs).forEach(n => e.setAttribute(n, attrs[n])); };
+  put('link[rel="manifest"]', 'link', { rel: 'manifest', href: k === 'team' ? '/api/app-manifest?t=' + T.me : '/' + k + '.webmanifest' });
+  put('link[rel="apple-touch-icon"]', 'link', { rel: 'apple-touch-icon', href: '/icons/' + k + '-192.png' });
+  put('meta[name="apple-mobile-web-app-title"]', 'meta', { name: 'apple-mobile-web-app-title', content: a.name });
+}
+const appBtn = () => appOffer() ? '<button class="ib app-get" data-app="open" aria-label="Download app to home screen" title="Download app">' + ic('download', 19) + '</button>' : '';
+const appFootBtn = () => appOffer() ? '<button class="btn btn-ghost btn-sm" data-app="open">' + ic('download', 16) + ' Download the app</button>' : '';
+function appSheet() {
+  const k = appKind(), ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), mob = ios || /android/i.test(navigator.userAgent);
+  const steps = ios ? ['Tap the <b>Share</b> button in Safari', 'Tap <b>Add to Home Screen</b>', 'Tap <b>Add</b>'] : mob ? ['Tap <b>⋮</b> at the top right of Chrome', 'Tap <b>Add to Home screen</b> or <b>Install app</b>', 'Tap <b>Install</b>'] : ['Open the browser menu', 'Choose <b>Install</b> or <b>Add to Home screen</b>'];
+  let h = $('#app-pop'); if (!h) { h = document.createElement('div'); h.id = 'app-pop'; document.body.appendChild(h); }
+  h.innerHTML = '<div class="modal-bg" data-app="close"><div class="modal app-m" role="dialog" aria-label="Download app"><img src="/icons/' + k + '-192.png" width="84" height="84" alt=""><h2>' + esc(APPS[k].name) + '</h2><p class="muted">Keep it on your home screen and open it like any other app.</p>' +
+    (appPrompt ? '<button class="btn btn-primary btn-lg btn-block" data-app="install">' + ic('download', 18) + ' Download</button>' : '<ol>' + steps.map(s => '<li>' + s + '</li>').join('') + '</ol>') +
+    '<button class="btn btn-ghost btn-block" data-app="close">Close</button></div></div>';
+}
+const appClose = () => { const h = $('#app-pop'); if (h) h.remove(); };
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); appPrompt = e; if ($('#app-pop')) appSheet(); });
+window.addEventListener('appinstalled', () => { appPrompt = null; appClose(); toast('Added to your home screen', 'good'); });
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-app]'); if (!t) return; const a = t.getAttribute('data-app');
+  if (a === 'open') appSheet();
+  else if (a === 'install' && appPrompt) { const p = appPrompt; appPrompt = null; appClose(); try { await p.prompt(); } catch (x) { /* dismissed */ } }
+  else if (a === 'close' && (e.target === t || t.tagName === 'BUTTON')) appClose();
+});
+
+/* =====================================================================
    APP · header, routing, boot
    ===================================================================== */
 const UI = { view: 'book' };
@@ -3481,11 +3598,11 @@ function toggleTheme() { lsSet(THEME_KEY, curTheme() === 'dark' ? 'light' : 'dar
 function renderHeader() {
   applySeason();
   const own = isOwn(), tm = UI.view === 'team', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
-  if (tm) { $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><span class="brand"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></span><span class="role">Team</span><div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button></div></div></header>'; return; }
+  if (tm) { $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><span class="brand"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></span><span class="role">Team</span><div class="hdr-r">' + appBtn() + '<button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button></div></div></header>'; return; }
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></a>' +
     (own ? '<span class="role">' + 'Owner' + '</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a><a class="' + (UI.view === 'reviews' ? 'on' : '') + '" href="#/reviews">Reviews</a></nav>') +
-    '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
+    '<div class="hdr-r">' + appBtn() + '<button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
     (own ? '<a class="btn btn-ghost btn-xs sw-link" href="#/book">Customer</a>' : '') + '</div></div></header>';
 }
 
@@ -3496,13 +3613,13 @@ function navigate(view, tab) {
 }
 function route() {
   const sm = location.pathname.match(/^\/s\/([0-9a-f]{30,})\/?$/); if (sm) T.me = sm[1];
-  const h = T.me ? '#/team' : location.hash || (/^\/team\/?$/.test(location.pathname) ? '#/team' : '#/book'), m = h.match(/^#\/owner(?:\/(\w+))?/);
+  const h = T.me ? '#/team' : location.hash || (/^\/team\/?$/.test(location.pathname) ? '#/team' : /^\/owner\/?$/.test(location.pathname) ? '#/owner' : '#/book'), m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
   if (h.startsWith('#/team')) UI.view = 'team';
   else if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
   else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : h.startsWith('#/reviews') ? 'reviews' : 'book';
   const tv = UI.view === 'team'; document.body.classList.toggle('m-owner', isOwn() || tv); document.body.classList.toggle('m-team', tv); document.body.classList.toggle('m-cust', !isOwn() && !tv);
-  renderHeader();
+  appSync(); renderHeader(); renderFoot();
   if (tv) { document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + ' · Team'; tEnter(); return; }
   clearInterval(tPollT); renderView();
 }
@@ -3547,7 +3664,7 @@ setInterval(() => { if (document.hidden) return; if (UI.view === 'my' && C.my.so
 setInterval(() => { if (!document.hidden && !isOwn() && UI.view !== 'team') cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
-function renderFoot() { const f = $('#brandfoot'); if (f && !f.firstChild) f.innerHTML = '<span class="lg-mark">' + logoSVG() + '</span><b>Look Revived</b><em>Where Beauty Meets Trend</em><small>Penrose, Shop No. 10, near Hiranandani Foundation School, Hiranandani Estate, Godhbunder Road, Thane (W) 400607</small><a href="tel:+919833789116">98337 89116</a>'; }
+function renderFoot() { const f = $('#brandfoot'); if (f && !f.firstChild) f.innerHTML = '<span class="lg-mark">' + logoSVG() + '</span><b>Look Revived</b><em>Where Beauty Meets Trend</em><small>Penrose, Shop No. 10, near Hiranandani Foundation School, Hiranandani Estate, Godhbunder Road, Thane (W) 400607</small><a href="tel:+919833789116">98337 89116</a>' + appFootBtn(); }
 function hideSplash() { const sp = $('#splash'); if (!sp) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }
 setTimeout(hideSplash, 6000);   // never keep the splash on screen if the network is slow
 async function boot() {

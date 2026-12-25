@@ -797,6 +797,11 @@ async function autoCancelStale(db, now) {
 async function handle(request) {
   const url = new URL(request.url), method = request.method;
   let path = url.searchParams.get('route'); path = '/api/' + (path != null ? path : url.pathname.replace(/^\/api\/?/, '')).replace(/^\/+/, '');
+  if (path === '/api/app-manifest') {   // the stylist's own home-screen app opens their own private link
+    const t = String(url.searchParams.get('t') || ''); if (!/^[0-9a-f]{30,64}$/.test(t)) return fail('Not found.', 404);
+    const icons = [192, 512].flatMap(s => ['any', 'maskable'].map(purpose => ({ src: '/icons/team-' + s + '.png', sizes: s + 'x' + s, type: 'image/png', purpose })));
+    return new Response(JSON.stringify({ id: '/s/' + t, name: 'Look Revived Team', short_name: 'LR Team', start_url: '/s/' + t, scope: '/s/' + t, display: 'standalone', background_color: '#F4EBE2', theme_color: '#2B1A15', icons }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'private, no-store' } });
+  }
   const db = getDb(); await ensure(db);
   const cfg = await getConfig(db, path.startsWith('/api/owner/')), now = istNow();
   let body = {};
