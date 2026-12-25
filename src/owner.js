@@ -573,6 +573,7 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-a-save') {
     const x = O.add; x.name = ($('#a-name') || {}).value || x.name; x.phone = ($('#a-phone') || {}).value || x.phone;
     if (O.sample) { toast('Sample view — switch to live to add real bookings.', 'info'); return true; }
+    if (x.date < nowIST().date) { x.date = nowIST().date; x.time = null; x.err = 'A new day has started. Pick the time again for today.'; renderOwner(); return true; }
     try { const d = await api('/api/owner/book', { pin: O.pin, body: { name: x.name, phone: x.phone, items: Array.from(x.sel), date: x.date, start: x.time, staff: x.staff || undefined } }); O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated; O.modal = null; O.calDate = d.booking.date; toast('Booking added', 'good'); renderOwner(); }
     catch (e) { x.err = e.message; oRefreshModal(); }
     return true;
