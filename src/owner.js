@@ -40,7 +40,7 @@ async function oPoll() {
     if (fresh.length && !O.firstLoad) oAlert(fresh);
     O.firstLoad = false;
     oUpdatePending(); oWallets(); oUndo();
-    if (changed && isOwn() && !O.modal && !oEditing() && !oDraftTab()) renderOwner();
+    if (changed && isOwn() && !O.modal && !oEditing() && !oDraftTab() && !(O.tab === 'more' && O.more === 'stock' && K.form)) renderOwner();
     else if (isOwn()) oUpdateBadges();
   } catch (e) {
     if (e.status === 401) { O.authed = false; O.loginErr = 'PIN changed — please sign in again.'; lsDel('lr.pin'); if (isOwn()) renderOwner(); }
