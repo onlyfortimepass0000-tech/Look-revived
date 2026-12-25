@@ -76,6 +76,19 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'pin') oLogin();
   if (e.key === 'Enter' && e.target.id === 'tpin') { const b = document.querySelector('[data-act="t-login"]'); if (b) b.click(); }
 });
+/* The app is often left open overnight: when the date changes, every screen moves to the new day, so nothing is booked on yesterday by mistake. */
+let dayShown = nowIST().date;
+function dayRoll() {
+  const t = nowIST().date; if (t === dayShown || O.sample) return;
+  if (isOwn() && (O.modal || oEditing())) return;   // someone is typing: move on as soon as they finish
+  const was = dayShown; dayShown = t;
+  if (!O.calDate || O.calDate <= was) O.calDate = t;
+  if (K.month === was.slice(0, 7)) K.month = t.slice(0, 7);
+  if (C.date && C.date < t) { C.date = t; C.time = null; if (C.step > 2) C.step = 2; }
+  if (UI.view === 'team') tPoll(); else if (isOwn()) { if (O.authed && !oDraftTab()) renderOwner(); } else if (UI.view === 'book') renderBook();
+}
+setInterval(dayRoll, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) dayRoll(); });
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (UI.view === 'team') { tPoll(); return; } if (!isOwn()) cRefreshConfig(); if (isOwn()) oPoll(); else if (UI.view === 'my') cLoadMy(true); } });
