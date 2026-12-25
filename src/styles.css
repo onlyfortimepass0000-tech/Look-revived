@@ -999,3 +999,14 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .sheet-state{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--good);display:flex;gap:4px;align-items:center}.sheet-state.wait{color:var(--warn)}
 .k-pdf{display:flex;justify-content:flex-end;margin:0 0 10px}
 .app-get{color:var(--accent)}#app-pop .modal-bg{z-index:140}.app-m{max-width:340px;text-align:center}.app-m img{border-radius:22px;display:block;margin:4px auto 10px}.app-m ol{text-align:left;margin:14px 0;padding-left:22px;line-height:1.9}.app-m .btn{margin-top:8px}#brandfoot .btn{margin-top:14px}
+.k-form .two{align-items:end}.k-form .two:last-child{margin-top:16px}
+.k-form input[type=date]{width:100%;box-sizing:border-box;min-height:50px;padding:0 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface-2,var(--bg));color:var(--ink);font:600 16px var(--sans);-webkit-appearance:none;appearance:none}
+@media (max-width:600px){
+body.m-cust .app-hdr .hdr-in{flex-wrap:wrap;height:auto;padding:8px 12px 6px;gap:6px 8px}
+body.m-cust .app-hdr .brand{flex:1;min-width:0}body.m-cust .app-hdr .bn{display:block;max-width:none}
+body.m-cust .app-hdr .tabs{order:3;flex:0 0 100%;display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;margin:0}
+body.m-cust .app-hdr .tabs a{justify-content:center;gap:5px;padding:8px 11px;font-size:13.5px}
+body.m-cust .app-hdr .tabs em{position:static;box-shadow:none;line-height:17px}
+.bar-s b{font-size:18px;white-space:nowrap}.bar .btn{min-width:0}
+}
+@media (max-width:350px){.bar-s b{font-size:15px;overflow:hidden;text-overflow:ellipsis}.bar .btn{padding:12px 11px;font-size:14px}body.m-cust .app-hdr .tabs a{padding:8px 7px;font-size:12.5px}}

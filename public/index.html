@@ -7,6 +7,8 @@
 <meta name="description" content="Book your salon visit with Look Revived.">
 <meta name="theme-color" content="#2B1A15">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-110 -60 900 895'%3E%3Cstyle%3Epath%7Bfill:%23111%7D@media(prefers-color-scheme:dark)%7Bpath%7Bfill:%23fff%7D%7D%3C/style%3E%3Cpath fill-rule='evenodd' d='M298 770C294 768 289 763 287 759C280 750 277 749 264 749C253 750 249 751 235 758C223 764 222 764 212 759C204 755 202 750 207 743C212 738 224 733 251 725C277 718 281 716 281 703C281 691 277 687 252 673C207 647 190 636 171 617C153 599 143 586 134 568C127 553 123 549 117 550C109 551 105 557 96 578C78 622 74 626 53 625C39 624 36 622 35 611C34 604 28 598 19 596C8 594 0 589 0 584C-0 582 8 575 14 570C30 560 37 545 46 505C55 460 58 449 71 427C78 414 79 412 82 401C87 376 92 373 143 365C153 364 165 362 170 360C187 354 199 353 230 351C264 348 255 355 308 294C343 254 354 234 354 214C354 202 353 200 340 190C328 180 322 161 319 118C317 85 335 69 375 69C408 69 417 74 422 94C427 114 437 128 465 152C475 162 475 162 486 165C493 167 500 169 503 170C505 170 509 170 510 170C516 171 541 166 565 159C573 157 583 149 585 144C589 137 588 130 580 118C575 111 569 98 567 88C565 83 563 75 561 72C551 51 556 33 574 19C608 -5 639 -7 656 15C665 27 668 39 671 66C672 86 673 94 677 111C679 125 681 146 681 172C681 206 679 215 666 242C639 300 639 302 639 329C639 347 639 348 642 361C649 387 647 405 636 426C628 443 626 451 625 489C623 548 629 623 638 655C640 661 644 674 646 682C658 721 658 752 648 762C640 769 619 773 582 774C546 775 544 772 549 738C552 719 552 704 549 692C540 661 540 657 540 600C540 557 539 540 536 518C531 482 530 466 528 407C526 347 528 328 535 304C554 244 553 235 528 226C515 222 498 214 493 210C491 209 485 202 479 195C453 166 448 162 431 162C418 162 413 167 414 185C414 200 413 199 440 240C457 266 457 266 473 311C488 353 487 348 486 390C486 429 485 438 481 466C477 499 474 504 460 508C452 511 448 513 442 519C435 525 432 526 419 527C403 529 394 528 382 526C364 522 345 523 340 528C337 531 337 546 340 559C344 579 345 621 343 670C340 715 340 716 372 723C409 732 421 742 405 753C394 760 388 760 376 752C368 747 364 746 352 746C339 746 335 748 329 757C317 776 309 779 298 770Z'/%3E%3C/svg%3E">
+<script>/* pick the right home-screen app before the page loads, so Install is ready as early as possible */
+(function(){var p=location.pathname,s=p.match(/^\/s\/([0-9a-f]{30,})/),k=s?'':/^\/owner/.test(p)||/^#\/owner/.test(location.hash)?'owner':'customer';if(!/^http/.test(location.protocol)||/^\/team/.test(p))return;var l=document.createElement('link');l.rel='manifest';l.href=s?'/api/app-manifest?t='+s[1]:'/'+k+'.webmanifest';document.head.appendChild(l)})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -1012,6 +1014,17 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .sheet-state{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--good);display:flex;gap:4px;align-items:center}.sheet-state.wait{color:var(--warn)}
 .k-pdf{display:flex;justify-content:flex-end;margin:0 0 10px}
 .app-get{color:var(--accent)}#app-pop .modal-bg{z-index:140}.app-m{max-width:340px;text-align:center}.app-m img{border-radius:22px;display:block;margin:4px auto 10px}.app-m ol{text-align:left;margin:14px 0;padding-left:22px;line-height:1.9}.app-m .btn{margin-top:8px}#brandfoot .btn{margin-top:14px}
+.k-form .two{align-items:end}.k-form .two:last-child{margin-top:16px}
+.k-form input[type=date]{width:100%;box-sizing:border-box;min-height:50px;padding:0 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface-2,var(--bg));color:var(--ink);font:600 16px var(--sans);-webkit-appearance:none;appearance:none}
+@media (max-width:600px){
+body.m-cust .app-hdr .hdr-in{flex-wrap:wrap;height:auto;padding:8px 12px 6px;gap:6px 8px}
+body.m-cust .app-hdr .brand{flex:1;min-width:0}body.m-cust .app-hdr .bn{display:block;max-width:none}
+body.m-cust .app-hdr .tabs{order:3;flex:0 0 100%;display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;margin:0}
+body.m-cust .app-hdr .tabs a{justify-content:center;gap:5px;padding:8px 11px;font-size:13.5px}
+body.m-cust .app-hdr .tabs em{position:static;box-shadow:none;line-height:17px}
+.bar-s b{font-size:18px;white-space:nowrap}.bar .btn{min-width:0}
+}
+@media (max-width:350px){.bar-s b{font-size:15px;overflow:hidden;text-overflow:ellipsis}.bar .btn{padding:12px 11px;font-size:14px}body.m-cust .app-hdr .tabs a{padding:8px 7px;font-size:12.5px}}
 
 </style>
 </head>
@@ -2610,7 +2623,7 @@ async function pdfTable(o) {
    STOCK · Owner → More → Stock. Items with minimum-level alerts, distributor bills (paid / unpaid, CSV),
    and a monthly distributor ledger: brought forward + purchases − payments = carried forward.
    ===================================================================== */
-const K = { d: null, tab: 'stock', month: nowIST().date.slice(0, 7), dist: '', form: '', busy: false, err: '', billLines: 1 };
+const K = { d: null, tab: 'stock', month: nowIST().date.slice(0, 7), dist: '', form: '', busy: false, err: '' };
 const kMoney = n => (n < 0 ? '−' : '') + inr(Math.abs(n));
 const kQty = n => String(Math.round(n * 100) / 100);
 const kMonthLabel = m => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m.slice(5) - 1] + ' ' + m.slice(0, 4);
@@ -2688,12 +2701,10 @@ function kBillsHTML() {
   return h;
 }
 function kBillForm() {
-  const d = K.d, t = nowIST().date, rows = [];
-  for (let i = 0; i < K.billLines; i++) rows.push('<div class="two"><label class="fld"><span>' + (i ? '' : 'Items received (optional)') + '</span><select id="kb-i' + i + '"><option value="">— item —</option>' + d.items.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('') + '</select></label><label class="fld"><span>' + (i ? '' : 'Qty') + '</span><input id="kb-q' + i + '" inputmode="decimal" placeholder="0"></label></div>');
+  const d = K.d, t = nowIST().date;
   return '<section class="card k-form"><h3 class="sec-h">New distributor bill</h3><label class="fld"><span>Distributor</span><select id="kb-d"><option value="">Choose…</option>' + d.dists.map(x => '<option value="' + esc(x.id) + '"' + (x.id === K.dist ? ' selected' : '') + '>' + esc(x.name) + ' (' + esc(x.brands) + ')</option>').join('') + '</select></label>' +
     '<div class="two"><label class="fld"><span>Invoice number</span><input id="kb-no" maxlength="30"></label><label class="fld"><span>Invoice date</span><input id="kb-day" type="date" value="' + t + '"></label></div>' +
-    '<label class="fld"><span>Amount ₹</span><input id="kb-amt" inputmode="numeric"></label>' + rows.join('') + '<button class="linkb" data-act="k-bill-line">+ Another item</button>' +
-    '<label class="k-chk"><input type="checkbox" id="kb-paid"> Already paid</label><label class="fld"><span>Note (optional)</span><input id="kb-note" maxlength="80"></label>' +
+    '<label class="fld"><span>Amount ₹</span><input id="kb-amt" inputmode="numeric"></label>' +
     '<div class="two"><button class="btn btn-ghost" data-act="k-cancel">Cancel</button><button class="btn btn-primary" data-act="k-bill-save">Save bill</button></div></section>';
 }
 function kLedgerHTML() {
@@ -2736,7 +2747,7 @@ async function stockAct(a, arg) {
   if (a === 'k-shade') { K.shade = arg; re(); return true; }
   if (a === 'k-tab') { K.tab = arg; K.form = ''; re(); return true; }
   if (a === 'k-month') { K.month = kShift(K.month, +arg); re(); return true; }
-  if (a === 'k-cancel') { K.form = ''; K.billLines = 1; re(); return true; }
+  if (a === 'k-cancel') { K.form = ''; re(); return true; }
   if (a === 'k-item-new') { K.form = 'item'; re(); return true; }
   if (a === 'k-item-edit') { K.form = 'item:' + arg; re(); const f = $('.k-form'); if (f) f.scrollIntoView({ block: 'center' }); return true; }
   if (a === 'k-item-save') {
@@ -2750,13 +2761,11 @@ async function stockAct(a, arg) {
     const txt = Object.keys(by).map(did => (did ? kDist(did).name : 'Other') + ':\n' + by[did].map(i => '• ' + i.name + ' — have ' + kQty(i.stock) + ' ' + i.unit).join('\n')).join('\n\n');
     try { await navigator.clipboard.writeText(txt); toast('Reorder list copied', 'good'); } catch (e) { window.prompt('Copy the list', txt); } return true;
   }
-  if (a === 'k-bill-new') { K.form = 'bill'; K.billLines = 1; re(); return true; }
-  if (a === 'k-bill-line') { K.billLines = Math.min(12, K.billLines + 1); const keep = []; for (let i = 0; i < K.billLines - 1; i++) keep.push([kv_('kb-i' + i), kv_('kb-q' + i)]); const sv = ['kb-d', 'kb-no', 'kb-day', 'kb-amt', 'kb-note'].map(kv_), pd = (document.getElementById('kb-paid') || {}).checked; re(); ['kb-d', 'kb-no', 'kb-day', 'kb-amt', 'kb-note'].forEach((id, j) => { const e = document.getElementById(id); if (e && sv[j]) e.value = sv[j]; }); keep.forEach((k, i) => { const x = document.getElementById('kb-i' + i), y = document.getElementById('kb-q' + i); if (x) x.value = k[0]; if (y) y.value = k[1]; }); const pc = document.getElementById('kb-paid'); if (pc) pc.checked = !!pd; return true; }
+  if (a === 'k-bill-new') { K.form = 'bill'; re(); return true; }
   if (a === 'k-bill-save') {
-    const lines = []; for (let i = 0; i < K.billLines; i++) { const it = kv_('kb-i' + i), q = parseFloat(kv_('kb-q' + i)); if (it && q > 0) lines.push({ item: it, qty: q }); }
-    const body = { op: 'bill.add', dist: kv_('kb-d'), no: kv_('kb-no'), day: kv_('kb-day'), amount: kv_('kb-amt'), note: kv_('kb-note'), paid: !!(document.getElementById('kb-paid') || {}).checked, lines };
+    const body = { op: 'bill.add', dist: kv_('kb-d'), no: kv_('kb-no'), day: kv_('kb-day'), amount: kv_('kb-amt') };
     if (!body.dist) { toast('Choose the distributor.', 'bad'); return true; }
-    if (await stockOp(body, 'Bill saved')) { K.form = ''; K.billLines = 1; K.dist = body.dist === K.dist ? K.dist : K.dist; if (body.day) K.month = body.day.slice(0, 7); } re(); return true;
+    if (await stockOp(body, 'Bill saved')) { K.form = ''; K.dist = body.dist === K.dist ? K.dist : K.dist; if (body.day) K.month = body.day.slice(0, 7); } re(); return true;
   }
   if (a === 'k-pay') { await stockOp({ op: 'bill.pay', id: arg, day: nowIST().date }, 'Marked paid'); re(); return true; }
   if (a === 'k-unpay') { await stockOp({ op: 'bill.unpay', id: arg }, 'Marked unpaid'); re(); return true; }
@@ -3552,7 +3561,7 @@ function appSync() {
   if (!/^https?:$/.test(location.protocol)) return;
   const k = appKind(), a = APPS[k]; if (k === 'team' && !T.me) return;
   if (k !== 'team' && location.pathname !== a.path) { try { history.replaceState(history.state, '', a.path + location.search + (location.hash || (k === 'owner' ? '#/owner' : '#/book'))); } catch (e) { /* keep the old address */ } }
-  if (k === appKindNow) return; appKindNow = k; appPrompt = null;
+  if (k === appKindNow) return; if (appKindNow) appPrompt = null; appKindNow = k;
   const put = (sel, tag, attrs) => { let e = document.head.querySelector(sel); if (!e) { e = document.createElement(tag); document.head.appendChild(e); } Object.keys(attrs).forEach(n => e.setAttribute(n, attrs[n])); };
   put('link[rel="manifest"]', 'link', { rel: 'manifest', href: k === 'team' ? '/api/app-manifest?t=' + T.me : '/' + k + '.webmanifest' });
   put('link[rel="apple-touch-icon"]', 'link', { rel: 'apple-touch-icon', href: '/icons/' + k + '-192.png' });
@@ -3560,21 +3569,29 @@ function appSync() {
 }
 const appBtn = () => appOffer() ? '<button class="ib app-get" data-app="open" aria-label="Download app to home screen" title="Download app">' + ic('download', 19) + '</button>' : '';
 const appFootBtn = () => appOffer() ? '<button class="btn btn-ghost btn-sm" data-app="open">' + ic('download', 16) + ' Download the app</button>' : '';
-function appSheet() {
-  const k = appKind(), ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), mob = ios || /android/i.test(navigator.userAgent);
-  const steps = ios ? ['Tap the <b>Share</b> button in Safari', 'Tap <b>Add to Home Screen</b>', 'Tap <b>Add</b>'] : mob ? ['Tap <b>⋮</b> at the top right of Chrome', 'Tap <b>Add to Home screen</b> or <b>Install app</b>', 'Tap <b>Install</b>'] : ['Open the browser menu', 'Choose <b>Install</b> or <b>Add to Home screen</b>'];
-  let h = $('#app-pop'); if (!h) { h = document.createElement('div'); h.id = 'app-pop'; document.body.appendChild(h); }
-  h.innerHTML = '<div class="modal-bg" data-app="close"><div class="modal app-m" role="dialog" aria-label="Download app"><img src="/icons/' + k + '-192.png" width="84" height="84" alt=""><h2>' + esc(APPS[k].name) + '</h2><p class="muted">Keep it on your home screen and open it like any other app.</p>' +
-    (appPrompt ? '<button class="btn btn-primary btn-lg btn-block" data-app="install">' + ic('download', 18) + ' Download</button>' : '<ol>' + steps.map(s => '<li>' + s + '</li>').join('') + '</ol>') +
+const appIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+let appWait = 0;
+/* One tap opens the phone's own Install box. The browser decides when a page may show it (a first-time visitor may have to
+   wait a few seconds), so until then the button waits for it. iPhones have no install box at all, only Share → Add to Home Screen. */
+async function appInstall() {
+  if (!appPrompt) { appSheet('wait'); clearTimeout(appWait); appWait = setTimeout(() => { if ($('#app-pop') && !appPrompt) appSheet('none'); }, 40000); return; }
+  const p = appPrompt; appPrompt = null; clearTimeout(appWait);
+  try { await p.prompt(); appClose(); } catch (e) { appPrompt = p; appSheet('ready'); }   // the browser wants a fresh tap
+}
+function appSheet(st) {
+  const k = appKind(); let h = $('#app-pop'); if (!h) { h = document.createElement('div'); h.id = 'app-pop'; document.body.appendChild(h); }
+  h.innerHTML = '<div class="modal-bg" data-app="close"><div class="modal app-m" role="dialog" aria-label="Install app"><img src="/icons/' + k + '-192.png" width="84" height="84" alt=""><h2>' + esc(APPS[k].name) + '</h2>' +
+    (st === 'ready' ? '<button class="btn btn-primary btn-lg btn-block" data-app="install">' + ic('download', 18) + ' Install</button>' : st === 'wait' ? '<button class="btn btn-primary btn-lg btn-block" disabled>Getting it ready…</button>' :
+      '<p class="muted">' + (appIOS ? 'On iPhone, tap <b>Share</b>, then <b>Add to Home Screen</b>.' : 'It may already be installed, so check your home screen. If not, open this page in Chrome and tap download again.') + '</p>') +
     '<button class="btn btn-ghost btn-block" data-app="close">Close</button></div></div>';
 }
-const appClose = () => { const h = $('#app-pop'); if (h) h.remove(); };
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); appPrompt = e; if ($('#app-pop')) appSheet(); });
+const appClose = () => { clearTimeout(appWait); const h = $('#app-pop'); if (h) h.remove(); };
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); appPrompt = e; if ($('#app-pop')) { if (navigator.userActivation && navigator.userActivation.isActive) appInstall(); else appSheet('ready'); } });
 window.addEventListener('appinstalled', () => { appPrompt = null; appClose(); toast('Added to your home screen', 'good'); });
-document.addEventListener('click', async e => {
+document.addEventListener('click', e => {
   const t = e.target.closest('[data-app]'); if (!t) return; const a = t.getAttribute('data-app');
-  if (a === 'open') appSheet();
-  else if (a === 'install' && appPrompt) { const p = appPrompt; appPrompt = null; appClose(); try { await p.prompt(); } catch (x) { /* dismissed */ } }
+  if (a === 'open' && appIOS) appSheet('none');
+  else if (a === 'open' || a === 'install') appInstall();
   else if (a === 'close' && (e.target === t || t.tagName === 'BUTTON')) appClose();
 });
 
