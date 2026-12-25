@@ -1032,6 +1032,7 @@ body.m-cust .app-hdr .tabs em{position:static;box-shadow:none;line-height:17px}
 .k-mh{font:600 15px var(--serif);color:var(--ink-2);margin:16px 0 8px}
 .k-h{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px;margin:0 0 8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}.k-hl{flex:1;min-width:0}.k-hl b{display:block;font-size:14.5px;overflow-wrap:anywhere}.k-h small{display:block;color:var(--ink-3);font-size:12px;margin-top:2px}.k-hr{text-align:right;max-width:52%}.k-hr b{display:block;font-size:15.5px}.k-hr b.good{color:var(--good)}.k-hr .chip{margin-top:4px}
 .k-form .fine{margin:10px 0 0}
+.sh-mark{display:inline-flex;align-items:center;gap:4px;margin:6px 0 2px;padding:4px 10px;border:0;border-radius:999px;font:700 12px var(--sans);cursor:pointer}.sh-mark.ok{background:var(--good-bg);color:var(--good)}.sh-mark.wait{background:var(--warn-bg);color:var(--warn)}.sh-mark.bad{background:var(--bad-bg);color:var(--bad)}
 
 </style>
 </head>
@@ -1835,6 +1836,7 @@ async function oPoll() {
     if (d.cfg) { O.cfg = d.cfg; O.cfgv = d.cfgv; if (!O.dirty) O.draft = null; }
     if ((d.leaveN || 0) !== (O.leaveN || 0)) { O.leaveN = d.leaveN || 0; const lb = $('#leave-banner'); if (lb) lb.outerHTML = leaveBanner(); }
     if ((d.sheetErr || null) !== (O.sheetErr || null) || (d.sheetPending != null ? d.sheetPending : null) !== (O.sheetPending != null ? O.sheetPending : null)) { O.sheetErr = d.sheetErr || null; O.sheetPending = d.sheetPending; const sb = $('#sheet-banner'); if (sb) sb.outerHTML = sheetBanner(); }
+    O.sheetWait = d.sheetWait; oSheetMarks();
     const fresh = []; let changed = !!d.cfg;
     d.bookings.forEach(b => {
       const old = O.live.get(b.id); if (!old || old.updated !== b.updated || old.status !== b.status) changed = true;
@@ -1924,7 +1926,7 @@ async function oLogin() {
     O.pin = pin; O.since = 0; O.cfgv = -1; O.live = new Map(); O.firstLoad = true;
     const d = await api('/api/owner/state?since=0&cfgv=-1', { pin });
     O.authed = true; O.checking = false; lsSet('lr.pin', pin); S.pin = pin;
-    O.leaveN = d.leaveN || 0; O.sheetErr = d.sheetErr || null; O.sheetPending = d.sheetPending; O.cfg = d.cfg; O.cfgv = d.cfgv; d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
+    O.leaveN = d.leaveN || 0; O.sheetErr = d.sheetErr || null; O.sheetPending = d.sheetPending; O.sheetWait = d.sheetWait; O.cfg = d.cfg; O.cfgv = d.cfgv; d.bookings.forEach(b => { O.live.set(b.id, b); O.seen.add(b.id); if (b.updated > O.since) O.since = b.updated; });
     O.firstLoad = false; oUpdatePending(); oStartPolling(); renderOwner();
   } catch (e) { O.checking = false; O.authed = false; O.loginErr = e.status === 401 ? 'That PIN is not right.' : e.message; renderLogin(); }
 }
@@ -1966,10 +1968,18 @@ function reqCard(b) {
     '<button class="btn btn-primary" data-act="o-confirm" data-arg="' + esc(b.id) + '">' + ic('check', 16) + ' Confirm</button><button class="btn btn-ghost danger" data-act="o-decline" data-arg="' + esc(b.id) + '">Decline</button></div></article>';
 }
 function thanksFor(b) { const c = oCfg(); return waThanksText(b, c.salon.name, { review: c.salon.review, coinValue: (c.rewards || {}).coinValue, link: location.origin }); }
+/* every collected payment says whether the Google Sheet has it */
+const inSheetSpan = b => b.date >= addDays(nowIST().date, -45);
+function shMark(b) {
+  if (O.sample || !O.sheetWait || b.status !== 'done' || !inSheetSpan(b)) return '';
+  const w = O.sheetWait.includes(b.id);
+  return '<button class="sh-mark ' + (w ? O.sheetErr ? 'bad' : 'wait' : 'ok') + '" data-sh="' + esc(b.id) + '" data-act="o-sheet-again" data-arg="' + esc(b.id) + '">' + (w ? O.sheetErr ? '⚠ Not in Google Sheet yet · tap to retry' : 'Saving to Google Sheet…' : ic('check', 13) + ' In Google Sheet') + '</button>';
+}
+function oSheetMarks() { document.querySelectorAll('[data-sh]').forEach(e => { const b = O.live.get(e.getAttribute('data-sh')); if (b) { const h = shMark(b); if (h && e.outerHTML !== h) e.outerHTML = h; } }); }
 function schRow(b) {
   const done = b.status === 'done', conf = b.status === 'confirmed';
   return '<article class="sch ' + b.status + '"><div class="sch-t"><b>' + fmtTime(b.start).replace(' ', '<small> ') + '</small></b></div><div class="sch-m"><div class="sch-n"><b>' + esc(b.name) + '</b>' + chip(b.status) + (conf && b.attended === 1 ? '<span class="chip good here">Here</span>' : '') + (conf && b.attended === 2 ? '<span class="chip bad">Didn’t come · ' + esc(b.staff ? oStaff(b.staff) : 'team') + ' marked</span>' : '') + (b.status === 'cancelled' && b.attended === 3 ? '<span class="chip bad">Auto-cancelled · ' + esc(b.staff ? oStaff(b.staff) : 'team') + ' didn’t mark</span>' : '') + '</div>' +
-    '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' +
+    '<p>' + esc(itemsText(b)) + '</p>' + perks(b) + '<small>' + (b.staff ? 'with <b>' + esc(oStaff(b.staff)) + '</b> · ' : '') + dur(b.dur) + ' · ' + (done ? 'collected ' + inr(b.collected) + (b.due ? ' · <b class="due-t">' + inr(b.due) + ' balance</b>' : '') + (b.disp ? ' · disposables ' + inr(b.disp) : '') + (b.earned ? ' · +' + b.earned + ' coins' : '') : inr(b.total)) + '</small>' + shMark(b) +
     (!O.sample && (conf || done) ? colourRow(b, 'o-colour') : '') +
     '<div class="sch-a">' + (b.status === 'cancelled' && b.attended === 3 ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' They came · collect</button>' : '') + (conf ? '<button class="btn btn-primary btn-sm" data-act="o-collect" data-arg="' + esc(b.id) + '">' + ic('check', 14) + ' Done · collect</button><button class="btn btn-ghost btn-sm" data-act="o-noshow" data-arg="' + esc(b.id) + '">No-show</button>' : '') +
     (conf ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(b.phone, waConfirmText(b, oCfg().salon.name, oStaff(b.staff)))) + '">' + ic('wa', 14) + ' WhatsApp</a>' : '') +
@@ -2205,6 +2215,7 @@ function modalHTML() {
     return '<div class="modal-bg" data-act="o-close"><div class="modal" role="dialog" aria-label="Collect payment" data-stop="1"><h2>Collect ' + esc(b.name.split(' ')[0]) + '’s payment</h2><p class="muted">Record what the customer paid at the salon. No payment is taken through this app.</p>' + (b.items.some(i => i.from) ? '<div class="alert info">★ This visit includes a <b>starting-price</b> service (' + esc(b.items.filter(i => i.from).map(i => i.name).join(', ')) + '). Enter the final price you actually charged.</div>' : '') +
       (O.sample ? '' : '<div id="m-colour">' + colourRow(b, 'o-colour') + '</div>') +
       '<div class="fld"><span>Friend discount</span><div class="chips">' + [0, 5, 10, 15, 20].map(p => '<button type="button" class="chip-b' + ((m.pct || 0) === p ? ' on' : '') + '" data-act="o-m-pct" data-arg="' + p + '">' + (p ? p + '%' : 'None') + '</button>').join('') + '</div>' + (b.bundle_disc ? '<p class="fine left">Bundle services already have their saving: no discount or coins on them.</p>' : '') + '</div>' +
+      (!O.sample && !oCfg().staff.some(s => s.id === (b.staff || b.pref)) ? '<label class="fld"><span>Which stylist did this visit?</span><select id="m-staff"><option value="">Choose…</option>' + oCfg().staff.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('') + '</select></label>' : '') +
       '<label class="fld"><span>Final bill (₹)</span><input id="m-amt" inputmode="numeric" value="' + b.total + '"></label>' +
       (bal > 0 ? '<label class="fld"><span>Use coins <em>(has ' + bal + ' · 1 coin = ' + inr(cv) + ' · only if they agree)</em></span><input id="m-coins" inputmode="numeric" value="0"></label>' : '<p class="fine left m-nocoin">' + ic('coin', 14) + (O.sample || (O.wal[b.phone] && O.walOk !== false) ? ' This customer has no coins to use yet.' : ' Checking this customer’s coins…') + '</p>') +
       '<label class="fld"><span>Received now (₹)</span><input id="m-paid" inputmode="numeric" value="' + b.total + '"></label><p class="hint" id="m-due"></p>' +
@@ -2287,6 +2298,7 @@ async function oStatus(id, status, extra) {
   try {
     const d = await api('/api/owner/status', { pin: O.pin, body: Object.assign({ id, status, deferSheet: true }, extra || {}) });
     O.live.set(d.booking.id, d.booking); if (d.booking.updated > O.since) O.since = d.booking.updated;
+    if (O.sheetWait && status === 'done' && !O.sheetWait.includes(id)) O.sheetWait.push(id);
     setTimeout(() => oSheetSync(true), 6000);
     return d.booking;
   } catch (e) { if (prev) { O.live.set(id, prev); renderOwner(); } throw e; }
@@ -2336,12 +2348,19 @@ async function ownerAct(a, arg, el) {
   if (a === 'o-colour') { const b = O.live.get(arg); if (b) colourOpen(b, true); return true; }
   if (a === 'o-m-pct') { const b = O.sample ? O.sdata.map.get(O.modal.id) : O.live.get(O.modal.id), e = $('#m-amt'); if (b && e) { O.modal.pct = +arg; e.value = mDiscounted(b, +arg); $$('.modal [data-act="o-m-pct"]').forEach(x => x.classList.toggle('on', x.getAttribute('data-arg') === arg)); const n = $('#m-net'); if (n) n.innerHTML = modalNet(+e.value, +($('#m-disp') || {}).value || 0); mCalc(''); } return true; }
   if (a === 'o-m-old') { const e = $('#m-old'); if (e) e.value = arg; return true; }
+  if (a === 'o-sheet-again') {
+    const w = (O.sheetWait || []).includes(arg);
+    if (!w && !window.confirm('This payment is already in the Google Sheet. Write it again? Use this only if someone changed or deleted the row.')) return true;
+    try { await api('/api/owner/sheet-again', { pin: O.pin, body: { id: arg } }); if (O.sheetWait && !w) O.sheetWait.push(arg); O.sheetErr = null; oSheetMarks(); await oSheetSync(true); await oPoll(); } catch (e) { toast(e.message, 'bad'); }
+    return true;
+  }
   if (a === 'o-done') {
     const g = id => Math.round(+(($('#' + id) || {}).value) || 0), amt = g('m-amt'), dsp = Math.min(amt, g('m-disp')), bk = O.sample ? O.sdata.map.get(arg) : O.live.get(arg);
     const cv = (oCfg().rewards || {}).coinValue || 1, coins = g('m-coins'), paid = ($('#m-paid') || {}).value === '' ? 0 : g('m-paid'), old = g('m-old'), due = Math.max(0, amt - coins * cv - paid), note = (($('#m-note') || {}).value || '').trim();
-    const mth = O.modal.method, pct = O.modal.pct || 0, typed = ['m-amt', 'm-coins', 'm-paid', 'm-note', 'm-old', 'm-disp'].map(id => [id, ($('#' + id) || {}).value]); O.modal = null;
+    const sSel = $('#m-staff'), who = sSel ? sSel.value : ''; if (sSel && !who) { toast('Choose which stylist did this visit.', 'bad'); sSel.focus(); return true; }
+    const mth = O.modal.method, pct = O.modal.pct || 0, typed = ['m-staff', 'm-amt', 'm-coins', 'm-paid', 'm-note', 'm-old', 'm-disp'].map(id => [id, ($('#' + id) || {}).value]); O.modal = null;
     try {
-      await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: mth, paid, due, coinpay: 0 } : { collected: amt, disp: dsp, method: mth, paid, coins, note, pct });
+      await oStatus(arg, 'done', O.sample ? { collected: amt, disp: dsp, method: mth, paid, due, coinpay: 0 } : Object.assign({ collected: amt, disp: dsp, method: mth, paid, coins, note, pct }, who ? { staff: who } : {}));
       const oldDue = (O.wal[bk && bk.phone] || {}).due || 0;
       if (!O.sample && old > 0 && oldDue > 0) await api('/api/owner/dues', { pin: O.pin, body: { phone: bk.phone, delta: -Math.min(old, oldDue), note: 'Paid at visit' } })
         .catch(e => toast('Visit saved, but the old balance was not recorded: ' + e.message + ' Add it under Customers.', 'bad', 9000));   // never reported as "not saved"

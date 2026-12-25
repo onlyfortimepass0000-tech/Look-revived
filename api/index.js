@@ -253,6 +253,8 @@ async function setStatus(db, cfg, body) {
   }
   const now = istNow();
   if (status === 'done') {
+    if (!staff) staff = row.pref || null;
+    if (!cfg.staff.some(s => s.id === staff) && cfg.sheet && cfg.sheet.on && sheetLedger(cfg.sheet)) return fail('Choose which stylist did this visit, so the payment goes in the right column of the sheet.');
     collected = Number.isFinite(+body.collected) && body.collected !== undefined && body.collected !== '' ? Math.max(0, Math.round(+body.collected)) : num(row.total);
     disp = body.disp !== undefined && body.disp !== '' && Number.isFinite(+body.disp) ? Math.round(+body.disp) : bookingDisp(cfg, parse(row.items, []));
     disp = Math.min(collected, Math.max(0, disp));
@@ -484,6 +486,11 @@ const pendingSpan = now => [addDays(now.date, -45), addDays(now.date, 31)];
 async function sheetPending(db, cfg, now) {
   const sh = cfg.sheet; if (!sh || !sh.on || !(sheetLedger(sh) || sheetMapped(sh))) return null;
   return num((await db.q('SELECT COUNT(*) AS n FROM bookings WHERE ' + pendingSql(sheetLedger(sh)), pendingSpan(now)))[0].n);
+}
+/* Collected visits whose payment the sheet has not confirmed yet: shown on each visit, so a missing one is never silent. */
+async function sheetWait(db, cfg, now) {
+  const sh = cfg.sheet; if (!sh || !sh.on || !(sheetLedger(sh) || sheetMapped(sh))) return null;
+  return (await db.q('SELECT id FROM bookings WHERE ' + pendingSql(sheetLedger(sh)) + " AND status = 'done' LIMIT 300", pendingSpan(now))).map(r => r.id);
 }
 async function sheetPush(db, cfg, bookings, opts) {
   const sh = cfg.sheet;
@@ -1003,6 +1010,10 @@ async function handle(request) {
       if (method === 'POST' && cfg.staff.some(s => s.id === String(body.id || ''))) { m[String(body.id)] = newToken(); await db.q("INSERT INTO kv (k, v) VALUES ('stoken', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(m)]); }
       return json({ links: cfg.staff.map(s => ({ id: s.id, name: s.name, token: m[s.id] })) });
     }
+    if (path === '/api/owner/sheet-again' && method === 'POST') {   // someone changed or deleted the row by hand: write this visit again
+      const r = await db.q("UPDATE bookings SET synced = 0 WHERE id = $1 AND status = 'done' AND day >= $2 RETURNING id", [String(body.id || ''), pendingSpan(now)[0]]);
+      return r.length ? json({ ok: true }) : fail('Only visits from the last 45 days can be sent again.');
+    }
     if (path === '/api/owner/sheet-resync' && method === 'POST') return json(await sheetResync(db, cfg, now, 25000));
     if (path === '/api/owner/sheet-sync' && method === 'POST') {
       const r = (await db.q('SELECT ' + BK + ' FROM bookings WHERE id = $1', [String(body.id || '')]))[0]; if (!r) return fail('Booking not found.', 404);
@@ -1046,7 +1057,7 @@ async function handle(request) {
       const leaveN = num((await db.q("SELECT COUNT(*) AS n FROM leaves WHERE status = 'pending'"))[0].n);
       let sheetErr = null;   // the last write to the owner's Google Sheet failed — shown on Today so a missed row is never silent
       if (cfg.sheet && cfg.sheet.on) { try { const sr = await db.q('SELECT v FROM kv WHERE k = $1', ['sheet_status']), st = sr[0] ? parse(sr[0].v, null) : null; if (st && st.ok === false && st.err && now.ms - num(st.at) < 172800000) sheetErr = String(st.err).slice(0, 240); } catch (e) { /* ignore */ } }
-      return json({ bookings: rows.map(rowOut), now, cfg: Number(q('cfgv')) === cfg.v ? undefined : cfg, cfgv: cfg.v, sheetErr, leaveN, sheetPending: await sheetPending(db, cfg, now) });
+      return json({ bookings: rows.map(rowOut), now, cfg: Number(q('cfgv')) === cfg.v ? undefined : cfg, cfgv: cfg.v, sheetErr, leaveN, sheetPending: await sheetPending(db, cfg, now), sheetWait: await sheetWait(db, cfg, now) });
     }
     if (path === '/api/owner/status' && method === 'POST') return setStatus(db, cfg, body);
     if (path === '/api/owner/undo') return method === 'POST' ? undoRun(db, cfg, body) : undoList(db);
