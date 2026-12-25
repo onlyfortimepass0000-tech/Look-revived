@@ -18,11 +18,11 @@ function toggleTheme() { lsSet(THEME_KEY, curTheme() === 'dark' ? 'light' : 'dar
 function renderHeader() {
   applySeason();
   const own = isOwn(), tm = UI.view === 'team', name = S.cfg ? S.cfg.salon.name : 'Look Revived';
-  if (tm) { $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><span class="brand"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></span><span class="role">Team</span><div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button></div></div></header>'; return; }
+  if (tm) { $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><span class="brand"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></span><span class="role">Team</span><div class="hdr-r">' + appBtn() + '<button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button></div></div></header>'; return; }
   const up = C.my.filter(b => !isPast(b)).length;
   $('#hdr').innerHTML = '<header class="app-hdr"><div class="hdr-in"><a class="brand" href="#/book" aria-label="' + esc(name) + ' home"><span class="lg-mark">' + logoSVG() + '</span><span class="bn">' + esc(name) + '</span></a>' +
     (own ? '<span class="role">' + 'Owner' + '</span>' : '<nav class="tabs" aria-label="Customer"><a class="' + (UI.view === 'book' ? 'on' : '') + '" href="#/book">Book</a><a class="' + (UI.view === 'wallet' ? 'on' : '') + '" href="#/wallet">Wallet' + (S.wallet.coins ? '<em class="coin">' + S.wallet.coins + '</em>' : '') + '</a><a class="' + (UI.view === 'my' ? 'on' : '') + '" href="#/my">Bookings' + (up ? '<em>' + up + '</em>' : '') + '</a><a class="' + (UI.view === 'reviews' ? 'on' : '') + '" href="#/reviews">Reviews</a></nav>') +
-    '<div class="hdr-r"><button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
+    '<div class="hdr-r">' + appBtn() + '<button class="ib" id="theme" aria-label="Switch theme">' + ic(curTheme() === 'dark' ? 'sun' : 'moon', 20) + '</button>' +
     (own ? '<a class="btn btn-ghost btn-xs sw-link" href="#/book">Customer</a>' : '') + '</div></div></header>';
 }
 
@@ -33,13 +33,13 @@ function navigate(view, tab) {
 }
 function route() {
   const sm = location.pathname.match(/^\/s\/([0-9a-f]{30,})\/?$/); if (sm) T.me = sm[1];
-  const h = T.me ? '#/team' : location.hash || (/^\/team\/?$/.test(location.pathname) ? '#/team' : '#/book'), m = h.match(/^#\/owner(?:\/(\w+))?/);
+  const h = T.me ? '#/team' : location.hash || (/^\/team\/?$/.test(location.pathname) ? '#/team' : /^\/owner\/?$/.test(location.pathname) ? '#/owner' : '#/book'), m = h.match(/^#\/owner(?:\/(\w+))?/);
   document.body.classList.remove('lock');
   if (h.startsWith('#/team')) UI.view = 'team';
   else if (m) { UI.view = 'owner'; if (m[1] === 'cal') O.tab = 'today'; else if (m[1] === 'insights' || m[1] === 'settings') { O.tab = 'more'; O.more = m[1]; } else if (m[1] && OTABS.some(t => t[0] === m[1])) O.tab = m[1]; }
   else UI.view = h.startsWith('#/my') ? 'my' : h.startsWith('#/wallet') ? 'wallet' : h.startsWith('#/reviews') ? 'reviews' : 'book';
   const tv = UI.view === 'team'; document.body.classList.toggle('m-owner', isOwn() || tv); document.body.classList.toggle('m-team', tv); document.body.classList.toggle('m-cust', !isOwn() && !tv);
-  renderHeader();
+  appSync(); renderHeader(); renderFoot();
   if (tv) { document.title = (S.cfg ? S.cfg.salon.name : 'Look Revived') + ' · Team'; tEnter(); return; }
   clearInterval(tPollT); renderView();
 }
@@ -84,7 +84,7 @@ setInterval(() => { if (document.hidden) return; if (UI.view === 'my' && C.my.so
 setInterval(() => { if (!document.hidden && !isOwn() && UI.view !== 'team') cRefreshConfig(); }, 20000);
 
 /* ---------- boot ---------- */
-function renderFoot() { const f = $('#brandfoot'); if (f && !f.firstChild) f.innerHTML = '<span class="lg-mark">' + logoSVG() + '</span><b>Look Revived</b><em>Where Beauty Meets Trend</em><small>Penrose, Shop No. 10, near Hiranandani Foundation School, Hiranandani Estate, Godhbunder Road, Thane (W) 400607</small><a href="tel:+919833789116">98337 89116</a>'; }
+function renderFoot() { const f = $('#brandfoot'); if (f && !f.firstChild) f.innerHTML = '<span class="lg-mark">' + logoSVG() + '</span><b>Look Revived</b><em>Where Beauty Meets Trend</em><small>Penrose, Shop No. 10, near Hiranandani Foundation School, Hiranandani Estate, Godhbunder Road, Thane (W) 400607</small><a href="tel:+919833789116">98337 89116</a>' + appFootBtn(); }
 function hideSplash() { const sp = $('#splash'); if (!sp) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }
 setTimeout(hideSplash, 6000);   // never keep the splash on screen if the network is slow
 async function boot() {

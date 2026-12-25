@@ -997,3 +997,5 @@ body.m-owner:not(.m-team) #brandfoot { display: none; }
 .cl-pick{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}.cl-pick span{display:flex;align-items:center;gap:8px;margin-left:auto}.cl-pick em{font-style:normal;min-width:62px;text-align:center}
 .k-sh{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.k-sh small{color:var(--ink-3)}.k-sh.low b{color:var(--bad)}.k-sh .linkb{text-align:left;font-weight:700}
 .sheet-state{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--good);display:flex;gap:4px;align-items:center}.sheet-state.wait{color:var(--warn)}
+.k-pdf{display:flex;justify-content:flex-end;margin:0 0 10px}
+.app-get{color:var(--accent)}#app-pop .modal-bg{z-index:140}.app-m{max-width:340px;text-align:center}.app-m img{border-radius:22px;display:block;margin:4px auto 10px}.app-m ol{text-align:left;margin:14px 0;padding-left:22px;line-height:1.9}.app-m .btn{margin-top:8px}#brandfoot .btn{margin-top:14px}
