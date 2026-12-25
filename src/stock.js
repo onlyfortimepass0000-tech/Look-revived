@@ -91,9 +91,9 @@ function kBillForm() {
 function kLedgerHTML() {
   const L = kLedger(K.month), T0 = L.reduce((a, r) => ({ bf: a.bf + r.bf, purch: a.purch + r.purch, paid: a.paid + r.paid, cf: a.cf + r.cf }), { bf: 0, purch: 0, paid: 0, cf: 0 });
   let h = kMonthBar() + (K.form === 'pay' ? kPayForm() : '<div class="center pad k-top"><button class="btn btn-primary" data-act="k-pay-new">' + ic('plus', 14) + ' Record a payment</button></div>') + '<div class="k-sum"><div><small>Brought forward</small><b>' + kMoney(T0.bf) + '</b></div><div><small>Purchases</small><b>' + kMoney(T0.purch) + '</b></div><div><small>Paid</small><b>' + kMoney(T0.paid) + '</b></div><div><small>Carry forward</small><b class="' + (T0.cf > 0 ? 'bad' : '') + '">' + kMoney(T0.cf) + '</b></div></div>';
-  h += L.map(r => '<article class="card k-led"><div class="k-bt"><div><b>' + esc(r.name) + '</b><small>' + esc(r.brands) + '</small></div><div class="k-ba"><b class="' + (r.cf > 0 ? 'bad' : '') + '">' + kMoney(r.cf) + '</b><small>owed at month end</small></div></div><div class="k-lr"><span>Brought forward</span><b>' + kMoney(r.bf) + '</b></div><div class="k-lr"><span>+ Purchases</span><b>' + kMoney(r.purch) + '</b></div><div class="k-lr"><span>− Paid</span><b>' + kMoney(r.paid) + '</b></div><div class="k-lr tot"><span>Carried forward</span><b>' + kMoney(r.cf) + '</b></div>' +
+  h += L.map(r => K.form === 'dist:' + r.id ? kDistForm() : '<article class="card k-led"><div class="k-bt"><div><b>' + esc(r.name) + '</b><small>' + esc(r.brands) + '</small></div><div class="k-ba"><b class="' + (r.cf > 0 ? 'bad' : '') + '">' + kMoney(r.cf) + '</b><small>owed at month end</small></div></div><div class="k-lr"><span>Brought forward</span><b>' + kMoney(r.bf) + '</b></div><div class="k-lr"><span>+ Purchases</span><b>' + kMoney(r.purch) + '</b></div><div class="k-lr"><span>− Paid</span><b>' + kMoney(r.paid) + '</b></div><div class="k-lr tot"><span>Carried forward</span><b>' + kMoney(r.cf) + '</b></div>' +
     '<div class="k-bb"><button class="linkb" data-act="k-dist-edit" data-arg="' + esc(r.id) + '">Edit distributor</button></div></article>').join('');
-  if ((K.form || '').startsWith('dist')) h += kDistForm();
+  if (K.form === 'dist') h += kDistForm();
   const pays = K.d.pays.filter(p => p.day >= K.month + '-01' && p.day <= K.month + '-31' && !p.bill);
   if (pays.length) h += '<h3 class="sec-h">Payments on account</h3>' + pays.map(p => '<div class="k-lr"><span>' + esc(kDist(p.dist).name) + ' · ' + esc(longDay(p.day)) + '</span><b>' + inr(p.amount) + ' <button class="linkb bad" data-act="k-pay-del" data-arg="' + esc(p.id) + '">Delete</button></b></div>').join('');
   h += '<div class="center pad"><button class="btn btn-ghost" data-act="k-csv-ledger">Download ledger (CSV)</button> <button class="linkb" data-act="k-dist-new">Add distributor</button></div>';
@@ -140,8 +140,8 @@ async function stockAct(a, arg) {
   if (a === 'k-pay-new') { K.form = 'pay'; re(); return true; }
   if (a === 'k-pay-save') { if (await stockOp({ op: 'pay.add', dist: kv_('kp-d'), day: kv_('kp-day'), amount: kv_('kp-amt'), note: kv_('kp-note') }, 'Payment saved')) K.form = ''; re(); return true; }
   if (a === 'k-pay-del') { if (window.confirm('Delete this payment?')) { await stockOp({ op: 'pay.del', id: arg }, 'Deleted'); re(); } return true; }
-  if (a === 'k-dist-new') { K.form = 'dist'; re(); return true; }
-  if (a === 'k-dist-edit') { K.form = 'dist:' + arg; re(); return true; }
+  if (a === 'k-dist-new') { K.form = 'dist'; re(); const f = $('.k-form'); if (f) f.scrollIntoView({ block: 'center' }); return true; }
+  if (a === 'k-dist-edit') { K.form = 'dist:' + arg; re(); const f = $('.k-form'); if (f) f.scrollIntoView({ block: 'center' }); return true; }
   if (a === 'k-dist-save') { if (await stockOp({ op: 'dist.save', id: arg, name: kv_('kd-name'), brands: kv_('kd-brands'), opening: kv_('kd-open') }, 'Saved')) K.form = ''; re(); return true; }
   if (a === 'k-dist-del') { if (window.confirm('Delete this distributor?') && await stockOp({ op: 'dist.del', id: arg }, 'Deleted')) K.form = ''; re(); return true; }
   if (a === 'k-csv-bills' || a === 'k-csv-bills-all') {
