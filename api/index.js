@@ -651,12 +651,12 @@ async function seedInv(db) {
 async function invState(db) {
   const used = {}, month = istNow().date.slice(0, 7);
   (await db.q('SELECT colour FROM bookings WHERE colour IS NOT NULL AND day >= $1 AND day <= $2', [month + '-01', month + '-31'])).forEach(r => (((parse(r.colour, null) || {}).lines) || []).forEach(l => { used[l.id] = (used[l.id] || 0) + l.qty; }));
-  const [dists, items, bills, pays] = await Promise.all([db.q('SELECT id, name, brands, opening FROM dists ORDER BY name'), db.q('SELECT id, name, brand, unit, stock, min, dist FROM inv_items ORDER BY brand, name'), db.q('SELECT id, dist, inv_no, day, amount, lines, note FROM inv_bills ORDER BY day DESC, created DESC LIMIT 2000'), db.q('SELECT id, dist, day, amount, bill_id, note FROM inv_pay ORDER BY day DESC, created DESC LIMIT 4000')]);
+  const [dists, items, bills, pays] = await Promise.all([db.q('SELECT id, name, brands, opening FROM dists ORDER BY name'), db.q('SELECT id, name, brand, unit, stock, min, dist FROM inv_items ORDER BY brand, name'), db.q('SELECT id, dist, inv_no, day, amount, lines, note, created FROM inv_bills ORDER BY day DESC, created DESC LIMIT 2000'), db.q('SELECT id, dist, day, amount, bill_id, note, created FROM inv_pay ORDER BY day DESC, created DESC LIMIT 4000')]);
   return { used, dists: dists.map(d => ({ id: d.id, name: d.name, brands: d.brands || '', opening: num(d.opening) })), items: items.map(i => ({ id: i.id, name: i.name, brand: i.brand || '', unit: i.unit || 'pcs', stock: Number(i.stock) || 0, min: Number(i.min) || 0, dist: i.dist || '' })),
-    bills: bills.map(b => ({ id: b.id, dist: b.dist, no: b.inv_no || '', day: b.day, amount: num(b.amount), lines: parse(b.lines, []), note: b.note || '' })), pays: pays.map(p => ({ id: p.id, dist: p.dist, day: p.day, amount: num(p.amount), bill: p.bill_id || '', note: p.note || '' })) };
+    bills: bills.map(b => ({ id: b.id, dist: b.dist, no: b.inv_no || '', day: b.day, amount: num(b.amount), lines: parse(b.lines, []), note: b.note || '', at: num(b.created) })), pays: pays.map(p => ({ id: p.id, dist: p.dist, day: p.day, amount: num(p.amount), bill: p.bill_id || '', note: p.note || '', at: num(p.created) })) };
 }
 async function invOp(db, body) {
-  const op = String(body.op || ''), now = Date.now(), nid = p => p + hex(crypto.getRandomValues(new Uint8Array(5))), amt = v => Math.min(100000000, Math.max(0, Math.round(Number(v) || 0))), qty = v => Math.min(1000000, Math.max(0, Math.round((Number(v) || 0) * 100) / 100)), txt = (v, n) => cleanText(v, n || 60);
+  const op = String(body.op || ''), now = Date.now(), nid = p => p + hex(crypto.getRandomValues(new Uint8Array(5))), rs = v => Math.round(Number(String(v == null ? '' : v).replace(/[₹,\s]/g, '')) || 0), amt = v => Math.max(0, rs(v)), tooBig = n => n > 100000000, qty = v => Math.min(1000000, Math.max(0, Math.round((Number(v) || 0) * 100) / 100)), txt = (v, n) => cleanText(v, n || 60);
   const dayOk = v => validDate(String(v || '')) ? String(v) : null;
   if (op === 'item.save') {
     const id = String(body.id || '') || nid('i'), name = txt(body.name, 60); if (name.length < 2) return fail('Give the item a name.');
@@ -665,14 +665,14 @@ async function invOp(db, body) {
   else if (op === 'item.adj') await db.q('UPDATE inv_items SET stock = GREATEST(0, stock + $2) WHERE id = $1', [String(body.id || ''), Math.max(-100000, Math.min(100000, Number(body.delta) || 0))]);
   else if (op === 'dist.save') {
     const id = String(body.id || '') || nid('d'), name = txt(body.name, 60); if (name.length < 2) return fail('Give the distributor a name.');
-    await db.q("INSERT INTO dists (id, name, brands, opening, created) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, brands = EXCLUDED.brands, opening = EXCLUDED.opening", [id, name, txt(body.brands, 80), Math.round(Number(body.opening) || 0), now]);
+    await db.q("INSERT INTO dists (id, name, brands, opening, created) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, brands = EXCLUDED.brands, opening = EXCLUDED.opening", [id, name, txt(body.brands, 80), Math.max(-100000000, Math.min(100000000, rs(body.opening))), now]);
   } else if (op === 'dist.del') {
     const id = String(body.id || ''), n = await db.q('SELECT (SELECT COUNT(*) FROM inv_bills WHERE dist = $1) + (SELECT COUNT(*) FROM inv_pay WHERE dist = $1) AS n', [id]);
     if (num(n[0] && n[0].n)) return fail('This distributor has bills or payments, so it can’t be deleted.', 409);
     await db.q('DELETE FROM dists WHERE id = $1', [id]);
   } else if (op === 'bill.add') {
     const dist = String(body.dist || ''), day = dayOk(body.day), amount = amt(body.amount); if (!(await db.q('SELECT 1 AS x FROM dists WHERE id = $1', [dist])).length) return fail('Choose a distributor.');
-    if (!day) return fail('Pick the invoice date.'); if (!amount) return fail('Enter the invoice amount.');
+    if (!day) return fail('Pick the invoice date.'); if (!amount) return fail('Enter the invoice amount.'); if (tooBig(amount)) return fail('That amount is above ₹10 crore. Please check it.');
     const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 60).map(l => ({ item: String(l.item || ''), qty: qty(l.qty) })).filter(l => l.item && l.qty > 0), id = nid('b');
     const st = [['INSERT INTO inv_bills (id, dist, inv_no, day, amount, lines, note, created) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [id, dist, txt(body.no, 30), day, amount, JSON.stringify(lines), txt(body.note, 80), now]]];
     lines.forEach(l => st.push(['UPDATE inv_items SET stock = stock + $2 WHERE id = $1', [l.item, l.qty]]));
@@ -688,9 +688,14 @@ async function invOp(db, body) {
     await db.q('INSERT INTO inv_pay (id, dist, day, amount, bill_id, note, created) VALUES ($1,$2,$3,$4,$5,$6,$7)', [nid('p'), b.dist, dayOk(body.day) || istNow().date, num(b.amount), id, 'Invoice ' + (b.inv_no || ''), now]);
   } else if (op === 'bill.unpay') await db.q('DELETE FROM inv_pay WHERE bill_id = $1', [String(body.id || '')]);
   else if (op === 'pay.add') {
-    const dist = String(body.dist || ''), day = dayOk(body.day), amount = amt(body.amount); if (!(await db.q('SELECT 1 AS x FROM dists WHERE id = $1', [dist])).length) return fail('Choose a distributor.'); if (!day || !amount) return fail('Enter the date and amount paid.');
+    const dist = String(body.dist || ''), day = dayOk(body.day), amount = amt(body.amount); if (!(await db.q('SELECT 1 AS x FROM dists WHERE id = $1', [dist])).length) return fail('Choose a distributor.'); if (!day || !amount) return fail('Enter the date and amount paid.'); if (tooBig(amount)) return fail('That amount is above ₹10 crore. Please check it.');
     await db.q('INSERT INTO inv_pay (id, dist, day, amount, bill_id, note, created) VALUES ($1,$2,$3,$4,$5,$6,$7)', [nid('p'), dist, day, amount, '', txt(body.note, 80) || 'Payment on account', now]);
-  } else if (op === 'pay.del') await db.q("DELETE FROM inv_pay WHERE id = $1 AND COALESCE(bill_id, '') = ''", [String(body.id || '')]);
+  } else if (op === 'bill.edit' || op === 'pay.edit') {
+    const bill = op === 'bill.edit', id = String(body.id || ''), day = dayOk(body.day), amount = amt(body.amount);
+    if (!day || !amount) return fail('Enter the date and amount.'); if (tooBig(amount)) return fail('That amount is above ₹10 crore. Please check it.');
+    const r = bill ? await db.q('UPDATE inv_bills SET inv_no = $2, day = $3, amount = $4 WHERE id = $1 RETURNING id', [id, txt(body.no, 30), day, amount]) : await db.q('UPDATE inv_pay SET day = $2, amount = $3, note = $4 WHERE id = $1 RETURNING id', [id, day, amount, txt(body.note, 80)]);
+    if (!r.length) return fail('This entry was already deleted.', 404);
+  } else if (op === 'pay.del') await db.q('DELETE FROM inv_pay WHERE id = $1', [String(body.id || '')]);
   else return fail('Unknown action.');
   return json(await invState(db));
 }
