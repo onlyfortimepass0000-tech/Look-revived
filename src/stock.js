@@ -2,7 +2,7 @@
    STOCK · Owner → More → Stock. Items with minimum-level alerts, distributor bills (paid / unpaid, CSV),
    and a monthly distributor ledger: brought forward + purchases − payments = carried forward.
    ===================================================================== */
-const K = { d: null, tab: 'stock', month: nowIST().date.slice(0, 7), dist: '', form: '', busy: false, err: '', billLines: 1 };
+const K = { d: null, tab: 'stock', month: nowIST().date.slice(0, 7), dist: '', form: '', busy: false, err: '' };
 const kMoney = n => (n < 0 ? '−' : '') + inr(Math.abs(n));
 const kQty = n => String(Math.round(n * 100) / 100);
 const kMonthLabel = m => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m.slice(5) - 1] + ' ' + m.slice(0, 4);
@@ -80,12 +80,10 @@ function kBillsHTML() {
   return h;
 }
 function kBillForm() {
-  const d = K.d, t = nowIST().date, rows = [];
-  for (let i = 0; i < K.billLines; i++) rows.push('<div class="two"><label class="fld"><span>' + (i ? '' : 'Items received (optional)') + '</span><select id="kb-i' + i + '"><option value="">— item —</option>' + d.items.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('') + '</select></label><label class="fld"><span>' + (i ? '' : 'Qty') + '</span><input id="kb-q' + i + '" inputmode="decimal" placeholder="0"></label></div>');
+  const d = K.d, t = nowIST().date;
   return '<section class="card k-form"><h3 class="sec-h">New distributor bill</h3><label class="fld"><span>Distributor</span><select id="kb-d"><option value="">Choose…</option>' + d.dists.map(x => '<option value="' + esc(x.id) + '"' + (x.id === K.dist ? ' selected' : '') + '>' + esc(x.name) + ' (' + esc(x.brands) + ')</option>').join('') + '</select></label>' +
     '<div class="two"><label class="fld"><span>Invoice number</span><input id="kb-no" maxlength="30"></label><label class="fld"><span>Invoice date</span><input id="kb-day" type="date" value="' + t + '"></label></div>' +
-    '<label class="fld"><span>Amount ₹</span><input id="kb-amt" inputmode="numeric"></label>' + rows.join('') + '<button class="linkb" data-act="k-bill-line">+ Another item</button>' +
-    '<label class="k-chk"><input type="checkbox" id="kb-paid"> Already paid</label><label class="fld"><span>Note (optional)</span><input id="kb-note" maxlength="80"></label>' +
+    '<label class="fld"><span>Amount ₹</span><input id="kb-amt" inputmode="numeric"></label>' +
     '<div class="two"><button class="btn btn-ghost" data-act="k-cancel">Cancel</button><button class="btn btn-primary" data-act="k-bill-save">Save bill</button></div></section>';
 }
 function kLedgerHTML() {
@@ -128,7 +126,7 @@ async function stockAct(a, arg) {
   if (a === 'k-shade') { K.shade = arg; re(); return true; }
   if (a === 'k-tab') { K.tab = arg; K.form = ''; re(); return true; }
   if (a === 'k-month') { K.month = kShift(K.month, +arg); re(); return true; }
-  if (a === 'k-cancel') { K.form = ''; K.billLines = 1; re(); return true; }
+  if (a === 'k-cancel') { K.form = ''; re(); return true; }
   if (a === 'k-item-new') { K.form = 'item'; re(); return true; }
   if (a === 'k-item-edit') { K.form = 'item:' + arg; re(); const f = $('.k-form'); if (f) f.scrollIntoView({ block: 'center' }); return true; }
   if (a === 'k-item-save') {
@@ -142,13 +140,11 @@ async function stockAct(a, arg) {
     const txt = Object.keys(by).map(did => (did ? kDist(did).name : 'Other') + ':\n' + by[did].map(i => '• ' + i.name + ' — have ' + kQty(i.stock) + ' ' + i.unit).join('\n')).join('\n\n');
     try { await navigator.clipboard.writeText(txt); toast('Reorder list copied', 'good'); } catch (e) { window.prompt('Copy the list', txt); } return true;
   }
-  if (a === 'k-bill-new') { K.form = 'bill'; K.billLines = 1; re(); return true; }
-  if (a === 'k-bill-line') { K.billLines = Math.min(12, K.billLines + 1); const keep = []; for (let i = 0; i < K.billLines - 1; i++) keep.push([kv_('kb-i' + i), kv_('kb-q' + i)]); const sv = ['kb-d', 'kb-no', 'kb-day', 'kb-amt', 'kb-note'].map(kv_), pd = (document.getElementById('kb-paid') || {}).checked; re(); ['kb-d', 'kb-no', 'kb-day', 'kb-amt', 'kb-note'].forEach((id, j) => { const e = document.getElementById(id); if (e && sv[j]) e.value = sv[j]; }); keep.forEach((k, i) => { const x = document.getElementById('kb-i' + i), y = document.getElementById('kb-q' + i); if (x) x.value = k[0]; if (y) y.value = k[1]; }); const pc = document.getElementById('kb-paid'); if (pc) pc.checked = !!pd; return true; }
+  if (a === 'k-bill-new') { K.form = 'bill'; re(); return true; }
   if (a === 'k-bill-save') {
-    const lines = []; for (let i = 0; i < K.billLines; i++) { const it = kv_('kb-i' + i), q = parseFloat(kv_('kb-q' + i)); if (it && q > 0) lines.push({ item: it, qty: q }); }
-    const body = { op: 'bill.add', dist: kv_('kb-d'), no: kv_('kb-no'), day: kv_('kb-day'), amount: kv_('kb-amt'), note: kv_('kb-note'), paid: !!(document.getElementById('kb-paid') || {}).checked, lines };
+    const body = { op: 'bill.add', dist: kv_('kb-d'), no: kv_('kb-no'), day: kv_('kb-day'), amount: kv_('kb-amt') };
     if (!body.dist) { toast('Choose the distributor.', 'bad'); return true; }
-    if (await stockOp(body, 'Bill saved')) { K.form = ''; K.billLines = 1; K.dist = body.dist === K.dist ? K.dist : K.dist; if (body.day) K.month = body.day.slice(0, 7); } re(); return true;
+    if (await stockOp(body, 'Bill saved')) { K.form = ''; K.dist = body.dist === K.dist ? K.dist : K.dist; if (body.day) K.month = body.day.slice(0, 7); } re(); return true;
   }
   if (a === 'k-pay') { await stockOp({ op: 'bill.pay', id: arg, day: nowIST().date }, 'Marked paid'); re(); return true; }
   if (a === 'k-unpay') { await stockOp({ op: 'bill.unpay', id: arg }, 'Marked unpaid'); re(); return true; }
